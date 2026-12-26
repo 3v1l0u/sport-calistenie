@@ -9,7 +9,8 @@ import { cameraFile } from './camera.mjs';
 
 const nutella = { code: '3017620422003', product_name: 'Nutella', brands: ['xx:Ferrero'], quantity: '400 g', nutriments: { 'energy-kcal_100g': 539, proteins_100g: 6.3, carbohydrates_100g: 57.5, fat_100g: 30.9 } };
 const mechant = { code: '1', product_name: '<img src=x onerror=window.pwned=1>Biscuit', brands: ['<b>x</b>'], nutriments: { 'energy-kcal_100g': 450 } };
-const off = u => u.includes('/product/3017620422003') ? { body: { product: nutella } } : u.includes('/product/') ? { status: 404, body: {} } : { body: { hits: [nutella, mechant] } };
+const rare = { ...nutella, code: '2000000000015', product_name: 'Confiture du voisin' }, faux = { ...nutella, code: '3', product_name: 'Zygoma douteux', nutriments: { ...nutella.nutriments, 'energy-kcal_100g': 90 } };
+const off = u => u.includes('/product/2000000000015') ? { body: { product: rare } } : u.includes('/product/') ? { status: 404, body: {} } : { body: { hits: [faux, nutella, mechant, { ...faux, code: '4', product_name: 'Zygoma normal', nutriments: nutella.nutriments }] } };
 const day = n => { const d = new Date(Date.now() - n * 864e5); return d.toLocaleDateString('sv', { timeZone: 'Europe/Paris' }); };
 const T = [], test = (n, f, o) => T.push([n, f, o]);
 
@@ -66,24 +67,26 @@ test('repas : recherche, noms piégés, ajout rapide, objectif', async p => {
   const r = await p.run(async () => {
     const o = {}; tap('[data-act="fgoal"]'); type('#box .weight input', '2200'); type('#gp', '140'); tap('[data-act="fgoalSave"]'); await pause(250); o.goal = txt('#tF');
     tap('[data-act="eat"]'); type('#fq', 'nute'); await pause(900); o.found = txt('#fRes'); o.img = !!$q('#fRes img');
-    type('#fq', 'biscuit'); await pause(900); o.img = o.img || !!$q('#fRes img');
+    type('#fq', 'zygoma'); await pause(900); o.doute = [...document.querySelectorAll('#fRes .food b')].map(b => b.innerText);
+    type('#fq', 'onerror biscuit'); await pause(900); o.img = o.img || !!$q('#fRes img');
     tap([...document.querySelectorAll('#fRes .food')].find(b => /onerror/.test(b.innerText))); o.img2 = !!$q('#box img'); tap('[data-act="fadd"]'); await pause(250);
     tap('[data-act="quick"]'); type('#box .weight input', '850'); type('#eN', 'Pizza'); tap('[data-act="quickOk"]'); await pause(300); o.today = txt('#tF');
     tap('[data-act="food"]'); o.meals = txt('#meals'); tap([...document.querySelectorAll('#meals .food')].find(b => /Pizza/.test(b.innerText))); type('#box .weight input', '900'); tap('[data-act="quickOk"]'); await pause(300); o.edit = txt('#meals'); o.sum = txt('#fSum'); o.pwned = window.pwned; return o;
   });
-  assert.match(r.goal, /2 200 kcal restantes/); assert.match(r.found, /Nutella Ferrero/); assert.equal(r.img || r.img2, false); assert.equal(r.pwned, undefined);
+  assert.deepEqual(r.doute, ['Zygoma normal', 'Zygoma douteux']); assert.match(r.goal, /2 200 kcal restantes/); assert.match(r.found, /Nutella Ferrero/); assert.equal(r.img || r.img2, false); assert.equal(r.pwned, undefined);
   assert.match(r.today, /900 kcal restantes/); assert.match(r.meals, /Pizza Estimation 850 kcal/); assert.match(r.edit, /900 kcal/); assert.match(r.sum, /850 kcal restantes/);
 });
 test('grande base : bons aliments en tête, pluriels, petits mots, fautes de frappe', async p => {
   const r = await p.run(async () => {
     const o = {}, t0 = performance.now(); tap('[data-act="eat"]');
     const first = () => [...document.querySelectorAll('#fRes .food b')].map(b => b.innerText);
-    for (const q of ['riz', 'poulet', 'lasagne', 'magret canard', 'filets de poulet', 'yaourts', 'oeuf', 'choux de bruxelles', 'tartiflette', 'biere', 'brocolli', 'camenbert', 'pates']) { type('#fq', q); o[q] = first(); }
-    o.ms = Math.round((performance.now() - t0) / 13); type('#fq', 'poulet'); const n = first().length; o.plus = !!$q('[data-more="base"]'); tap('[data-more="base"]'); o.gain = first().length - n;
+    for (const q of ['riz', 'poulet', 'lasagne', 'magret canard', 'filets de poulet', 'yaourts', 'oeuf', 'choux de bruxelles', 'tartiflette', 'biere', 'brocolli', 'camenbert', 'pates', 'lait d\'avoine', 'porridge', 'whey', 'pad thai']) { type('#fq', q); o[q] = first(); }
+    o.ms = Math.round((performance.now() - t0) / 17); type('#fq', 'poulet'); const n = first().length; o.plus = !!$q('[data-more="base"]'); tap('[data-more="base"]'); o.gain = first().length - n;
     type('#fq', 'tartiflette'); tap('#fRes .food'); tap('[data-act="fadd"]'); await pause(300); o.vu = txt('#fSum') && data('food'); return o;
   });
   const has = (q, re, n = 3) => assert.ok(r[q].slice(0, n).some(x => re.test(x)), q + ' : ' + r[q].slice(0, 5).join(' ; '));
   has('riz', /^Riz blanc cuit/, 1); has('poulet', /Blanc de poulet/, 1); has('lasagne', /asagne/, 1); has('magret canard', /magret/i, 1); has('filets de poulet', /poulet/i, 1); has('yaourts', /Yaourt/, 1);
+  has('lait d\'avoine', /Boisson à l'avoine/, 1); has('porridge', /Flocons/, 1); has('whey', /Whey/, 1); has('pad thai', /Pad thaï/, 1);
   has('oeuf', /Œuf/, 1); has('choux de bruxelles', /Bruxelles/i, 1); has('tartiflette', /artiflette/, 1); has('biere', /Bière/, 1); has('brocolli', /Brocoli/, 1); has('camenbert', /Camembert/, 1); has('pates', /Pâtes/, 1);
   assert.equal(r.plus, true); assert.ok(r.gain > 5, 'voir plus : ' + r.gain); console.log('     recherche en', r.ms, 'ms ;', Object.entries(r).filter(e => Array.isArray(e[1])).map(([q, l]) => q + ' (' + l.length + ') ' + l.slice(0, 3).join(' ; ')).join('\n       '));
 });
@@ -113,7 +116,7 @@ test('sans historique : les classiques du repas choisi, ajout en un geste', asyn
 });
 test('recherche de produits sans réseau : message clair et bouton', async p => {
   const r = await p.run(async () => { tap('[data-act="eat"]'); type('#fq', 'poulet'); await pause(1200); return txt('#fRes'); });
-  assert.match(r, /Blanc de poulet grillé/); assert.match(r, /ne répond pas/); assert.match(r, /Réessayer/);
+  assert.match(r, /Blanc de poulet grillé/); assert.match(r, /Pas de réseau : tu vois/); assert.match(r, /Réessayer/);
 }, { off: null });
 test('scanner : lit un paquet penché et flou, ouvre la fiche, coupe la caméra', async p => {
   const r = await p.run(async () => {
@@ -122,6 +125,15 @@ test('scanner : lit un paquet penché et flou, ouvre la fiche, coupe la caméra'
     return { ms: Math.round(performance.now() - t0), q: $q('#fq').value, box: $q('#box').open && txt('#boxIn h2'), cam: tr && tr.readyState, on: $q('#scan').classList.contains('on') };
   });
   assert.equal(r.q, '3017620422003', JSON.stringify(r)); assert.equal(r.box, 'Nutella'); assert.equal(r.cam, 'ended'); assert.equal(r.on, false); console.log('     lu et affiché en', r.ms, 'ms');
+});
+test('produits embarqués : code connu sans Internet, code rare en ligne, vitesse sur téléphone lent', async p => {
+  const n = p.asked.length;
+  const r = await p.run(async () => { const o = {}; tap('[data-act="eat"]'); while (!PRODOK()) await pause(30); type('#fq', '3017620422003'); await pause(100); o.un = txt('#fRes .row, #fRes .food'); return o; function PRODOK() { type('#fq', 'nutella'); return /Ferrero/.test($q('#fRes').innerText); } });
+  assert.match(r.un, /Nutella Ferrero/); assert.equal(p.asked.slice(n).filter(u => u.includes('/product/')).length, 0);
+  assert.match(await p.run(async () => { type('#fq', '2000000000015'); await pause(500); return txt('#fRes'); }), /Confiture du voisin/);
+  await p.S('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const ms = await p.run(() => ['p', 'po', 'pou', 'poul', 'poulet', 'yaourt', 'chocolat noir'].map(q => { const t = performance.now(); type('#fq', q); return Math.round(performance.now() - t); }));
+  await p.S('Emulation.setCPUThrottlingRate', { rate: 1 }); console.log('     par lettre tapée, téléphone lent :', ms.join(', '), 'ms'); assert.ok(Math.max(...ms) < 400, ms.join());
 });
 test('eau et poids depuis Aujourd\'hui, courbes dans Progrès', async p => {
   const r = await p.run(async () => { const o = {}; tap('[data-pour="50"]'); tap('[data-pour="25"]'); tap('[data-pour="-25"]'); await pause(900); o.w = txt('#wNow'); tap('[data-act="bw"]'); type('#box .weight input', '80,4'); tap('[data-act="bwSave"]'); await pause(250); o.p = txt('#tW'); tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(100); o.v = [txt('#wbR'), !!$q('#bwC svg')]; tap('[data-view="0"]'); o.c = txt('#regT'); return o; });
@@ -143,7 +155,7 @@ test('sauvegarde puis restauration sur un téléphone vide', async (p, b) => {
 test('hors ligne : l\'appli s\'ouvre quand même', async (p, b) => {
   await p.run(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await pause(50); await pause(300); });
   b.net.down = true;
-  try { await p.go('accueil.html'); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); await p.go('barre.html'); assert.match(await p.run(() => document.title), /./); assert.equal(await p.run(() => !!$q('.exercise-card')), true); } finally { b.net.down = false; }
+  try { await p.go('accueil.html'); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); assert.match(await p.run(async () => { tap('[data-act="eat"]'); await pause(900); type('#fq', 'babybel'); await pause(1200); return txt('#fRes'); }), /Produits du commerce .*Babybel/i); await p.go('barre.html'); assert.match(await p.run(() => document.title), /./); assert.equal(await p.run(() => !!$q('.exercise-card')), true); } finally { b.net.down = false; }
 });
 test('anciennes pages : la semaine continue en janvier', async p => {
   assert.equal(await p.run(() => txt('#weekBadge')), 'S13'); await p.go('index.html'); assert.equal(await p.run(() => txt('#weekBadge')), 'S13');

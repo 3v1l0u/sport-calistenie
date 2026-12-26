@@ -8,6 +8,7 @@ Une appli web pour iPhone : séances, repas, eau et poids. Un seul fichier, sans
 |---|---|
 | `accueil.html` | L'appli : Aujourd'hui, Séance, Repas, Progrès |
 | `barre.html`, `index.html` | Anciennes pages Barre et Callisthénie, gardées pour leur historique |
+| `produits.txt` | Produits du commerce les plus consultés, pour chercher et scanner sans réseau |
 | `sw.js` | Fonctionnement hors ligne et mises à jour |
 | `tests/` | Robot de test, piloté dans Chrome |
 
@@ -23,4 +24,4 @@ Tout est en haut du script de `accueil.html` : `BARRE`, `CALI`, `SALLE`. On peut
 
 ## Sources
 
-Aliments et plats : table Ciqual complète, Anses (Licence Ouverte), en bas de `accueil.html`. Produits du commerce : Open Food Facts (ODbL). Icônes : Lucide (ISC).
+Aliments et plats : table Ciqual complète, Anses (Licence Ouverte), en bas de `accueil.html`, avec quelques plats du Fichier canadien sur les éléments nutritifs (Licence du gouvernement ouvert, Canada). Produits du commerce : Open Food Facts ; `produits.txt` en est un extrait, sous la même licence (ODbL). Icônes : Lucide (ISC).

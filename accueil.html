@@ -539,7 +539,7 @@
         <div class="bars" id="fb"></div>
         <p class="note num" id="fbK" style="margin-top:12px"></p>
       </div>
-      <p class="src">Valeurs : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">table Ciqual de l'Anses</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>. Les poids des portions sont des moyennes.</p>
+      <p class="src">Valeurs : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">table Ciqual de l'Anses</a>, <a href="https://aliments-nutrition.canada.ca/cnf-fce/?lang=fre" target="_blank" rel="noopener">Santé Canada</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>. Les poids des portions sont des moyennes.</p>
     </section>
     <section id="tab3" hidden>
       <h1 class="tabT">Progrès</h1>
@@ -621,7 +621,7 @@
 <dialog class="sheet" id="box" tabindex="-1"><div id="boxIn"></div></dialog>
 <label id="hap" hidden aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
-<!-- Table Ciqual complète, Anses (Licence Ouverte) : nom|kcal|protéines|glucides|lipides pour 100 g|1 si liquide. Lue à la première recherche. -->
+<!-- Table Ciqual complète, Anses (Licence Ouverte), puis 18 plats du Fichier canadien sur les éléments nutritifs (Licence du gouvernement ouvert, Canada) : nom|kcal|protéines|glucides|lipides pour 100 g|1 si liquide. Lue à la première recherche. -->
 <script type="text/plain" id="ciqual">
 Gin|265|0|0|0|1
 Vin|77|0.2|1|0.3|1
@@ -3712,6 +3712,24 @@ Spécialité de fruits, tout type de fruits, sans sucres ajoutés (mélange chai
 Boisson préparée à partir de boisson concentrée à diluer type menthe, fraise, etc, sans sucres ajoutés, avec édulcorants, type "sirop 0%", diluée dans l'eau|6|0.2|1.5|0
 Boisson préparée à partir de sirop ou de boisson concentrée à diluer type menthe, fraise, etc, diluée dans l'eau, sans précision sur la teneur en sucres et édulcorants|29|0.1|7.2|0
 Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de fruits, mais toujours avec autre ingrédient), sans précision sur la teneur en sucres ni sur le rayon|73|0.3|16.5|0.4
+Pain naan|291|9.6|48.2|5.7
+Quesadilla au poulet|294|15.1|22.3|15.3
+Nachos au fromage|343|4.3|31.7|21.5
+Nachos au bœuf haché, fromage et haricots|219|6.2|17.7|12.5
+Taco au bœuf, fromage et salade, galette souple|206|9.3|17.3|9.8
+Taco au bœuf, fromage et salade, galette croustillante|226|8.9|16|12.7
+Burrito au bœuf|238|12.1|25.1|9.5
+Burrito au bœuf, fromage et haricots|180|7|19.7|6.8
+Soupe de nouilles ramen, préparée|63|1.2|7.6|3
+Nouilles ramen instantanées, sèches|439|10.2|57.3|17.5
+Pad thaï au poulet|128|8.7|14.3|3.4
+Poutine (frites, fromage, sauce)|226|7.5|14.1|15.3
+Milkshake à la vanille|148|3.4|18.7|6.5|1
+Milkshake au chocolat|127|3.4|18.6|3.7|1
+Milkshake à la fraise|113|3.4|18.5|2.8|1
+Rondelles d'oignon frites, onion rings|411|3.9|40.9|25.2
+Sushi au poisson et légumes|160|4.7|32.7|0.5
+Sushi aux légumes|117|2.2|25.2|0.2
 </script>
 <script>
 (function() {
@@ -4048,7 +4066,11 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     ["Lait de coco",199,1.9,4.3,19.2,"1 petite brique",200,1],
     ["Jus de citron",29,0.4,6.1,0.3,"1 cuillère à soupe",15,1],
     ["Levure chimique",108,0.1,26.9,0,"1 sachet",11],
-    ["Cacao en poudre non sucré",387,22.4,11.6,20.6,"1 cuillère à soupe",8]];
+    ["Cacao en poudre non sucré",387,22.4,11.6,20.6,"1 cuillère à soupe",8],
+    ["Whey, protéine en poudre",352,78.1,3.2,1.6,"1 dose",30],
+    ["Granola maison",490,14.9,44.4,24.4,"1 portion",50],
+    ["Edamame, fèves de soja cuites",141,12.4,6.9,6.4,"1 portion",100],
+    ["Cottage cheese",99,11.1,3.4,4.3,"1 portion",150]];
 
 
   /* ══ STOCKAGE ══ */
@@ -4644,7 +4666,7 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     forR = m === null; mode = md || 0;
     $('addT').textContent = forR ? 'Ajouter un ingrédient' : MEALS[meal]; $('fq').value = '';
     net = { q: '', state: '', list: [] }; just = {}; hab = forR ? { top: [], sets: [], score: {} } : habits(meal);
-    renderFound(); $('addPage').scrollTop = 0; layer('add');
+    loadProd(); renderFound(); $('addPage').scrollTop = 0; layer('add');
   }
   function closeAdd() {
     clearTimeout(netT); if (netA) netA.abort(); $('fq').blur();
@@ -4675,7 +4697,7 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
         if (!n) r += at * 300;
         return true;
       });
-      if (ok) out.push([r + (f.s && f.w ? pos - 2000 : f.n.length) + (!asked && raw.test(t.join(' ')) ? 200 : 0), f]); // d'abord les aliments courants, et le cuit avant le cru
+      if (ok) out.push([r + (f.o >= 0 ? f.o / 25 : f.top ? pos - 2000 : f.n.length) + (!asked && raw.test(t.join(' ')) ? 200 : 0), f]); // d'abord les aliments courants, et le cuit avant le cru
     });
     return out.sort(function(x, y) { return x[0] - y[0]; }).map(function(x) { return x[1]; });
   }
@@ -4684,7 +4706,26 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     return ALL || (ALL = BASE.concat($('ciqual').textContent.trim().split('\n').map(function(l) {
       var a = l.split('|');
       return { n: a[0], b: '', k: +a[1], p: +a[2], c: +a[3], f: +a[4], s: null, u: a[5] ? 'ml' : '' };
-    })).map(function(f) { f.w = words(f.n); return f; }));
+    })).map(function(f, i) { f.w = words(f.n + ' ' + (ALIAS[f.n] || '')); f.top = i < BASE.length; return f; }));
+  }
+  // Les mots qu'on tape vraiment, quand la table officielle en emploie d'autres
+  var ALIAS = { 'Boisson à l\'avoine': 'lait', 'Boisson au soja': 'lait', 'Boisson à l\'amande': 'lait', 'Saucisse de Francfort': 'knacki strasbourg', 'Saucisse de volaille type knack': 'knacki', 'Flammenkueche ou tarte flambée aux lardons': 'flammekueche',
+    'Bœuf, rosbif au four': 'roastbeef roast beef', 'Boulettes au bœuf, cuites': 'viande', 'Pétales de maïs nature, enrichis en vitamines et minéraux': 'corn flakes', 'Flocons d\'avoine bouillis/cuits à l\'eau': 'porridge', 'Boisson au thé, aromatisée, sucrée': 'glacé ice tea', 'Boisson énergisante, sucrée': 'energy drink',
+    'Blanc de dinde en tranche': 'jambon', 'Ravioli chinois à la vapeur à la crevette, cuit': 'gyoza dim sum', 'Sushi ou maki': 'california roll', 'Poulet, filet sans peau grillé/poêlé, bio': 'aiguillettes', 'Nouilles asiatiques cuisinées (bœuf, poulet, légumes…) non instantanées': 'chinoises wok', 'Kebab, sandwich': 'durum galette grec',
+    'Pizza aux fromages': '4 quatre', 'Pizza au chorizo ou salami': 'pepperoni', 'Fromage fondu en portion (triangle), non enrichi': 'vache qui rit', 'Haché végétal à base de soja': 'steak vegan', 'Harissa (sauce au piment)': 'sauce piquante', 'Yaourt à la grecque': 'grec', 'Whey, protéine en poudre': 'proteine shaker isolate', 'Pain perdu': 'french toast', 'Pastis': 'ricard' };
+  /* Produits du commerce les plus consultés en France, dans produits.txt : cherchés et scannés même sans réseau.
+     Extrait d'Open Food Facts (ODbL), du plus au moins consulté : nom|marque|kcal|protéines|glucides|lipides|code-barres|portion en g|1 si liquide */
+  var PROD = null, prodAsk = null;
+  function bare(c) { return String(c).replace(/^0+/, ''); }
+  function loadProd() {
+    return prodAsk || (prodAsk = fetch('produits.txt').then(function(r) { if (!r.ok) throw 0; return r.text(); }).then(function(t) {
+      PROD = t.trim().split('\n').map(function(l, i) {
+        var a = l.split('|'), f = { n: a[0], b: a[1], k: +a[2], p: +a[3], c: +a[4], f: +a[5], code: a[6], s: a[7] ? ['1 portion', +a[7]] : null, u: a[8] ? 'ml' : '', x: 0 };
+        f.w = words(f.n + ' ' + f.b); f.o = i;
+        return f;
+      });
+      if ($('add').classList.contains('on') && $('fq').value.trim()) renderFound();
+    }).catch(function() { prodAsk = null; }));
   }
   /* Habitudes : ce qui revient souvent à CE repas, surtout ces dernières semaines, avec la quantité habituelle */
   var CLASSIC = [
@@ -4810,11 +4851,16 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
       var fresh = function(f) { return seen.indexOf(fkey(f)) < 0; }, code = /^\d{8,14}$/.test(q), b = code ? [] : match(simple(), q), near = b.length || code ? [] : match(simple(), q, true);
       part('Aliments et plats', b.filter(fresh), 'base');
       part('Tu cherchais peut-être', near.slice(0, 8).filter(fresh));
+      var here = !PROD || q.length < 2 ? [] : code ? PROD.filter(function(f) { return bare(f.code) === bare(q); }) : match(PROD, q), twin = {};
+      part('Produits du commerce', here.concat(net.q === q ? net.list : []).filter(function(f) {
+        var y = norm(f.n + '|' + f.b) + '|' + f.k;
+        if (twin[y] || twin[bare(f.code)] || !fresh(f)) return false;
+        return (twin[y] = twin[bare(f.code)] = true);
+      }), 'net');
       if (net.q === q) {
-        part('Produits du commerce', net.list.filter(fresh), 'net');
         if (net.state === 'wait') h += '<p class="wait" role="status"><i></i>Recherche des produits</p>';
-        if (net.state === 'none') h += '<p class="wait" role="status">' + (/^\d+$/.test(q) ? 'Code-barres inconnu. Crée le produit, tu le retrouveras avec ce code.' : 'Aucun produit du commerce trouvé pour « ' + esc(q) + ' ».') + '</p>';
-        if (net.state === 'fail') h += '<p class="wait" role="status">La recherche de produits ne répond pas. Vérifie ton réseau.</p><button type="button" class="pill tap" data-act="retry">Réessayer</button>';
+        if (net.state === 'none' && !here.length) h += '<p class="wait" role="status">' + (/^\d+$/.test(q) ? 'Code-barres inconnu. Crée le produit, tu le retrouveras avec ce code.' : 'Aucun produit du commerce trouvé pour « ' + esc(q) + ' ».') + '</p>';
+        if (net.state === 'fail') h += '<p class="wait" role="status">' + (here.length ? 'Pas de réseau : tu vois les produits les plus courants, pas les plus rares.' : 'La recherche de produits ne répond pas. Vérifie ton réseau.') + '</p><button type="button" class="pill tap" data-act="retry">Réessayer</button>';
       }
     }
     $('fRes').innerHTML = h + (forR ? '<button type="button" class="alt tap" data-act="fnew">Créer un aliment</button>' : '<div class="two"><button type="button" class="alt tap" data-act="quick">Ajout rapide</button><button type="button" class="alt tap" data-act="fnew">Créer un aliment</button></div>');
@@ -4827,8 +4873,9 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     name = name.replace(/[\u2190-\u2bff\ufe0f\u200d]|[\ud83c-\ud83e][\udc00-\udfff]/g, '').replace(/\s+/g, ' ').trim();
     if (!(k >= 0) || k > 950 || !/[a-zà-ÿ]{2}/i.test(name)) return null;
     function m(x) { var v = +n[x + '_100g']; return v >= 0 ? Math.round(v * 10) / 10 : null; }
-    var P = m('proteins'), C = m('carbohydrates'), F = m('fat'), sq = +p.serving_quantity;
-    return { code: String(p.code || ''), n: name.slice(0, 90), b: b === b.toUpperCase() ? b.charAt(0) + b.slice(1).toLowerCase() : b, k: Math.round(k), p: P || 0, c: C || 0, f: F || 0, x: P === null || C === null || F === null ? 1 : 0,
+    var P = m('proteins'), C = m('carbohydrates'), F = m('fat'), sq = +p.serving_quantity, e = 4 * P + 4 * C + 9 * F;
+    if (P + C + F > 105) return null;
+    return { code: String(p.code || ''), n: name.slice(0, 90), b: b === b.toUpperCase() ? b.charAt(0) + b.slice(1).toLowerCase() : b, k: Math.round(k), p: P || 0, c: C || 0, f: F || 0, x: P === null || C === null || F === null ? 1 : Math.abs(e - k) > Math.max(35, 0.3 * Math.max(e, k)) ? 2 : 0, // 2 : calories et nutriments ne collent pas
       s: sq > 0 && sq <= 1500 && sq !== 100 ? ['1 portion', Math.round(sq)] : null, u: /\d\s*(m|c|d)?l\b/i.test(p.quantity || '') ? 'ml' : '' };
   }
   function ask() {
@@ -4837,6 +4884,11 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     clearTimeout(netT); if (netA) netA.abort();
     net = { q: q, state: '', list: cache[q] || [] };
     if (q.length < 3 || cache[q] || (/^\d+$/.test(q) && !code)) { renderFound(); return; }
+    if (code) { // d'abord les produits embarqués : immédiat, même sans réseau
+      var hit = PROD && PROD.filter(function(f) { return bare(f.code) === bare(q); })[0];
+      if (hit) { renderFound(); if (pickCode === q) { pickCode = ''; pickSheet(hit); } return; }
+      if (!PROD && prodAsk && !ask.late) { ask.late = 1; loadProd().then(function() { if ($('fq').value.trim() === q) ask(); }); return; }
+    }
     net.state = 'wait'; renderFound();
     netT = setTimeout(function() {
       var ctl = netA = new AbortController(), slow = setTimeout(function() { ctl.abort(); }, 12000), e = encodeURIComponent(norm(q));
@@ -4845,7 +4897,7 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
         js('https://search.openfoodfacts.org/search?langs=fr&page_size=100&sort_by=-unique_scans_n&fields=' + F + '&q=' + e).then(function(r) { if (!r.hits) throw 0; return r.hits; })
           .catch(function(x) { if (ctl.signal.aborted) throw x; return js('https://world.openfoodfacts.org/cgi/search.pl?json=1&page_size=100&fields=' + F + '&search_terms=' + e).then(function(r) { return r.products || []; }); })
       ).then(function(raw) {
-        var seen = {}, l = raw.map(fromOff).filter(function(f) { if (!f) return false; var y = norm(f.n) + f.k; if (seen[y]) return false; return (seen[y] = true); });
+        var seen = {}, l = raw.map(fromOff).filter(function(f) { if (!f) return false; var y = norm(f.n) + f.k; if (seen[y]) return false; return (seen[y] = true); }).sort(function(a, b) { return (a.x === 2) - (b.x === 2); });
         var near = code ? l : match(l, q);
         if (!code) l = (near.length ? l.filter(function(f) { return near.indexOf(f) >= 0; }) : l);
         cache[q] = l;
@@ -4862,7 +4914,7 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     FREE['@q'].u = u;
     if (f.s) { c.push([f.s[0], f.s[1]]); if (/^1 /.test(f.s[0]) && f.s[1] <= 60) c.push(['× 2', f.s[1] * 2], ['× 3', f.s[1] * 3]); }
     [50, 100, 150, 200].forEach(function(v) { if (c.length < 4) c.push([v + ' ' + u, v]); });
-    sheet('<div class="head"><h2>' + esc(f.n) + '</h2><button type="button" class="round tap star' + (old && old.fav ? ' on' : '') + '" data-act="fav" aria-pressed="' + !!(old && old.fav) + '" aria-label="Favori">' + icon('star') + '</button></div><p style="margin-bottom:0">' + (f.b ? esc(f.b) + ', ' : '') + N(f.k) + ' kcal pour 100 ' + u + (f.x ? '. Protéines, glucides ou lipides non renseignés dans la base.' : '') + '</p>' +
+    sheet('<div class="head"><h2>' + esc(f.n) + '</h2><button type="button" class="round tap star' + (old && old.fav ? ' on' : '') + '" data-act="fav" aria-pressed="' + !!(old && old.fav) + '" aria-label="Favori">' + icon('star') + '</button></div><p style="margin-bottom:0">' + (f.b ? esc(f.b) + ', ' : '') + N(f.k) + ' kcal pour 100 ' + u + (f.x === 2 ? '. Chiffres douteux dans la base, compare avec l\'étiquette.' : f.x ? '. Protéines, glucides ou lipides non renseignés dans la base.' : '') + '</p>' +
       weightBox('@q') + '<div class="picks">' + c.map(function(x) { return '<button type="button" class="pill tap num" data-q="' + x[1] + '">' + esc(x[0]) + '</button>'; }).join('') + '</div><div class="mac four num" id="qSum"></div>' +
       '<button type="button" class="main tap" data-act="fadd">' + (ed ? 'Enregistrer' : 'Ajouter ' + (forR ? 'à la recette' : INTO[meal])) + '</button>' + (ed ? '<button type="button" class="alt tap drop" data-act="fdel">' + (pick.i !== null ? 'Supprimer' : 'Enlever de la recette') + '</button>' : !forR && f.rid ? '<button type="button" class="alt tap" data-act="redit">Modifier la recette</button>' : f.oid ? '<button type="button" class="alt tap" data-act="oedit">Modifier l\'aliment</button>' : ''));
     paintQ();
