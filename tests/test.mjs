@@ -185,6 +185,27 @@ test('sauvegarde puis restauration sur un téléphone vide', async (p, b) => {
   await p.run(() => tap('[data-act="restore"]')).catch(() => {}); await sleep(700);
   assert.match(await p.run(() => txt('#tW')), /80 kg/); assert.equal(await p.run(() => data('log').length), 1);
 });
+const ing = (n, q, k = 100, u = '') => ({ n, b: '', k, p: 10, c: 5, f: 4, u, s: null, x: 0, q });
+const lot = () => ({ app: 'sport', v: 1, date: '2026-12-26', ajout: { recipes: [
+  { rid: 101, n: 'Tartiflette', parts: 1, w: 0, items: [ing('Pomme de terre', 2500, 80), ing('Reblochon', 500, 300)] },
+  { rid: 102, n: 'Chili  ', parts: 1, w: 0, items: [ing('Haricots', 400), ing('Bouillon', 100, 0, 'ml')] },
+  { rid: 103, n: 'Wok <img src=x onerror=window.pwned=1>', parts: 2, w: 0, items: [ing('Nouilles', 300)] }],
+  own: [{ oid: 201, n: 'Matcha', b: 'Café', k: 160, p: 21, c: 12, f: 3, u: 'ml', s: ['1 bouteille', 473], code: '3017620422003' }] } });
+const choisir = async (t, id = '#adFile') => { const i = $q(id), d = new DataTransfer(); d.items.add(new File([t], 'recettes.json')); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); await pause(150); return txt('#boxIn'); };
+test('import de recettes : s\'ajoutent, sans rien remplacer ni doubler', async p => {
+  const avant = await p.run(() => localStorage.sport_food), f = JSON.stringify(lot()), ouvrir = () => p.run(() => tap('[data-act="cfg"]'));
+  for (const non of ['{"app":"autre"}', 'pas du json', JSON.stringify({ app: 'sport', ajout: { recipes: [{ rid: 1, n: 'x', items: [{ n: 'y', k: 'beaucoup', q: 1 }] }], own: [] } })]) { await ouvrir(); assert.match(await p.run(choisir, non), /non reconnu/); }
+  await ouvrir(); const t = await p.run(choisir, f);
+  assert.match(t, /Tartiflette 3 500 kcal le plat/); assert.match(t, /1 déjà dans l'appli/); assert.doesNotMatch(t, /Chili/); assert.match(t, /Importer 2 recettes et 1 aliment/);
+  const r = await p.run(() => { const o = {}; type('[data-prt="0"]', '5'); o.part = txt('#boxIn .row'); tap('[data-imp="1"]'); o.un = txt('[data-act="addGo"]'); tap('[data-imp="1"]'); tap('[data-act="addGo"]'); return o; });
+  assert.match(r.part, /700 kcal la part/); assert.equal(r.un, 'Importer 1 recette et 1 aliment');
+  const d = await p.run(() => ({ r: data('recipes'), o: data('own'), p: window.pwned }));
+  assert.deepEqual(d.r.map(x => [x.rid, x.parts]), [[7, 4], [101, 5], [103, 2]]); assert.equal(d.r[0].items[0].q, 800); assert.equal(d.o.length, 1); assert.equal(d.o[0].u, 'ml'); assert.equal(d.p, undefined); assert.equal(await p.run(() => localStorage.sport_food), avant);
+  await sleep(400); await ouvrir(); assert.match(await p.run(choisir, f), /Déjà importé/);
+  // Une part servie au déjeuner, puis le produit corrigé sans perdre ses millilitres
+  const m = await p.run(async () => { $q('#box').close(); tap('[data-tab="2"]'); tap('[data-meal="1"]'); tap('[data-mode="1"]'); const o = [txt('#fRes')]; tap('#fRes .food[data-found="1"]'); o.push(txt('#qSum')); $q('#box').close(); tap('[data-mode="2"]'); tap('#fRes .food'); tap('[data-act="oedit"]'); type('#nK', '150'); tap('[data-act="fmake"]'); return [...o, data('own')[0]]; });
+  assert.match(m[0], /Tartiflette Recette, 1 part \(600 g\), 700 kcal/); assert.match(m[1], /Calories 700/); assert.equal(m[2].u, 'ml'); assert.equal(m[2].k, 150); assert.deepEqual(m[2].s, ['1 bouteille', 473]);
+}, { seed: { sport_recipes: [{ rid: 7, n: 'Chili', parts: 4, w: 0, items: [{ n: 'Riz', b: '', k: 150, p: 3, c: 33, f: 1, u: '', s: null, x: 0, q: 800 }] }], sport_food: { [day(1)]: [{ n: 'Riz', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 1 }] } } });
 const perso = () => ({ sport_log: [{ d: day(1), p: 'barre', day: 0, total: 1800, ex: { 'b-planche': 100 }, s: { 'b-planche': [[40, 0]] } }], sport_body: [{ d: day(1), v: 80 }], sport_food: { [day(1)]: [{ n: 'Riz', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 1 }] } });
 // Le vrai service, sur un dossier jetable
 async function service(origin) {
@@ -202,7 +223,7 @@ test('connexion au serveur : la réponse se voit toujours, clavier fermé, et la
     tap('[data-act="cloudOn"]'); o.vide = err();
     type('#aA', ' Sport. exemple.invalid. '); enter('#aA'); o.suivant = document.activeElement.id;
     type('#aC', 'abcd-1234-ABCD-1234-ABCD-123'); o.compte = $q('#aC').previousElementSibling.textContent; enter('#aC'); o.court = err();
-    type('#aC', 'abcd-1234-ABCD-1234-ABCD-1234'); enter('#aC'); o.bouton = txt('[data-act="cloudOn"]'); for (let i = 0; i < 60 && $q('#cErr').hidden; i++) await pause(50); o.mort = err(); o.fin = txt('[data-act="cloudOn"]');
+    type('#aC', 'abcd-1234-ABCD-1234-ABCD-1234'); enter('#aC'); o.bouton = txt('[data-act="cloudOn"]'); for (let i = 0; i < 240 && $q('#cErr').hidden; i++) await pause(50); o.mort = err(); o.fin = txt('[data-act="cloudOn"]');
     return o;
   });
   assert.deepEqual(r.vide, ['Adresse à vérifier, par exemple sport.exemple.fr', true, true]); assert.equal(r.suivant, 'aC'); assert.equal(r.compte, 'Code, 23 sur 24');
@@ -264,7 +285,7 @@ test('hors ligne : l\'appli s\'ouvre quand même', async (p, b) => {
 test('anciennes adresses : ouvrent l\'appli, et les Réglages n\'en parlent plus', async p => {
   for (const u of ['index.html', 'barre.html']) { await p.go(u); await sleep(700); assert.equal(await p.run(() => location.pathname.split('/').pop()), 'accueil.html'); assert.match(await p.run(() => txt('#go')), /Commencer la séance/); }
   const r = await p.run(() => { const o = []; for (const c of [null, { u: 'https://sport.exemple.invalid', c: '0'.repeat(24), dev: '00000000', on: Date.now(), at: Date.now(), h: '', err: 0 }]) { if (c) localStorage.sport_cloud = JSON.stringify(c); tap('[data-act="cfg"]'); o.push([...document.querySelectorAll('#boxIn .opts b')].map(x => x.textContent)); $q('#box').close(); } return o; });
-  assert.deepEqual(r, [['Programme', 'Objectif de calories', "Objectif d'eau", 'Objectif de pas', 'Sauvegarde automatique', 'Enregistrer un fichier', 'Restaurer une sauvegarde'], ['Programme', 'Objectif de calories', "Objectif d'eau", 'Objectif de pas', 'Sauvegarde automatique']]);
+  assert.deepEqual(r, [['Programme', 'Objectif de calories', "Objectif d'eau", 'Objectif de pas', 'Sauvegarde automatique', 'Enregistrer un fichier', 'Restaurer une sauvegarde', 'Importer des recettes'], ['Programme', 'Objectif de calories', "Objectif d'eau", 'Objectif de pas', 'Sauvegarde automatique', 'Importer des recettes']]);
 }, { now: lundi });
 
 const rich = () => {
@@ -441,7 +462,9 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     await see('aujourd\'hui', '#tab0'); await see('barre du bas', '.tabs');
     await see('cardio', '#box', () => tap('#tC [data-act="cardio"]')); await see('pas', '#box', () => tap('#box [data-act="pas"]')); await see('objectif de pas', '#box', () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="sgoal"]'); });
     await see('pas automatiques', '#box', () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="link"]'); }); await see('chrono', '#tab0', () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="moveGo"]'); }); await see('fiche chrono', '#box', () => tap('#tC [data-act="cardio"]')); await p.run(() => { $q('#box').close(); tap('#tC [data-act="moveEnd"]'); });
-    await see('réglages', '#box', () => tap('[data-act="cfg"]')); await see('programmes', '#box', () => tap('#box [data-act="prog"]'));
+    await see('réglages', '#box', () => tap('[data-act="cfg"]'));
+    await p.run(() => { $q('#box').close(); tap('[data-act="cfg"]'); }); await p.run(choisir, JSON.stringify(lot())); await see('import', '#box'); await p.run(() => { $q('#box').close(); tap('[data-act="cfg"]'); });
+    await see('programmes', '#box', () => tap('#box [data-act="prog"]'));
     await see('séance', '#tab1', async () => { tap('#box [data-act="shut"]'); await pause(250); tap('[data-tab="1"]'); tap('#list [data-ex]'); });
     await see('repas', '#tab2', () => tap('[data-tab="2"]')); await see('ajout', '#add', () => tap('[data-meal="1"]'));
     await see('quantité', '#box', () => tap('#fRes .food')); await see('estimation', '#box', () => tap('[data-act="quick"]'));

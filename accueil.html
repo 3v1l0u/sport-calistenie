@@ -376,6 +376,8 @@
   .food b .i { width: 14px; height: 14px; margin-left: 6px; vertical-align: -1px; fill: var(--accent); color: var(--accent); }
   .tick { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--s3); }
   .pickd[aria-pressed="true"] .tick { background: rgba(71,200,255,0.2); box-shadow: inset 0 0 0 1.5px #a5e2ff; }
+  .prt { flex: none; width: 58px; padding: 5px 0; text-align: center; font-size: 13px; color: var(--ink2); }
+  .prt input { display: block; width: 100%; height: 44px; border: 0; border-radius: 14px; background: var(--s2); color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; text-align: center; caret-color: var(--accent); }
   .tick .i { width: 16px; height: 16px; color: var(--glow); }
   .pickd[aria-pressed="false"] span { opacity: 0.7; }
   #cbo .main { margin-top: 20px; }
@@ -4616,7 +4618,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
     function row(act, t, s) { return '<li><button type="button" data-act="' + act + '"><span><b>' + t + '</b><small class="num">' + s + '</small></span>' + icon('next') + '</button></li>'; }
     sheet('<h2>Réglages</h2><ul class="opts">' + row('prog', 'Programme', P.name) + row('fgoal', 'Objectif de calories', g ? N(g.k) + ' kcal par jour' : 'Pas encore fixé') + row('goal', 'Objectif d\'eau', L(goalCl()) + ' par jour') + row('sgoal', 'Objectif de pas', N(stepGoal(iso(new Date()))) + ' par jour' + (get(K.sgoal, 0) ? '' : ', par paliers')) +
       row('cloud', 'Sauvegarde automatique', esc(cloudSays())) + (get(K.cloud, null) ? '' : row('backup', 'Enregistrer un fichier', b ? 'Dernière sauvegarde le ' + nice(b, { day: 'numeric', month: 'long' }) : 'Jamais fait. Tout est stocké sur ce téléphone.') +
-      '<li><label><span><b>Restaurer une sauvegarde</b><small>Choisis le fichier enregistré</small></span>' + icon('next') + '<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></li>') + '</ul>' +
+      '<li><label><span><b>Restaurer une sauvegarde</b><small>Choisis le fichier enregistré</small></span>' + icon('next') + '<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></li>') +
+      '<li><label><span><b>Importer des recettes</b><small>S\'ajoutent aux tiennes, sans rien remplacer</small></span>' + icon('next') + '<input type="file" id="adFile" accept=".json,.txt,application/json,text/plain"></label></li></ul>' +
       '<p class="src">Aliments : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">Ciqual, Anses</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts (ODbL)</a>.</p>');
   }
 
@@ -4638,9 +4641,9 @@ Sushi aux légumes|117|2.2|25.2|0.2
     }
   }
   var incoming = null;
-  function readBackup(file) {
+  function readBackup(file, add) {
     var r = new FileReader();
-    r.onload = function() { var j = null; try { j = JSON.parse(r.result); } catch(e) {} cloudNew = null; offer(j); };
+    r.onload = function() { var j = null; try { j = JSON.parse(r.result); } catch(e) {} if (add) { offerAdd(j); return; } cloudNew = null; offer(j); };
     r.readAsText(file);
   }
   function offer(j) {
@@ -4660,6 +4663,62 @@ Sushi aux légumes|117|2.2|25.2|0.2
     SAVED.concat('live', 'rdraft').forEach(function(k) { del(K[k]); });
     SAVED.forEach(function(k) { if (k in incoming) set(K[k], incoming[k]); });
     location.reload();
+  }
+  /* ══ IMPORT ══ { app: 'sport', ajout: { recipes, own } } : s'ajoute à ce qui existe, ne remplace jamais rien */
+  var adds = null;
+  function offerAdd(j) {
+    function bad(v, max) { return typeof v !== 'number' || !(v >= 0 && v <= max); }
+    function food(x) { // seuls les champs connus passent
+      if (!x || typeof x.n !== 'string' || !x.n.trim() || bad(x.k, 950) || bad(x.p, 100) || bad(x.c, 100) || bad(x.f, 100)) throw 0;
+      var s = Array.isArray(x.s) && typeof x.s[0] === 'string' && x.s[1] > 0 && !bad(x.s[1], 5000) ? [x.s[0].slice(0, 30), x.s[1]] : null;
+      return { n: x.n.trim().slice(0, 60), b: String(x.b || '').slice(0, 60), k: x.k, p: x.p, c: x.c, f: x.f, u: x.u === 'ml' ? 'ml' : '', s: s };
+    }
+    function id(v) { if (!(Math.floor(v) === v && v > 0)) throw 0; return v; }
+    try {
+      var a = j.ajout, rc = get(K.recipes, []), own = get(K.own, []);
+      if (j.app !== 'sport' || !Array.isArray(a.recipes) || !Array.isArray(a.own) || !(a.recipes.length + a.own.length) || a.recipes.length + a.own.length > 500) throw 0;
+      adds = { all: true, r: a.recipes.map(function(x) {
+        if (!Array.isArray(x.items) || !x.items.length || x.items.length > 100) throw 0;
+        var o = { rid: id(x.rid), n: food({ n: x.n, k: 0, p: 0, c: 0, f: 0 }).n, parts: Math.min(50, Math.max(1, Math.round(x.parts) || 1)), w: 0, items: x.items.map(function(i) { var f = food(i); if (bad(i.q, 9999) || !i.q) throw 0; f.x = 0; f.q = i.q; return f; }) };
+        return { x: o, on: true };
+      }), o: a.own.map(function(x) { var f = food(x); f.oid = id(x.oid); f.code = /^\d{8,14}$/.test(x.code) ? x.code : ''; return f; }) };
+      // Déjà importé, ou même nom : on ne le reprend pas
+      adds.r = adds.r.filter(function(y) { return !rc.some(function(z) { return z.rid === y.x.rid || norm(z.n) === norm(y.x.n); }); });
+      adds.o = adds.o.filter(function(f) { return !own.some(function(z) { return z.oid === f.oid || f.code && z.code === f.code || norm(z.n + '|' + z.b) === norm(f.n + '|' + f.b); }); });
+      adds.had = a.recipes.length + a.own.length - adds.r.length - adds.o.length;
+    } catch(e) { adds = null; sheet('<h2>Fichier non reconnu</h2><p>Choisis le fichier de recettes préparé pour l\'appli.</p><button type="button" class="main tap" data-act="cfg">Retour aux réglages</button>'); return; }
+    if (!adds.r.length && !adds.o.length) { sheet('<h2>Déjà importé</h2><p>Tout ce que contient ce fichier est déjà dans l\'appli.</p><button type="button" class="main tap" data-act="shut">Terminé</button>'); return; }
+    sheet('<h2>Importer</h2><p>' + (adds.r.length ? 'Indique en combien de parts tu sers chaque plat. Tu pourras le changer plus tard.' : '') + (adds.had ? ' ' + adds.had + ' déjà dans l\'appli, laissés de côté.' : '') + '</p>' +
+      adds.r.map(function(y, i) {
+        return '<div class="row"><button type="button" class="food pickd" data-imp="' + i + '" aria-pressed="true"><span><b>' + esc(y.x.n) + '</b><small class="num">' + addSays(y.x) + '</small></span><i class="tick">' + icon('check') + '</i></button><label class="prt"><input type="text" inputmode="numeric" maxlength="2" autocomplete="off" data-prt="' + i + '" value="' + y.x.parts + '" aria-label="Nombre de parts, ' + esc(y.x.n) + '">' + (y.x.parts > 1 ? 'parts' : 'part') + '</label></div>';
+      }).join('') +
+      (adds.o.length ? '<button type="button" class="food pickd" data-imp="own" aria-pressed="true"><span><b>' + (adds.o.length > 1 ? adds.o.length + ' aliments créés' : '1 aliment créé') + '</b><small>' + esc(adds.o.map(function(f) { return f.n; }).join(', ')) + '</small></span><i class="tick">' + icon('check') + '</i></button>' : '') +
+      '<button type="button" class="main tap" data-act="addGo" style="margin-top:20px"></button><button type="button" class="alt tap drop" data-act="shut">Annuler</button>');
+    addCount();
+  }
+  function addSays(x) { return N(eaten(x.items).k / x.parts) + ' kcal ' + (x.parts > 1 ? 'la part' : 'le plat'); }
+  function addCount() {
+    var n = adds.r.filter(function(y) { return y.on; }).length, o = adds.all ? adds.o.length : 0, b = $('boxIn').querySelector('[data-act="addGo"]');
+    b.disabled = !(n + o); b.textContent = n + o ? 'Importer ' + [n ? plural(n, 'recette') : '', o ? plural(o, 'aliment') : ''].filter(Boolean).join(' et ') : 'Rien de coché';
+  }
+  function addPickd(b) {
+    var i = b.getAttribute('data-imp'), on;
+    if (i === 'own') on = adds.all = !adds.all; else on = adds.r[i].on = !adds.r[i].on;
+    b.setAttribute('aria-pressed', on); b.querySelector('.tick').innerHTML = on ? icon('check') : ''; addCount(); haptic();
+  }
+  function addParts(el) {
+    var x = adds.r[el.getAttribute('data-prt')].x;
+    x.parts = Math.min(50, Math.max(1, Math.round(toNum(el.value)) || 1));
+    el.nextSibling.textContent = x.parts > 1 ? 'parts' : 'part'; el.closest('.row').querySelector('small').textContent = addSays(x);
+  }
+  $('boxIn').addEventListener('input', function(ev) { if (ev.target.hasAttribute('data-prt')) addParts(ev.target); });
+  $('boxIn').addEventListener('focusin', function(ev) { if (ev.target.hasAttribute('data-prt')) ev.target.select(); });
+  $('boxIn').addEventListener('focusout', function(ev) { if (adds && ev.target.hasAttribute('data-prt')) ev.target.value = adds.r[ev.target.getAttribute('data-prt')].x.parts; });
+  function addGo() {
+    var n = adds.r.filter(function(y) { return y.on; }).map(function(y) { return y.x; }), o = adds.all ? adds.o : [], a = get(K.recipes, []), b = get(K.own, []);
+    if (n.length) set(K.recipes, a.concat(n)); if (o.length) set(K.own, b.concat(o));
+    if (get(K.recipes, []).length !== a.length + n.length || get(K.own, []).length !== b.length + o.length) { set(K.recipes, a); set(K.own, b); toast('Mémoire pleine, rien n\'est importé', 'x'); return; }
+    adds = null; haptic(); shut($('box')); RENDER[tab](); toast('C\'est importé, dans Repas', 'check');
   }
   /* ══ SAUVEGARDE AUTOMATIQUE ══ Vers ton propre serveur (dossier serveur/). Rien ne part tant qu'on n'a pas entré une adresse et un code.
      C'est une copie, pas une synchronisation : ce qui est sur le serveur ne revient ici que si on le demande. */
@@ -4755,7 +4814,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     b.disabled = true;
     askCloud(c, 'sauvegarde/' + b.getAttribute('data-v')).then(function(j) { if ($('boxIn').firstChild === title && $('box').open) offer(j); }, function(e) { b.disabled = false; toast(why(e.s), 'x'); });
   }
-  document.addEventListener('change', function(ev) { if (ev.target.id === 'bkFile' && ev.target.files[0]) readBackup(ev.target.files[0]); if (ev.target.id === 'nP' && ev.target.files[0]) { readLabel(ev.target.files[0]); ev.target.value = ''; } });
+  document.addEventListener('change', function(ev) { if (/^(bk|ad)File$/.test(ev.target.id) && ev.target.files[0]) readBackup(ev.target.files[0], ev.target.id === 'adFile'); if (ev.target.id === 'nP' && ev.target.files[0]) { readLabel(ev.target.files[0]); ev.target.value = ''; } });
 
   /* ══ CARDIO ══ Total du jour = pas comptés par Santé + vélo ou marche sans téléphone, convertis en pas.
      Une journée : { s: reçu de Santé, h: recopié à la main, l: [{ k: activité, m: minutes }] } */
@@ -5447,7 +5506,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     var q = draft['@q'] || 0, f = pick.f;
     $('qSum').innerHTML = [['k', 'Calories']].concat(MAC).map(function(m) { return '<div>' + m[1] + '<b>' + (m[0] === 'k' ? N(f.k * q / 100) : kg(Math.round(f[m[0]] * q / 10) / 10) + ' g') + '</b></div>'; }).join('');
   }
-  FREE['@q'] = { step: 10, max: 3000, u: 'g', unit: '', l: 'Quantité', on: paintQ };
+  FREE['@q'] = { step: 10, max: 5000, u: 'g', unit: '', l: 'Quantité', on: paintQ };
   FREE['@e'] = { step: 50, from: 550, max: 6000, u: 'kcal', unit: 'À la louche, c\'est déjà bien', l: 'Calories estimées' };
   FREE['@k'] = { step: 50, from: 1950, max: 9999, u: 'kcal', unit: 'Par jour', l: 'Calories par jour' };
   function clean(f) { return { n: f.n, b: f.b || '', k: f.k, p: f.p, c: f.c, f: f.f, u: f.u || '', s: f.s || null, x: f.x || 0, rid: f.rid, oid: f.oid, code: f.code }; }
@@ -5529,7 +5588,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (!n) { $('nN').focus(); return; }
     if (k === null || k > 950) { $('nK').focus(); $('nK').select(); return; }
     if (code && !(/^(\d{8}|\d{12,14})$/.test(code) && eanKey(code))) { $('nE').previousElementSibling.textContent = 'Code-barres à vérifier, ou à laisser vide'; $('nE').focus(); $('nE').select(); return; }
-    f = { oid: editing ? editing.oid : Date.now(), n: n, b: $('nB').value.trim(), k: k, u: '', s: sv ? ['1 portion', Math.round(sv)] : null, code: code };
+    f = { oid: editing ? editing.oid : Date.now(), n: n, b: $('nB').value.trim(), k: k, u: editing && editing.u || '', s: sv ? [editing && editing.s ? editing.s[0] : '1 portion', Math.round(sv)] : null, code: code };
     MAC.forEach(function(m) { f[m[0]] = toNum($('n' + m[0]).value) || 0; });
     l = l.filter(function(x) { return x.oid !== f.oid; }); l.unshift(f); set(K.own, l);
     renderFound();
@@ -6141,6 +6200,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if ((n = at('data-add')) !== null) { putFood(fkey(found[n]), [found[n]]); paintAdd(b, !!just[fkey(found[n])]); return; }
     if ((n = at('data-addset')) !== null) { putFood(hab.sets[n].id, hab.sets[n].items); paintAdd(b, !!just[hab.sets[n].id]); return; }
     if ((n = at('data-set')) !== null) { comboSheet(hab.sets[n]); return; }
+    if (at('data-imp') !== null) { addPickd(b); return; }
     if ((n = at('data-part')) !== null) { combo.items[n].on = !combo.items[n].on; paintCombo(); haptic(); return; }
     if ((n = at('data-found')) !== null) { pickSheet(found[n]); return; }
     if ((n = at('data-mode')) !== null) { mode = n; renderFound(); if (!n && $('fq').value) ask(); return; }
@@ -6165,6 +6225,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (act === 'prog') { progSheet(); return; }
     if (act === 'backup') { backup(); return; }
     if (act === 'restore') { restore(); return; }
+    if (act === 'addGo') { addGo(); return; }
     if (act === 'cloud') { cloudSheet(); return; }
     if (act === 'cloudOn') { cloudOn(b); return; }
     if (act === 'cloudKeep') { cloudKeep(); return; }
