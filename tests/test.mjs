@@ -258,6 +258,34 @@ test('objectif par repas : réglage, écran Repas et maximum d\'un plat', async 
   const m = await p.run(() => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); const f = data('food'), d = Object.keys(f)[0]; f[d][0].q = 1500; localStorage.sport_food = JSON.stringify(f); tap('[data-meal="1"]'); tap('[data-mode="1"]'); tap('#fRes .food'); return txt('#ckMx'); });
   assert.match(m, /Maximum pour ton objectif 10 % du plat 100 g/);
 }, { seed: { sport_recipes: [{ rid: 9, n: 'Gratin', parts: 1, w: 0, items: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }] }], sport_food: { [day(0)]: [{ n: 'Café', b: '', k: 100, p: 0, c: 0, f: 0, u: '', q: 100, m: 0 }, { n: 'Entrée', b: '', k: 300, p: 9, c: 9, f: 20, u: '', q: 100, m: 1 }] } } });
+test('plat cuisiné : gardé pour plus tard, décompté, rendu si on se trompe', async p => {
+  const reste = () => p.run(() => (data('dishes') || []).map(x => Math.round(x.left * 1000) / 1000)), page = m => p.run(m => { for (const [l, x] of [['rec', 'recX'], ['add', 'addX']]) if ($q('#' + l).classList.contains('on')) tap(`[data-act="${x}"]`); tap('[data-tab="2"]'); tap(`[data-meal="${m}"]`); }, m);
+  // Midi : on cuisine avec d'autres poids, on ne mange rien
+  await page(1); await p.run(() => { tap('[data-mode="1"]'); tap('#fRes .food'); type('[data-ig="0"]', '1200'); tap('[data-act="cookLater"]'); });
+  assert.deepEqual(await reste(), [1]); assert.equal(await p.run(() => data('recipes')[0].items[0].q), 1000); assert.equal(await p.run(() => Object.keys(data('food') || {}).length), 0);
+  // Soir : il est en haut de la liste, on en prend la moitié
+  await page(2); assert.match(await p.run(() => txt('#fRes')), /^Déjà cuisiné Gratin Cuisiné aujourd'hui 1 200 g/);
+  const s = await p.run(() => { tap('[data-dish]'); const o = [txt('#ckAv')]; tap('[data-sh="0.5"]'); o.push(txt('#rSum')); tap('[data-act="cookGo"]'); return o; });
+  assert.match(s[0], /Il en reste 100 %, 1 200 g/); assert.match(s[1], /Calories 1 200/); assert.deepEqual(await reste(), [0.5]);
+  // Le reste : moitié de ce qui reste ; le maximum aussi parle du reste
+  await page(2); const t = await p.run(() => { const o = [txt('#fRes')]; tap('[data-dish]'); tap('[data-sh="0.5"]'); o.push($q('#cE').value, txt('#ckMx')); return o; });
+  assert.match(t[0], /il en reste 50 % 600 g/); assert.equal(t[1], '300'); assert.match(t[2], /50 % du reste 300 g/);
+  await p.run(() => tap('[data-act="cookGo"]')); assert.deepEqual(await reste(), [0.25]);
+  // Le + allumé annule et rend la part ; un repas corrigé puis supprimé aussi
+  await p.run(() => tap('#fRes .row .round.on')); assert.deepEqual(await reste(), [0.5]);
+  await p.run(() => { tap('[data-act="addX"]'); tap('[data-item="0"]'); }); assert.match(await p.run(() => txt('#ckAv')), /Il en reste 100 %/);
+  await p.run(() => { type('#cE', '300'); tap('[data-act="cookGo"]'); }); assert.deepEqual(await reste(), [0.75]);
+  await p.run(() => { tap('[data-item="0"]'); tap('[data-act="cookDel"]'); }); assert.deepEqual(await reste(), [1]);
+  // Fini : il disparaît
+  await page(3); await p.run(async () => { tap('[data-dish]'); tap('[data-act="cookToss"]'); }); assert.deepEqual(await reste(), [1]); await p.run(() => tap('[data-act="cookToss"]')); assert.deepEqual(await reste(), [0]); assert.doesNotMatch(await p.run(() => txt('#fRes')), /Déjà cuisiné/);
+  // Un quart maintenant, le reste gardé
+  await p.run(async () => { tap('[data-mode="1"]'); tap('#fRes .food'); tap('[data-sh="0.25"]'); tap('[data-act="cookRest"]'); await pause(5); tap('[data-act="cookGo"]'); }); assert.deepEqual(await reste(), [0.75, 0]);
+}, { seed: { sport_food_goal: { k: 3600, r: [50, 0, 50, 0] }, sport_recipes: [{ rid: 9, n: 'Gratin', parts: 1, w: 0, items: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }] }] } });
+test('plat cuisiné la veille : toujours là, et la copie du repas ne prend rien dessus', async p => {
+  const r = await p.run(async () => { const o = {}; tap('[data-tab="2"]'); tap('[data-copy="1"]'); o.f = data('food'); o.d = data('dishes')[0].left; tap('[data-meal="2"]'); o.l = txt('#fRes'); type('#fq', 'grat'); await pause(100); o.q = txt('#fRes'); type('#fq', 'zzz'); await pause(100); o.z = txt('#fRes'); return o; });
+  assert.equal(r.f[day(0)][0].ck.did, undefined); assert.equal(r.f[day(1)][0].ck.did, 5); assert.equal(r.d, 0.6); assert.match(r.l, /Gratin Cuisiné hier, il en reste 60 % 600 g/); assert.match(r.q, /Déjà cuisiné Gratin/); assert.doesNotMatch(r.z, /Déjà cuisiné/);
+}, { seed: { sport_dishes: [{ did: 5, rid: 9, n: 'Gratin', d: day(1), items: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }], parts: 1, w: 0, y: 0, left: 0.6 }],
+  sport_food: { [day(1)]: [{ n: 'Gratin', b: 'Recette', k: 200, p: 10, c: 20, f: 8, u: '', s: ['1 part', 1000], x: 0, rid: 9, q: 400, m: 1, ck: { i: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }], w: 0, y: 0, s: 0, p: 1, did: 5, fr: 0.4 } }] } } });
 const perso = () => ({ sport_log: [{ d: day(1), p: 'barre', day: 0, total: 1800, ex: { 'b-planche': 100 }, s: { 'b-planche': [[40, 0]] } }], sport_body: [{ d: day(1), v: 80 }], sport_food: { [day(1)]: [{ n: 'Riz', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 1 }] } });
 // Le vrai service, sur un dossier jetable
 async function service(origin) {
@@ -524,7 +552,7 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     await see('création', '#box', () => tap('[data-act="fnew"]'));
     await see('ensemble', '#box', () => { $q('#box').close(); if ($q('[data-set]')) tap('[data-set]'); });
     await see('recette', '#rec', async () => { $q('#box').close(); tap('[data-mode="1"]'); tap('[data-act="rnew"]'); });
-    await see('recette ajustée', '#rec', async () => { type('#rN', 'Wok'); tap('[data-act="radd"]'); type('#fq', 'riz blanc cru'); await pause(200); tap('#fRes .food'); tap('[data-act="fadd"]'); await pause(250); tap('[data-act="rsave"]'); await pause(200); tap('#fRes .food'); type('[data-ig="0"]', '250'); }); await p.run(() => tap('[data-act="recX"]')); await p.run(() => tap('[data-act="rnew"]'));
+    await see('recette ajustée', '#rec', async () => { type('#rN', 'Wok'); tap('[data-act="radd"]'); type('#fq', 'riz blanc cru'); await pause(200); tap('#fRes .food'); tap('[data-act="fadd"]'); await pause(250); tap('[data-act="rsave"]'); await pause(200); tap('#fRes .food'); type('[data-ig="0"]', '250'); }); await see('plat cuisiné', '#rec', async () => { tap('[data-act="cookLater"]'); await pause(100); tap('[data-dish]'); }); await p.run(() => tap('[data-act="recX"]')); await p.run(() => tap('[data-act="rnew"]'));
     await see('progrès', '#tab3', async () => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); tap('[data-tab="3"]'); const e = $q('#exos [data-ex]'); if (e) tap(e); });
     await see('corps', '#tab3', () => tap('[data-view="1"]')); await see('régularité', '#tab3', () => tap('[data-view="2"]'));
     await see('bouton du bas', '#dockH', () => tap('[data-tab="2"]')); await see('détail eau', '#tab2', () => tap('[data-lane="4"]'));
