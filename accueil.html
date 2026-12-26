@@ -294,7 +294,7 @@
   .recap .fix .i { display: inline-block; width: 13px; height: 13px; margin-left: 7px; vertical-align: -1px; color: var(--ink3); }
 
   .sheet { bottom: var(--kb, 0px); max-height: calc(100% - var(--st) - 40px); overflow: hidden auto; scroll-padding: 24px; overscroll-behavior: contain; touch-action: pan-y; }
-  .kb .sheet { max-height: calc(100% - var(--kb) - var(--vt, 0px) - var(--st) - 8px); padding-bottom: 16px; } /* clavier ouvert : la fiche tient dans ce qui reste visible */
+  .kb .sheet { max-height: calc(100% - var(--kb) - var(--vt, 0px) - var(--st) - 8px); padding-bottom: 40px; } /* clavier ouvert : la fiche tient dans ce qui reste visible */
   .sheet::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 5px; background: var(--s3); }
   .sheet .weight { margin: 24px 0; }
   .rows { margin: 12px 0 20px; }
@@ -4955,7 +4955,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     toast('Ajouté, ' + N(x.k * q / 100) + ' kcal', 'check');
     $('fq').value = ''; net = { q: '', state: '', list: [] }; renderFound(); $('addPage').scrollTop = 0;
   }
-  function field(id, label, wide, ph, v) { return '<label' + (wide ? ' class="w"' : '') + '><span>' + label + '</span><input id="' + id + '" type="text" autocomplete="off" ' + (/N$/.test(id) || id === 'nB' ? 'maxlength="60"' : 'inputmode="decimal" maxlength="6"') + ' placeholder="' + ph + '" value="' + esc(v === undefined || v === null ? '' : v) + '"></label>'; }
+  function field(id, label, wide, ph, v) { return '<label' + (wide ? ' class="w"' : '') + '><span>' + label + '</span><input id="' + id + '" type="text" autocomplete="off" ' + (/N$/.test(id) || id === 'nB' ? 'maxlength="60"' : id === 'nE' ? 'inputmode="numeric" maxlength="20"' : 'inputmode="decimal" maxlength="6"') + ' placeholder="' + ph + '" value="' + esc(v === undefined || v === null ? '' : v) + '"></label>'; }
   var editing = null;
   function newSheet(o) {
     var q = $('fq').value.trim(), code = /^\d{8,14}$/.test(q) ? q : '';
@@ -4965,10 +4965,11 @@ Sushi aux légumes|117|2.2|25.2|0.2
       '</div><button type="button" class="main tap" data-act="fmake">' + (editing ? 'Enregistrer' : 'Continuer') + '</button>' + (editing ? '<button type="button" class="alt tap drop" data-act="odel">Supprimer l\'aliment</button>' : ''));
   }
   function makeFood() {
-    var n = $('nN').value.trim(), k = toNum($('nK').value), sv = toNum($('nS').value), l = get(K.own, []), f;
+    var n = $('nN').value.trim(), k = toNum($('nK').value), sv = toNum($('nS').value), l = get(K.own, []), code = $('nE').value.replace(/\D/g, ''), f;
     if (!n) { $('nN').focus(); return; }
     if (k === null || k > 950) { $('nK').focus(); $('nK').select(); return; }
-    f = { oid: editing ? editing.oid : Date.now(), n: n, b: $('nB').value.trim(), k: k, u: '', s: sv ? ['1 portion', Math.round(sv)] : null, code: $('nE').value.replace(/\D/g, '') };
+    if (code && !(/^(\d{8}|\d{12,14})$/.test(code) && eanKey(code))) { $('nE').previousElementSibling.textContent = 'Code-barres à vérifier, ou à laisser vide'; $('nE').focus(); $('nE').select(); return; }
+    f = { oid: editing ? editing.oid : Date.now(), n: n, b: $('nB').value.trim(), k: k, u: '', s: sv ? ['1 portion', Math.round(sv)] : null, code: code };
     MAC.forEach(function(m) { f[m[0]] = toNum($('n' + m[0]).value) || 0; });
     l = l.filter(function(x) { return x.oid !== f.oid; }); l.unshift(f); set(K.own, l);
     renderFound();
@@ -5314,7 +5315,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (!d) return;
     var r = (a.closest('label') || a).getBoundingClientRect(), b = d.getBoundingClientRect();
     if (r.top < b.top + 24) d.scrollTop += r.top - b.top - 24;
-    else if (r.bottom > b.bottom - 16) d.scrollTop += r.bottom - b.bottom + 16;
+    else if (r.bottom > b.bottom - 40) d.scrollTop += r.bottom - b.bottom + 40; // la barre de l'iPhone déborde sur la fiche
   }
   document.addEventListener('focusin', function() { setTimeout(reveal, 60); });
   if (window.visualViewport) ['resize', 'scroll'].forEach(function(n) {

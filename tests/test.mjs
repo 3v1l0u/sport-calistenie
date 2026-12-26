@@ -151,6 +151,20 @@ for (const [h, kb, pan] of [[852, 386, 0], [852, 386, 150], [568, 260, 0]]) test
   }, kb, pan);
   assert.deepEqual(bad, []);
 }, { w: h > 600 ? 393 : 320, h, calm: 1 });
+test('créer un aliment : le code-barres entier est gardé, vérifié et retrouvé', async p => {
+  const r = await p.run(async () => {
+    const put = (id, v) => { const e = $q('#' + id); e.focus(); e.select(); document.execCommand('insertText', false, v); return e.value; };
+    tap('[data-act="eat"]'); tap('[data-act="fnew"]'); await pause(40);
+    const o = { nom: put('nN', 'Skyr test maison'), kcal: put('nK', '76'), prot: put('np', '8,2') };
+    put('nE', '3329770090423'); tap('[data-act="fmake"]'); o.faux = JSON.parse(localStorage.sport_own || '[]').length; o.msg = $q('#nE').previousElementSibling.textContent;
+    o.code = put('nE', '3 329770 090422'); tap('[data-act="fmake"]'); await pause(40);
+    o.own = JSON.parse(localStorage.sport_own || '[]').map(f => f.code); $q('#box').close();
+    const q = $q('#fq'); q.value = '3329770090422'; q.dispatchEvent(new Event('input', { bubbles: true })); await pause(500); o.first = $q('#fRes .food').textContent;
+    return o;
+  });
+  assert.equal(r.code, '3 329770 090422'); assert.equal(r.faux, 0); assert.match(r.msg, /vérifier/);
+  assert.deepEqual(r.own, ['3329770090422']); assert.match(r.first, /Skyr test maison/); assert.equal(r.prot, '8,2');
+}, { calm: 1 });
 test('eau et poids depuis Aujourd\'hui, courbes dans Progrès', async p => {
   const r = await p.run(async () => { const o = {}; tap('[data-pour="50"]'); tap('[data-pour="25"]'); tap('[data-pour="-25"]'); await pause(900); o.w = txt('#wNow'); tap('[data-act="bw"]'); type('#box .weight input', '80,4'); tap('[data-act="bwSave"]'); await pause(250); o.p = txt('#tW'); tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(100); o.v = [txt('#wbR'), !!$q('#bwC svg')]; tap('[data-view="0"]'); o.c = txt('#regT'); return o; });
   assert.equal(r.w, '0,5 L'); assert.match(r.p, /80,4 kg/); assert.match(r.v[0], /0,5 L/); assert.equal(r.v[1], true); assert.match(r.c, /0 séance sur 4/);
