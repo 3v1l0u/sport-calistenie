@@ -87,6 +87,30 @@ test('grande base : bons aliments en tête, pluriels, petits mots, fautes de fra
   has('oeuf', /Œuf/, 1); has('choux de bruxelles', /Bruxelles/i, 1); has('tartiflette', /artiflette/, 1); has('biere', /Bière/, 1); has('brocolli', /Brocoli/, 1); has('camenbert', /Camembert/, 1); has('pates', /Pâtes/, 1);
   assert.equal(r.plus, true); assert.ok(r.gain > 5, 'voir plus : ' + r.gain); console.log('     recherche en', r.ms, 'ms ;', Object.entries(r).filter(e => Array.isArray(e[1])).map(([q, l]) => q + ' (' + l.length + ') ' + l.slice(0, 3).join(' ; ')).join('\n       '));
 });
+const mange = (() => { // 12 jours : même petit-déjeuner, déjeuner qui varie
+  const A = (n, k, q, m, x) => ({ n, b: '', k, p: 5, c: 20, f: 2, q, m, u: '', ...x }), food = {};
+  for (let i = 1; i <= 12; i++) food[day(i)] = [A("Flocons d'avoine", 369, i === 3 ? 90 : 60, 0), A('Skyr nature', 57, 150, 0, { b: 'Danone' }), ...(i % 3 ? [A('Banane', 90, 120, 0)] : []),
+    A('Riz blanc cuit', 155, 200, 1), i % 2 ? A('Blanc de poulet grillé', 141, 150, 1) : A('Saumon cuit', 200, 130, 1), ...(i === 5 ? [A('Resto', 900, 100, 1, { z: 1 })] : []), ...(i === 2 ? [A('Gâteau oublié', 400, 80, 0, { oid: 99 })] : [])];
+  return { sport_food: food, sport_foods: [A('Saumon cuit', 200, 130, 1), A('Riz blanc cuit', 155, 200, 1), A('Riz au lait', 130, 125, 3)] };
+})();
+test('habitudes : le bon repas, la quantité habituelle, ajout et annulation en un geste', async p => {
+  const r = await p.run(async () => {
+    const o = {}, lab = t => { const l = [...document.querySelectorAll('#fRes .lab')].find(e => e.innerText.startsWith(t)), out = []; for (let e = l && l.nextElementSibling; e && !e.matches('.lab'); e = e.nextElementSibling) if (e.matches('.row, .food')) out.push(e.innerText.replace(/\s+/g, ' ').trim()); return out; };
+    const kcal = () => (Object.entries(data('food')).sort().at(-1)[1]);
+    tap('[data-tab="2"]'); tap('[data-meal="0"]'); o.pd = lab('Tes habitudes au petit-déjeuner'); o.sets = lab('Souvent ensemble');
+    tap('#fRes [data-add]'); o.un = kcal().map(x => [x.n, x.q, x.m]); tap('#fRes [data-add]'); o.annule = Object.keys(data('food')).length;
+    tap('[data-addset="0"]'); o.trois = kcal().length;
+    tap('[data-set="0"]'); tap('[data-part="1"]'); tap('[data-act="comboOk"]'); await pause(300); o.deux = kcal().map(x => x.n);
+    tap('[data-act="addX"]'); tap('[data-meal="1"]'); o.dej = lab('Tes habitudes au déjeuner'); type('#fq', 'riz'); o.riz = lab('Déjà utilisés'); return o;
+  });
+  assert.match(r.pd[0], /Flocons d'avoine 60 g, 221 kcal/); assert.match(r.pd[1], /Skyr nature Danone, 150 g/); assert.equal(r.pd.length, 3);
+  assert.match(r.sets[0], /Flocons d'avoine, banane et Skyr nature 415 kcal, pris 8 fois/); assert.deepEqual(r.un, [["Flocons d'avoine", 60, 0]]); assert.equal(r.annule, 12); assert.equal(r.trois, 3); assert.deepEqual(r.deux, ["Flocons d'avoine", 'Skyr nature']);
+  assert.match(r.dej[0], /Riz blanc cuit 200 g/); assert.ok(!r.dej.some(x => /Flocons|Resto/.test(x))); assert.match(r.riz[0], /Riz blanc cuit/); assert.match(r.riz[1], /Riz au lait/);
+}, { seed: mange });
+test('sans historique : les classiques du repas choisi, ajout en un geste', async p => {
+  const r = await p.run(async () => { const o = []; tap('[data-tab="2"]'); for (const m of [0, 1, 2, 3]) { tap(`[data-meal="${m}"]`); o.push(txt('#fRes .row')+' | '+document.querySelectorAll('#fRes .row').length); if (m < 3) tap('[data-act="addX"]'); } tap('[data-add]'); tap('[data-act="addX"]'); return [o, txt('#meals')]; });
+  assert.match(r[0][0], /^Pain, baguette.*\| 10$/); assert.match(r[0][1], /^Pâtes cuites 1 assiette \(200 g\), 334 kcal \| 10$/); assert.match(r[0][2], /^Soupe.*\| 10$/); assert.match(r[0][3], /^Banane.*\| 10$/); assert.match(r[1], /Collations 1\d\d kcal Banane/);
+});
 test('recherche de produits sans réseau : message clair et bouton', async p => {
   const r = await p.run(async () => { tap('[data-act="eat"]'); type('#fq', 'poulet'); await pause(1200); return txt('#fRes'); });
   assert.match(r, /Blanc de poulet grillé/); assert.match(r, /ne répond pas/); assert.match(r, /Réessayer/);
@@ -165,6 +189,7 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     await see('repas', '#tab2', () => tap('[data-tab="2"]')); await see('ajout', '#add', () => tap('[data-meal="1"]'));
     await see('quantité', '#box', () => tap('#fRes .food')); await see('estimation', '#box', () => tap('[data-act="quick"]'));
     await see('création', '#box', () => tap('[data-act="fnew"]'));
+    await see('ensemble', '#box', () => { $q('#box').close(); if ($q('[data-set]')) tap('[data-set]'); });
     await see('recette', '#rec', async () => { $q('#box').close(); tap('[data-mode="1"]'); tap('[data-act="rnew"]'); });
     await see('progrès', '#tab3', async () => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); tap('[data-tab="3"]'); const e = $q('#exos [data-ex]'); if (e) tap(e); });
     await see('corps', '#tab3', () => tap('[data-view="1"]'));

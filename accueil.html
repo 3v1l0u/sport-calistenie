@@ -350,7 +350,17 @@
   #add .page { padding-top: calc(var(--st) + 140px); padding-bottom: calc(var(--sb) + 40px); }
   .lab { margin: 20px 0 6px; font-size: 14px; font-weight: 600; color: var(--ink2); }
   .lab:first-child { margin-top: 8px; }
-  .lab + .food { border-top: 0; }
+  .lab + .food, .lab + .row { border-top: 0; }
+  .row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+  .row .food { border-top: 0; }
+  .row .round { margin-right: -4px; }
+  .row .round.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+  .food b .i { width: 14px; height: 14px; margin-left: 6px; vertical-align: -1px; fill: var(--accent); color: var(--accent); }
+  .tick { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--s3); }
+  .pickd[aria-pressed="true"] .tick { background: var(--accent); }
+  .tick .i { width: 18px; height: 18px; color: var(--on-accent); }
+  .pickd[aria-pressed="false"] span { opacity: 0.6; }
+  #cbo .main { margin-top: 20px; }
   .wait { display: flex; align-items: center; gap: 10px; padding: 12px 0; font-size: 15px; color: var(--ink2); }
   .wait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--s3); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -4633,7 +4643,7 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     if (m !== null) meal = m;
     forR = m === null; mode = md || 0;
     $('addT').textContent = forR ? 'Ajouter un ingrédient' : MEALS[meal]; $('fq').value = '';
-    net = { q: '', state: '', list: [] };
+    net = { q: '', state: '', list: [] }; just = {}; hab = forR ? { top: [], sets: [], score: {} } : habits(meal);
     renderFound(); $('addPage').scrollTop = 0; layer('add');
   }
   function closeAdd() {
@@ -4676,6 +4686,89 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
       return { n: a[0], b: '', k: +a[1], p: +a[2], c: +a[3], f: +a[4], s: null, u: a[5] ? 'ml' : '' };
     })).map(function(f) { f.w = words(f.n); return f; }));
   }
+  /* Habitudes : ce qui revient souvent à CE repas, surtout ces dernières semaines, avec la quantité habituelle */
+  var CLASSIC = [
+    ['Pain, baguette', 'Café noir', 'Beurre', 'Confiture de fraise', 'Lait demi-écrémé', 'Flocons d\'avoine', 'Yaourt nature', 'Jus d\'orange', 'Croissant', 'Banane'],
+    ['Pâtes cuites', 'Riz blanc cuit', 'Blanc de poulet grillé', 'Steak haché 5 % cuit', 'Frites au four', 'Jambon cuit', 'Haricots verts cuits', 'Tomate', 'Pain, baguette', 'Yaourt nature'],
+    ['Soupe de légumes', 'Omelette nature', 'Pâtes cuites', 'Riz blanc cuit', 'Saumon cuit', 'Escalope de dinde grillée', 'Salade verte', 'Courgette cuite', 'Pizza margherita', 'Emmental'],
+    ['Banane', 'Pomme', 'Clémentine', 'Yaourt nature', 'Fromage blanc 0 %', 'Compote sans sucres ajoutés', 'Amandes', 'Chocolat noir 70 %', 'Biscotte', 'Café noir'],
+    ['Riz blanc cru', 'Pâtes crues', 'Blanc de poulet cru', 'Steak haché 5 % cru', 'Œuf cru', 'Oignon cru', 'Coulis de tomate', 'Huile d\'olive', 'Farine de blé', 'Lait demi-écrémé']];
+  var hab = { top: [], sets: [], score: {} }, just = {};
+  function habits(m) {
+    var all = get(K.food, {}), now = {}, by = {}, days = [], from = iso(ago(120)), o = { top: [], sets: [], score: {} };
+    get(K.own, []).concat(recs()).forEach(function(f) { now[fkey(f)] = f; });
+    Object.keys(all).filter(function(d) { return d >= from; }).sort().forEach(function(d) {
+      var w = Math.pow(0.5, (Date.now() - new Date(d + 'T12:00').getTime()) / 864e5 / 30), here = {};
+      all[d].forEach(function(x) {
+        if (x.z) return;
+        var k = fkey(x), c = by[k] = by[k] || { n: 0, r: 0, q: {} };
+        if ((x.rid || x.oid) && !now[k]) { delete by[k]; return; } // recette ou produit supprimé
+        c.f = now[k] || x; c.r += x.m === m ? w : w * 0.15;
+        if (x.m === m) { if (!here[k]) c.n++; here[k] = 1; c.q[x.q] = (c.q[x.q] || 0) + w; }
+      });
+      if (Object.keys(here).length > 1) days.push(here);
+    });
+    function usual(k) {
+      var f = clean(by[k].f), q = by[k].q;
+      f.q = +Object.keys(q).sort(function(a, b) { return q[b] - q[a]; })[0];
+      return f;
+    }
+    Object.keys(by).forEach(function(k) { o.score[k] = by[k].r; if (by[k].n > 1) o.top.push(k); });
+    o.top = o.top.sort(function(a, b) { return by[b].r - by[a].r; }).slice(0, 8).map(usual);
+    // Souvent ensemble : ce que deux jours ont en commun, compté sur les 60 derniers repas de ce type
+    days = days.slice(-60);
+    var sets = {};
+    days.forEach(function(a, i) {
+      for (var j = i + 1; j < days.length; j++) {
+        var c = Object.keys(a).filter(function(k) { return days[j][k] && by[k]; }).sort();
+        if (c.length > 1) sets[c.join('\n')] = c;
+      }
+    });
+    Object.keys(sets).map(function(id) {
+      var c = sets[id], n = days.filter(function(d) { return c.every(function(k) { return d[k]; }); }).length;
+      return { id: id, keys: c, n: n, r: n * (c.length - 1) };
+    }).sort(function(a, b) { return b.r - a.r || b.keys.length - a.keys.length; }).forEach(function(s) {
+      var near = o.sets.some(function(t) { var c = s.keys.filter(function(k) { return t.keys.indexOf(k) >= 0; }).length; return c / Math.min(s.keys.length, t.keys.length) > 0.5; });
+      if (near || o.sets.length > 1) return;
+      s.items = s.keys.map(usual).sort(function(a, b) { return b.k * b.q - a.k * a.q; });
+      o.sets.push(s);
+    });
+    return o;
+  }
+  function setName(l) {
+    var n = l.map(function(f, i) { var s = f.n.split(/,| \(/)[0]; return i && !f.b && !f.rid ? s.charAt(0).toLowerCase() + s.slice(1) : s; });
+    return n.slice(0, -1).join(', ') + ' et ' + n[n.length - 1];
+  }
+  // Ajout en un geste ; un deuxième appui sur la coche annule
+  function dose(f) { return f.q || (f.s && (f.oid || f.rid || !f.code) ? f.s[1] : 0); }
+  function putFood(id, items) {
+    var d = fdate(), list = (get(K.food, {})[d] || []).slice(), on = !just[id];
+    if (on) {
+      just[id] = items.map(function(f) { var x = clean(f); x.q = dose(f); x.m = meal; list.push(x); remember(x, x.q); return x; });
+      toast('Ajouté, ' + N(eaten(just[id]).k) + ' kcal', 'check');
+    } else {
+      just[id].forEach(function(x) {
+        for (var i = list.length - 1; i >= 0; i--) if (list[i].m === x.m && list[i].q === x.q && fkey(list[i]) === fkey(x)) { list.splice(i, 1); break; }
+      });
+      delete just[id]; toast('Enlevé', 'x');
+    }
+    foodSave(d, list); haptic();
+  }
+  function paintAdd(b, on) { b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); b.innerHTML = icon(on ? 'check' : 'plus'); }
+  function addBtn(attr, i, id, name) { var on = !!just[id]; return '<button type="button" class="round tap' + (on ? ' on' : '') + '" ' + attr + '="' + i + '" aria-pressed="' + on + '" aria-label="Ajouter ' + esc(name) + '">' + icon(on ? 'check' : 'plus') + '</button>'; }
+  var combo = null;
+  function comboSheet(s) {
+    combo = { id: s.id, items: s.items.map(function(f) { return { f: f, on: true }; }) };
+    sheet('<h2>Souvent ensemble</h2><p style="margin-bottom:8px">Enlève ce que tu n\'as pas pris cette fois.</p><div id="cbo"></div>');
+    paintCombo();
+  }
+  function paintCombo() {
+    var l = combo.items.filter(function(x) { return x.on; }).map(function(x) { return x.f; });
+    $('cbo').innerHTML = combo.items.map(function(x, i) {
+      return '<button type="button" class="food pickd" data-part="' + i + '" aria-pressed="' + x.on + '"><span><b>' + esc(x.f.n) + '</b><small class="num">' + qty(x.f) + ', ' + N(x.f.k * x.f.q / 100) + ' kcal</small></span><i class="tick">' + (x.on ? icon('check') : '') + '</i></button>';
+    }).join('') + '<button type="button" class="main tap" data-act="comboOk"' + (l.length ? '' : ' disabled') + '>Ajouter ' + N(eaten(l).k) + ' kcal</button>';
+  }
+
   function renderFound() {
     var q = $('fq').value.trim(), mine = used(), own = get(K.own, []), rc = recs(), h = '';
     found = [];
@@ -4684,8 +4777,10 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
       if (!list.length) return;
       var n = key ? more[key] : list.length;
       h += '<p class="lab">' + title + '</p>' + list.slice(0, n).map(function(f) {
-        found.push(f);
-        return '<button type="button" class="food" data-found="' + (found.length - 1) + '"><span><b>' + esc(f.n) + '</b><small class="num">' + (f.b ? esc(f.b) + ', ' : '') + N(f.k) + ' kcal pour 100 ' + (f.u || 'g') + '</small></span>' + icon('plus') + '</button>';
+        var i = found.push(f) - 1, g = forR ? 0 : dose(f), u = f.u || 'g';
+        var h = '<button type="button" class="food" data-found="' + i + '"><span><b>' + esc(f.n) + (f.fav ? icon('star') : '') + '</b><small class="num">' + (f.b ? esc(f.b) + ', ' : '') +
+          (g ? (f.q ? N(g) + ' ' + u : esc(f.s[0]) + ' (' + N(g) + ' ' + u + ')') + ', ' + N(f.k * g / 100) + ' kcal' : N(f.k) + ' kcal pour 100 ' + u) + '</small></span>';
+        return g ? '<div class="row">' + h + '</button>' + addBtn('data-add', i, fkey(f), f.n) + '</div>' : h + icon('next') + '</button>';
       }).join('') + (list.length > n ? '<button type="button" class="pill tap" data-more="' + key + '">Voir plus</button>' : '');
     }
     if (moreQ !== q) { moreQ = q; more = { base: 12, net: 25 }; }
@@ -4697,11 +4792,18 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
       return;
     }
     if (!q) {
-      part('Favoris', mine.filter(function(f) { return f.fav; }));
-      part('Récents', mine.filter(function(f) { return !f.fav; }).slice(0, 25));
-      if (mine.length < 5) part('Pour commencer', BASE.filter(function(f) { return ['Banane', 'Œuf dur', 'Blanc de poulet grillé', 'Riz blanc cuit', 'Pain, baguette', 'Yaourt nature', 'Pâtes cuites', 'Flocons d\'avoine'].indexOf(f.n) >= 0; }));
+      var shown = {}, left = function(f) { return !shown[fkey(f)]; }, show = function(l) { l.forEach(function(f) { shown[fkey(f)] = 1; }); return l; };
+      var fav = {}; mine.forEach(function(f) { if (f.fav) fav[fkey(f)] = 1; });
+      if (hab.sets.length) h += '<p class="lab">Souvent ensemble</p>' + hab.sets.map(function(s, i) {
+        var n = setName(s.items);
+        return '<div class="row"><button type="button" class="food" data-set="' + i + '"><span><b>' + esc(n) + '</b><small class="num">' + N(eaten(s.items).k) + ' kcal, pris ' + s.n + ' fois</small></span></button>' + addBtn('data-addset', i, s.id, n) + '</div>';
+      }).join('');
+      part('Tes habitudes ' + INTO[meal], show(hab.top.map(function(f) { f.fav = fav[fkey(f)]; return f; })));
+      part('Favoris', show(mine.filter(function(f) { return f.fav && left(f); })));
+      part('Récents', show(mine.filter(left).slice(0, 15)));
+      if (hab.top.length < 5) part(forR ? 'Ingrédients de base' : 'Les classiques', CLASSIC[forR ? 4 : meal].map(function(n) { return BASE.filter(function(f) { return f.n === n; })[0]; }).filter(left));
     } else {
-      var a = mine.filter(function(f) { return f.code && f.code === q; }).concat(match(mine, q)), seen = a.map(fkey);
+      var a = mine.filter(function(f) { return f.code && f.code === q; }).concat(match(mine, q)).sort(function(x, y) { return (hab.score[fkey(y)] || 0) - (hab.score[fkey(x)] || 0); }), seen = a.map(fkey); // le plus mangé à ce repas d'abord
       var home = rc.concat(own).filter(function(f) { return f.code === q || match([f], q).length; }).filter(function(f) { return seen.indexOf(fkey(f)) < 0; });
       part('Mes recettes et aliments', home); seen = seen.concat(home.map(fkey));
       part('Déjà utilisés', a.slice(0, 8));
@@ -4796,6 +4898,7 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     if (pick.i !== null) list[pick.i] = x; else list.push(x);
     foodSave(d, list); remember(x, q); haptic(); shut($('box'));
     if (pick.i !== null) { renderFood(); return; }
+    just[fkey(x)] = [x];
     toast('Ajouté, ' + N(x.k * q / 100) + ' kcal', 'check');
     $('fq').value = ''; net = { q: '', state: '', list: [] }; renderFound(); $('addPage').scrollTop = 0;
   }
@@ -4889,6 +4992,7 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     else if (act === 'fnew') newSheet();
     else if (act === 'fmake') makeFood();
     else if (act === 'fadd') addPick();
+    else if (act === 'comboOk') { if (just[combo.id]) putFood(combo.id); /* déjà ajouté : on remplace */ putFood(combo.id, combo.items.filter(function(x) { return x.on; }).map(function(x) { return x.f; })); shut($('box')); renderFound(); }
     else if (act === 'oedit') newSheet(get(K.own, []).filter(function(x) { return x.oid === pick.f.oid; })[0]);
     else if (act === 'odel') { set(K.own, get(K.own, []).filter(function(x) { return x.oid !== editing.oid; })); shut($('box')); renderFound(); }
     else if (act === 'rnew') openRec();
@@ -5402,6 +5506,10 @@ Spécialité de fruits, tout type de fruits, (mélange chairs et/ou purées de f
     if ((n = at('data-fday')) !== null) { fday = Math.min(0, fday + n); renderFood(); slide($('fBody'), n * 24, 0); return; }
     if ((n = at('data-meal')) !== null) { openAdd(n); return; }
     if (b.getAttribute('data-more')) { more[b.getAttribute('data-more')] += 25; renderFound(); return; }
+    if ((n = at('data-add')) !== null) { putFood(fkey(found[n]), [found[n]]); paintAdd(b, !!just[fkey(found[n])]); return; }
+    if ((n = at('data-addset')) !== null) { putFood(hab.sets[n].id, hab.sets[n].items); paintAdd(b, !!just[hab.sets[n].id]); return; }
+    if ((n = at('data-set')) !== null) { comboSheet(hab.sets[n]); return; }
+    if ((n = at('data-part')) !== null) { combo.items[n].on = !combo.items[n].on; paintCombo(); haptic(); return; }
     if ((n = at('data-found')) !== null) { pickSheet(found[n]); return; }
     if ((n = at('data-mode')) !== null) { mode = n; renderFound(); if (!n && $('fq').value) ask(); return; }
     if ((n = at('data-ing')) !== null) { pickSheet(R.items[n], undefined, n); return; }
