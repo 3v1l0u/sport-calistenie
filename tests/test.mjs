@@ -276,7 +276,7 @@ const rich = () => {
   return { sport_log: log, sport_body: body, sport_food: food, sport_water: water, sport_food_goal: { k: 2200, p: 140, c: 250, f: 70 } };
 };
 // Le câble : il se pose là où il faut, suit la séance d'un onglet à l'autre, et s'endort
-const glow = (x, y) => { const c = $q('#cable'), r = c.getBoundingClientRect(), k = c.width / r.width, d = c.getContext('2d').getImageData(Math.round((x - r.left) * k) - 4, Math.round((y - r.top) * k) - 4, 9, 9).data; let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m; };
+const glow = (x, y) => { const c = $q('#cable'), r = c.getBoundingClientRect(), k = c.width / r.width, g = c.getContext('webgl'), d = new Uint8Array(9 * 9 * 4); g.readPixels(Math.round((x - r.left) * k) - 4, c.height - Math.round((y - r.top) * k) - 5, 9, 9, g.RGBA, g.UNSIGNED_BYTE, d); let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m; };
 test('câble : posé sur le bouton, les cinq fils, la courbe, le repos', async p => {
   const at = async (sel, fx, fy, dy = 0) => { const [x, y] = await p.run((s, fx, fy, dy) => { const r = $q(s).getBoundingClientRect(); return [r.left + r.width * fx, r.top + r.height * fy + dy]; }, sel, fx, fy, dy); return p.run(glow, x, y); };
   await sleep(1300); assert.ok(await at('#go', 0.5, 0, 1) > 60); assert.ok(await at('#go', 0.5, 1, -1) > 60); assert.equal(await at('#tF', 0.5, 0.5), 0);
@@ -295,6 +295,13 @@ test('séance : on peut aller voir ses repas pendant le repos, le chrono suit', 
   });
   assert.equal(r.live, false); assert.match(r.tab, /^[01]:\d\d$/); assert.notEqual(r.tab, r.tab2); assert.equal(r.meals, true); assert.equal(r.go, 'Reprendre la séance'); assert.equal(r.back[0], true); assert.equal(r.back[1], 'rest'); assert.ok(r.back[2]); assert.equal(r.n, 2);
 });
+test('câble : revient si l\'iPhone reprend la puce graphique, et marche sans elle', async (p, b) => {
+  await sleep(1300); const at = q => q.run(() => { const r = $q('#go').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 1]; });
+  await p.run(async () => { $q('#cable').getContext('webgl').getExtension('WEBGL_lose_context').loseContext(); await pause(200); document.dispatchEvent(new Event('visibilitychange')); }); await sleep(1300);
+  assert.ok(await p.run(glow, ...await at(p)) > 60);
+  const q = await b.page({ init: "const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(k, o) { return k === 'webgl' ? null : g.call(this, k, o); };" }); await sleep(1300);
+  const [x, y] = await at(q); assert.ok(await q.run((x, y) => { const c = $q('#cable'), r = c.getBoundingClientRect(), k = c.width / r.width; return Math.max(...c.getContext('2d').getImageData((x - r.left) * k - 4, (y - r.top) * k - 4, 9, 9).data.filter((v, i) => i % 4 === 3)); }, x, y) > 60); assert.deepEqual(q.errors, []); await q.close();
+});
 test('repos fini pendant qu\'on est ailleurs : le chrono sonne et la série suivante attend', async p => {
   const r = await p.run(async () => { tap('#go'); await pause(400); tap('#main'); await pause(100); tap('[data-tab="2"]'); const now = Date.now; Date.now = () => now() + 61000; await pause(700); const o = [txt('#sea'), $q('#live').classList.contains('on'), data('live').phase]; tap('[data-tab="1"]'); await pause(400); return [...o, txt('#sets')]; });
   assert.deepEqual(r, ['En cours', false, 'work', 'Série 2 sur 3, 10 reps']);
@@ -307,7 +314,7 @@ test('progrès : un exo ouvert devient une courbe, lue au doigt et au clavier', 
   assert.equal(await p.run(() => { $q('#fg0').focus(); $q('#fg0').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); return /kg$/.test(txt('#pT')); }), true);
 }, { seed: rich() });
 test('câble : dort quand rien ne bouge, immobile si les animations sont réduites', async p => {
-  const n = () => p.run(async () => { let k = 0; const f = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function(...a) { k++; return f.apply(this, a); }; await pause(700); CanvasRenderingContext2D.prototype.clearRect = f; return k; });
+  const n = () => p.run(async () => { let k = 0; const P = WebGLRenderingContext.prototype, f = P.clear; P.clear = function(...a) { k++; return f.apply(this, a); }; await pause(700); P.clear = f; return k; });
   assert.ok(await n() > 5); await sleep(6500); assert.equal(await n(), 0);
   await p.run(() => tap('[data-tab="2"]')); assert.ok(await n() > 5);
   await p.S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await sleep(300); await p.run(() => tap('[data-tab="0"]')); await sleep(300); assert.equal(await n(), 0);

@@ -125,6 +125,8 @@
   .main:active { background: rgba(71,200,255,0.16); transform: scale(0.975); }
   .main:disabled { opacity: 0.4; }
   .main[data-cab] { background: none; box-shadow: none; }
+  .main[data-cab]::before { content: ''; position: absolute; inset: 1px; border-radius: inherit; background: radial-gradient(circle 220px at var(--x, 50%) 50%, rgba(140,215,255,0.32), rgba(71,200,255,0.07)); opacity: 0; transition: opacity 0.7s ease-out; }
+  .main[data-cab]:active::before { opacity: 1; transition-duration: 0s; }
   #go:not([data-cab]), .live:not([data-phase="work"]) #main { background: var(--s2); box-shadow: none; }
   #go:not([data-cab]):active, .live:not([data-phase="work"]) #main:active { background: var(--s3); }
   .dock { position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; padding: 36px 26px var(--dk); background: linear-gradient(to top, var(--bg) 74%, rgba(11,13,17,0)); pointer-events: none; }
@@ -4077,7 +4079,10 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function wText(e) { return e.step ? (weights[e.id] ? (e.kit ? dots(e, weights[e.id]) : '') + kg(weights[e.id]) + ' kg' : '') : e.steps ? 'Sans pause' : 'Sans poids'; }
   function aim(e) { return e.hold || parseInt(e.reps, 10); }
   function val(e, n) { return n + (e.hold ? ' s' : e.steps ? (n > 1 ? ' exos' : ' exo') : /\D/.test(e.reps) ? e.reps.replace(/^\d+/, '') : n > 1 ? ' reps' : ' rep'); }
-  function calm() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  // Lu une fois : l'interroger à chaque image du câble faisait ramer le téléphone
+  var RM = matchMedia('(prefers-reduced-motion: reduce)'), CALM = RM.matches;
+  RM.onchange = function() { CALM = RM.matches; };
+  function calm() { return CALM; }
   function slide(el, x, y) {
     if (el.animate && !calm()) el.animate([{ opacity: 0, transform: 'translate(' + x + 'px,' + y + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.32,0.72,0,1)' });
   }
@@ -4203,11 +4208,56 @@ Sushi aux légumes|117|2.2|25.2|0.2
      ring : fait le tour d'un bouton · wave : repos, se vide · fan : un fil par nutriment · lines : un fil par exo · curve : tressé, une courbe · pics : un pic par série ou par semaine
      Il s'endort après quelques secondes sans geste : pas de batterie brûlée pour rien. */
   var CAB = (function() {
-    var Q = 9, M = 240, Z = Q * M, cv = $('cable'), c = cv.getContext('2d');
+    var Q = 9, M = 240, Z = Q * M, cv = $('cable');
     var X = new Float32Array(Z), Y = new Float32Array(Z), FX = new Float32Array(Z), FY = new Float32Array(Z), TX = new Float32Array(Z), TY = new Float32Array(Z), PX = new Float32Array(Z), PY = new Float32Array(Z);
     var W = 0, H = 0, D = 2, el = null, kind = '', box = null, al = [], pu = [], clk = 0, tm = 0, t0 = -9, until = 0, raf = 0, last = 0, dirty = false, born = false;
     var tw = 2.1, twv = 0, jolt = 0, jx = 0, lit = 1, pull = { on: 0, x: 0, y: 0, a: 0, v: 0 }, flash = 0, beat = 9;
     for (var q = 0; q < Q; q++) { al.push(0); pu.push(0); }
+    /* Le dessin : la puce graphique fait tout (WebGL). Des rubans et des carrés, le shader calcule la lumière selon la distance au fil.
+       Sommet : x, y, distance au centre (u, v), rayon du fil ou de la lueur, force, type (0 lueur, 1 fil, 2 point, 3 pesée). Sans WebGL : canvas simple, sans grande lueur. */
+    var gl = null, c = null, ext = null, uS = null, NV = 16000, B = new Float32Array(NV * 7), nv = 0, tries = 0, R = 16, COL = ['71,200,255', '176,230,255', '238,248,255', '163,171,183'];
+    function boot() {
+      var o = { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true };
+      c = null; gl = tries++ > 4 ? null : cv.getContext('webgl', o);
+      if (!gl) { c = cv.getContext('2d'); return; }
+      function sh(t, src) { var x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); gl.attachShader(pr, x); }
+      var pr = gl.createProgram();
+      sh(gl.VERTEX_SHADER, 'attribute vec4 a; attribute vec3 b; uniform highp vec3 s; varying vec4 p; varying float t; void main() { gl_Position = vec4(a.x / s.x * 2.0 - 1.0, 1.0 - a.y / s.y * 2.0, 0.0, 1.0); p = vec4(a.zw, b.xy); t = b.z; }');
+      sh(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec4 p; varying float t; uniform highp vec3 s; void main() { float d = length(p.xy); float f = clamp((p.z - d) * s.z + 0.5, 0.0, 1.0); vec3 k = vec3(0.69, 0.902, 1.0);' +
+        'if (t < 0.5) { f = 0.38 * max(0.0, exp(-d * 3.55 / p.z) - 0.0286); k = vec3(0.278, 0.784, 1.0); }' +
+        'else if (t > 1.5 && t < 2.5) { float h = 0.6 * max(0.0, 1.0 - d / (p.z * 4.0)); h *= h * 2.2; k = mix(vec3(0.35, 0.8, 1.0), vec3(0.95, 0.98, 1.0), f); f = max(f, h); }' +
+        'else if (t > 2.5) k = vec3(0.64, 0.67, 0.72); f *= p.w; gl_FragColor = vec4(k * f, f); }');
+      gl.bindAttribLocation(pr, 0, 'a'); gl.bindAttribLocation(pr, 1, 'b'); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { tries = 9; var v = cv.cloneNode(false); cv.parentNode.replaceChild(v, cv); cv = v; W = 0; boot(); return; } // puce trop ancienne : canvas simple
+      gl.useProgram(pr); uS = gl.getUniformLocation(pr, 's');
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, B.byteLength, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 16);
+      ext = gl.getExtension('EXT_blend_minmax'); gl.enable(gl.BLEND); gl.clearColor(0, 0, 0, 0);
+    }
+    boot();
+    function vx(x, y, u, v, w, a, t) { var i = nv++ * 7; B[i] = x; B[i + 1] = y; B[i + 2] = u; B[i + 3] = v; B[i + 4] = w; B[i + 5] = a; B[i + 6] = t; }
+    function again() { var i = nv * 7, j; if (nv) { for (j = 0; j < 7; j++) B[i + j] = B[i + j - 7]; nv++; } }
+    // Un bout de fil, du point a au point b. t : 0 la lueur, 1 le fil
+    function strip(k, a, b, w, s, t) {
+      var o = k * M, r = t ? w + 1 : w, j, m, n, dx, dy, l, x, y, ring = closed(), cap = !(ring && !a && b === M - 1);
+      if (c) {
+        c.beginPath(); for (j = a; j <= b; j++) c[j === a ? 'moveTo' : 'lineTo'](PX[o + j], PY[o + j]);
+        c.lineWidth = t ? w * 2 : 8; c.strokeStyle = 'rgba(' + COL[t] + ',' + s * (t ? 1 : 0.18) + ')'; c.stroke(); return;
+      }
+      if (nv + (b - a) * 2 + 10 > NV) return;
+      for (j = a; j <= b; j++) {
+        m = j ? j - 1 : ring ? M - 2 : 0; n = j < M - 1 ? j + 1 : ring ? 1 : M - 1;
+        dx = PX[o + n] - PX[o + m]; dy = PY[o + n] - PY[o + m]; l = Math.sqrt(dx * dx + dy * dy) || 1; dx *= r / l; dy *= r / l; x = PX[o + j]; y = PY[o + j];
+        if (j === a) { again(); if (cap) { vx(x - dx - dy, y - dy + dx, r, -r, w, s, t); if (nv > 1) again(); vx(x - dx + dy, y - dy - dx, -r, -r, w, s, t); } else if (nv) vx(x - dy, y + dx, r, 0, w, s, t); }
+        vx(x - dy, y + dx, r, 0, w, s, t); vx(x + dy, y - dx, -r, 0, w, s, t);
+        if (j === b && cap) { vx(x + dx - dy, y + dy + dx, r, r, w, s, t); vx(x + dx + dy, y + dy - dx, -r, r, w, s, t); }
+      }
+    }
+    function spot(x, y, w, s, t) {
+      if (c) { if (t === 2) { c.fillStyle = 'rgba(90,205,255,' + 0.25 * s + ')'; c.beginPath(); c.arc(x, y, w * 2.6, 0, 7); c.fill(); } c.fillStyle = 'rgba(' + COL[t] + ',' + s + ')'; c.beginPath(); c.arc(x, y, w, 0, 7); c.fill(); return; }
+      var r = t === 2 ? w * 4 : w + 1; if (nv + 6 > NV) return;
+      again(); vx(x - r, y - r, -r, -r, w, s, t); if (nv > 1) again(); vx(x + r, y - r, r, -r, w, s, t); vx(x - r, y + r, -r, r, w, s, t); vx(x + r, y + r, r, r, w, s, t);
+    }
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
     function sm(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
     // Où se poser sur cet écran
@@ -4277,9 +4327,10 @@ Sushi aux légumes|117|2.2|25.2|0.2
       }
     }
     function size() {
-      var w = Math.min(document.documentElement.clientWidth, 600), h = Math.max(innerHeight, box && cv.parentNode !== document.body ? Math.ceil(box.y + box.h + 40) : 0), d = clamp(window.devicePixelRatio || 1, 2, 2.5);
+      var w = Math.min(document.documentElement.clientWidth, 600), h = Math.max(innerHeight, box && cv.parentNode !== document.body ? Math.ceil(box.y + box.h + 40) : 0), d = 2;
       if (w === W && h === H && d === D && born) return;
       W = w; H = h; D = d; cv.width = Math.round(W * D); cv.height = Math.round(H * D); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      if (gl) { gl.viewport(0, 0, cv.width, cv.height); gl.uniform3f(uS, W, H, D); }
     }
     function aim() {
       dirty = false;
@@ -4310,8 +4361,10 @@ Sushi aux légumes|117|2.2|25.2|0.2
       lit += (fr - lit) * (calm() ? 1 : Math.min(1, dt * 7));
       jolt *= Math.exp(-dt * 4.6); flash *= Math.exp(-dt * 4);
       var sep = kind === 'fan' || kind === 'lines', want = sep || kind === 'pics' || kind === '' || calm() ? 0 : kind === 'curve' ? 1.5 : 2;
-      twv += (-150 * (tw - want) - 11 * twv) * dt; tw += twv * dt;
-      if (!pull.on) { pull.v += (-620 * pull.a - 5.5 * pull.v) * dt; pull.a += pull.v * dt; }
+      for (i = Math.ceil(dt / 0.017), e = dt / i; i > 0; i--) { // petits pas : même mouvement si le téléphone affiche moins d'images
+        twv += (-150 * (tw - want) - 11 * twv) * e; tw += twv * e;
+        if (!pull.on) { pull.v += (-620 * pull.a - 5.5 * pull.v) * e; pull.a += pull.v * e; }
+      }
       var br = tm % 10, am = br < 4 ? 0.5 - 0.5 * Math.cos(Math.PI * br / 4) : 0.5 + 0.5 * Math.cos(Math.PI * (br - 4) / 6);
       var bt = resting() && left < 3.05 && !calm() ? Math.exp(-(3.05 - left) % 1 * 5) : 0, go = calm() ? 1 : clamp((clk - t0) / 0.8, 0, 1), fl = calm() ? 0 : Math.max(0, Math.sin(go * Math.PI));
       for (k = 0; k < Q; k++) {
@@ -4333,16 +4386,6 @@ Sushi aux légumes|117|2.2|25.2|0.2
           PX[o + i] = x; PY[o + i] = y;
         }
       }
-      c.setTransform(D, 0, 0, D, 0, 0); c.clearRect(0, 0, W, H);
-      c.lineCap = c.lineJoin = 'round';
-      function path(k, a, b) { c.beginPath(); for (var j = a; j <= b; j++) c[j === a ? 'moveTo' : 'lineTo'](PX[k * M + j], PY[k * M + j]); }
-      function light(k, a, b, s) { path(k, a, b); [[26, 0.028], [17, 0.05], [10, 0.09], [5, 0.15]].forEach(function(g) { c.lineWidth = g[0]; c.strokeStyle = 'rgba(71,200,255,' + g[1] * s + ')'; c.stroke(); }); }
-      function dot(x, y, s, p) { [[17, 0.10], [12, 0.18], [8, 0.3]].forEach(function(g) { c.fillStyle = 'rgba(90,205,255,' + g[1] * s + ')'; c.beginPath(); c.arc(x, y, g[0] + p * 12, 0, 7); c.fill(); }); c.fillStyle = 'rgba(238,248,255,' + s + ')'; c.beginPath(); c.arc(x, y, 4.2 + p * 2.5, 0, 7); c.fill(); }
-      c.globalCompositeOperation = 'lighter';
-      if (el && el.id !== 'scan' && closed() && (el.id === 'go' || el.id === 'main') && jolt > 0.02) {
-        path(0, 0, M - 1); var gr = c.createRadialGradient(jx, box.y + box.h / 2, 0, jx, box.y + box.h / 2, 220);
-        gr.addColorStop(0, 'rgba(140,215,255,' + 0.34 * jolt + ')'); gr.addColorStop(1, 'rgba(71,200,255,' + 0.07 * jolt + ')'); c.fillStyle = gr; c.fill();
-      }
       // Portions allumées : séries faites, repos restant
       var seg = [[0, M - 1, 1]], n, m;
       if (el && el.id === 'main' && S && cur().sets > 1) {
@@ -4350,27 +4393,34 @@ Sushi aux légumes|117|2.2|25.2|0.2
         for (i = 0; i < n; i++) seg.push([Math.round(i * (M - 1) / n) + 2, Math.round((i + 1) * (M - 1) / n) - 2, i < S.set - 1 ? 1 : i === S.set - 1 ? 0.5 + 0.1 * Math.sin(tm * 3.2) : 0.16]);
       } else if (kind === 'wave') { m = Math.max(1, Math.round(lit * (M - 1))); seg = [[0, m, 1], [m, M - 1, 0.13]]; }
       var foc = kind === 'fan' ? lane : -1, used = kind === 'fan' ? 5 : kind === 'lines' ? el._l.length : Q;
+      nv = 0; var n1, st = sep ? 1.1 : 0.58;
+      if (c) { c.setTransform(D, 0, 0, D, 0, 0); c.clearRect(0, 0, W, H); c.lineCap = c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter'; }
       for (k = 0; k < Q; k++) {
         var to = !kind ? 0 : k >= used ? 0 : kind === 'fan' && foc >= 0 && foc !== k ? 0.25 : kind === 'pics' ? 1 - k * 0.07 : 1;
         al[k] += (to - al[k]) * (calm() ? 1 : Math.min(1, dt * 8)); pu[k] *= Math.exp(-dt * 4);
-        for (i = 0; i < seg.length; i++) {
-          var s = al[k] * seg[i][2]; if (s < 0.02) continue;
-          if (sep || (kind === 'pics' ? k % 4 === 0 : k === 4)) light(k, seg[i][0], seg[i][1], s * (sep ? 0.85 : kind === 'pics' ? 0.4 : 1.25) * (1 + jolt * 0.8 + flash + bt * 0.8));
-          path(k, seg[i][0], seg[i][1]); c.lineWidth = sep ? 2.2 : 1.15; c.strokeStyle = 'rgba(176,230,255,' + (sep ? 0.9 : kind === 'curve' ? 0.36 : 0.42) * s + ')'; c.stroke();
-        }
-        if (sep && al[k] > 0.05 && k < used) dot(PX[k * M + M - 1], PY[k * M + M - 1], al[k], pu[k]);
+        if (sep || (kind === 'pics' ? k % 4 === 0 : k === 4)) for (i = 0; i < seg.length; i++) if (al[k] * seg[i][2] > 0.02) strip(k, seg[i][0], seg[i][1], kind === 'pics' ? 6 : R, al[k] * seg[i][2] * (sep ? 0.85 : kind === 'pics' ? 0.45 : 1.25) * (1 + jolt * 0.8 + flash + bt * 0.8), 0);
       }
-      if (kind === 'wave' && lit > 0.004) { m = seg[0][1]; for (y = 0, k = 0; k < Q; k++) y += PY[k * M + m] / Q; if (PX[4 * M + m] < W + 4) dot(PX[4 * M + m], y, 1, bt); }
+      n1 = nv; nv = n1;
+      for (k = 0; k < Q; k++) {
+        for (i = 0; i < seg.length; i++) if (al[k] * seg[i][2] > 0.02) strip(k, seg[i][0], seg[i][1], st, (sep ? 0.9 : kind === 'curve' ? 0.36 : 0.42) * al[k] * seg[i][2], 1);
+        if (sep && al[k] > 0.05 && k < used) spot(PX[k * M + M - 1], PY[k * M + M - 1], 4.2 + pu[k] * 2.5, al[k], 2);
+      }
+      if (kind === 'wave' && lit > 0.004) { m = seg[0][1]; for (y = 0, k = 0; k < Q; k++) y += PY[k * M + m] / Q; if (PX[4 * M + m] < W + 4) spot(PX[4 * M + m], y, 4.2 + bt * 2.5, 1, 2); }
       if (kind === 'curve' && go === 1) {
         var C = el._c, X0 = box.x + 3, XW = box.w - 60, Y0 = box.y + 18, YH = box.h - 56;
-        if (C.raw) C.raw.forEach(function(p) { c.fillStyle = 'rgba(163,171,183,0.55)'; c.beginPath(); c.arc(X0 + XW * p[0], Y0 + YH * p[1], 2.3, 0, 7); c.fill(); });
-        y = C.line[C.i]; if (y) dot(X0 + XW * y[0], Y0 + YH * y[1], 1, C.on ? 0.3 : 0);
+        if (C.raw) for (i = 0; i < C.raw.length; i++) spot(X0 + XW * C.raw[i][0], Y0 + YH * C.raw[i][1], 2.3, 0.55, 3);
+        y = C.line[C.i]; if (y) spot(X0 + XW * y[0], Y0 + YH * y[1], C.on ? 5 : 4.2, 1, 2);
       }
-      c.globalCompositeOperation = 'source-over';
+      if (gl) {
+        gl.clear(gl.COLOR_BUFFER_BIT); gl.bufferSubData(gl.ARRAY_BUFFER, 0, B.subarray(0, nv * 7)); gl.blendFunc(gl.ONE, gl.ONE);
+        gl.blendEquation(ext ? ext.MAX_EXT : gl.FUNC_ADD); if (n1) gl.drawArrays(gl.TRIANGLE_STRIP, 0, n1); // lueurs : la plus forte gagne, pas de pâtés aux croisements
+        gl.blendEquation(gl.FUNC_ADD); if (nv > n1) gl.drawArrays(gl.TRIANGLE_STRIP, n1, nv - n1);
+      }
     }
     function frame() {
       raf = 0;
-      var n = performance.now(), dt = Math.min(0.034, Math.max(0.001, (n - last) / 1000)); last = n;
+      var n = performance.now(), dt = Math.min(0.1, Math.max(0.001, (n - last) / 1000)); last = n;
+      if (gl && gl.isContextLost()) { var v = cv.cloneNode(false); cv.parentNode.replaceChild(v, cv); cv = v; W = 0; boot(); dirty = true; } // l'iPhone reprend parfois la main sur la puce graphique
       if (dirty) aim();
       draw(dt);
       if (S && S.phase === 'rest' && kind === 'wave') { var l = Math.ceil((S.end - Date.now()) / 1000); if (l <= 3 && l > 0 && l !== beat) haptic(); beat = l; }
@@ -4379,7 +4429,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     function wake(ms) { until = Math.max(until, performance.now() + (ms || 1500)); if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
     document.addEventListener('pointerdown', function(ev) {
       var t = ev.target.closest && ev.target.closest('#go[data-cab], #main[data-cab]');
-      if (t) { jx = ev.clientX - cv.getBoundingClientRect().left; jolt = 1; wake(2500); }
+      if (t) { jx = ev.clientX - cv.getBoundingClientRect().left; t.style.setProperty('--x', Math.round(ev.clientX - t.getBoundingClientRect().left) + 'px'); jolt = 1; wake(2500); }
     });
     // Tirer le câble pendant le repos : il vibre comme une corde
     $('wave').addEventListener('pointerdown', function(ev) { pull.on = 1; pull.x = ev.clientX - cv.getBoundingClientRect().left; pull.y = ev.clientY; try { $('wave').setPointerCapture(ev.pointerId); } catch(e) {} });
@@ -4391,7 +4441,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
       go: function() { dirty = true; wake(6000); }, wake: wake,
       hit: function(v) { twv += v || 60; flash = 1; wake(3000); },
       pulse: function() { for (var k = 0; k < Q; k++) pu[k] = 1; wake(2500); },
-      state: function() { return { kind: kind, el: el && el.id, on: !!raf, pull: pull.a, x: TX[0], y: TY[0], w: W, h: H, host: cv.parentNode.id || 'body', box: box, lit: lit }; }
+      state: function() { return { kind: kind, el: el && el.id, on: !!raf, gl: !!gl, pull: pull.a, x: TX[0], y: TY[0], w: W, h: H, host: cv.parentNode.id || 'body', box: box, lit: lit }; }
     };
   })();
   document.addEventListener('click', function() { setTimeout(CAB.go, 0); });

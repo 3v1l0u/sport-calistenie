@@ -30,7 +30,7 @@ export async function launch({ camera } = {}) {
   sock.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { const w = wait.get(d.id); wait.delete(d.id); d.error ? w[1](new Error(d.error.message)) : w[0](d.result); } else subs.get(d.sessionId)?.(d); };
   const send = (method, params = {}, sessionId) => new Promise((ok, ko) => { wait.set(++id, [ok, ko]); sock.send(JSON.stringify({ id, method, params, sessionId })); });
 
-  async function page({ w = 375, h = 812, seed = {}, off, path = 'accueil.html', now, calm } = {}) {
+  async function page({ w = 375, h = 812, seed = {}, off, path = 'accueil.html', now, calm, init = '' } = {}) {
     const { browserContextId } = await send('Target.createBrowserContext');
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -55,6 +55,7 @@ export async function launch({ camera } = {}) {
     const clock = now ? `{const D=Date,z=new D(${JSON.stringify(now)}).getTime()-D.now();window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+z)}static now(){return D.now()+z}};}` : '';
     await S('Page.addScriptToEvaluateOnNewDocument', { source: clock + `
       if (!sessionStorage._s) { sessionStorage._s = 1; const d = ${JSON.stringify(seed)}; for (const k in d) localStorage[k] = typeof d[k] === 'string' ? d[k] : JSON.stringify(d[k]); }
+      { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(k, o) { return g.call(this, k, k === 'webgl' ? { ...o, preserveDrawingBuffer: true } : o); }; } // pour relire les pixels du câble
       window.$q = s => document.querySelector(s);
       window.tap = s => { const e = typeof s === 'string' ? $q(s) : s; if (!e) throw new Error('introuvable : ' + s); if (e.disabled) throw new Error('désactivé : ' + s); e.click(); };
       window.type = (s, v) => { const e = $q(s); if (!e) throw new Error('champ introuvable : ' + s); e.focus(); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -62,7 +63,8 @@ export async function launch({ camera } = {}) {
       window.txt = s => { const e = $q(s); if (!e) throw new Error('introuvable : ' + s); return e.innerText.replace(/\\s+/g, ' ').trim(); };
       window.data = k => JSON.parse(localStorage['sport_' + k] || 'null');
       ${calm ? "document.addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>*,*::before,*::after{transition:none!important;animation:none!important}</style>'));" : ''}
-      window.pause = ms => new Promise(r => setTimeout(r, ms));` });
+      window.pause = ms => new Promise(r => setTimeout(r, ms));
+      { ${init} }` });
     const go = async u => { const l = new Promise(r => loads.push(r)); await S('Page.navigate', { url: base + u }); await l; await sleep(120); };
     const run = async (f, ...a) => {
       const r = await S('Runtime.evaluate', { expression: typeof f === 'string' ? f : `(${f})(...${JSON.stringify(a)})`, awaitPromise: true, returnByValue: true, userGesture: true });
