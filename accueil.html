@@ -4368,9 +4368,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
     var g = get(K.fgoal, null), b = get(K.backup, null);
     function row(act, t, s) { return '<li><button type="button" data-act="' + act + '"><span><b>' + t + '</b><small class="num">' + s + '</small></span>' + icon('next') + '</button></li>'; }
     sheet('<h2>Réglages</h2><ul class="opts">' + row('prog', 'Programme', P.name) + row('fgoal', 'Objectif de calories', g ? N(g.k) + ' kcal par jour' : 'Pas encore fixé') + row('goal', 'Objectif d\'eau', L(goalCl()) + ' par jour') +
-      row('cloud', 'Sauvegarde automatique', esc(cloudSays())) + row('backup', 'Enregistrer un fichier', b ? 'Dernière sauvegarde le ' + nice(b, { day: 'numeric', month: 'long' }) : 'Jamais fait. Tout est stocké sur ce téléphone.') +
-      '<li><label><span><b>Restaurer une sauvegarde</b><small>Choisis le fichier enregistré</small></span>' + icon('next') + '<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></li>' +
-      '<li><a href="barre.html"><span><b>Ancienne page Barre</b><small>Avec son historique de semaines</small></span>' + icon('next') + '</a></li><li><a href="index.html"><span><b>Ancienne page Callisthénie</b><small>Avec son historique de semaines</small></span>' + icon('next') + '</a></li></ul>' +
+      row('cloud', 'Sauvegarde automatique', esc(cloudSays())) + (get(K.cloud, null) ? '' : row('backup', 'Enregistrer un fichier', b ? 'Dernière sauvegarde le ' + nice(b, { day: 'numeric', month: 'long' }) : 'Jamais fait. Tout est stocké sur ce téléphone.') +
+      '<li><label><span><b>Restaurer une sauvegarde</b><small>Choisis le fichier enregistré</small></span>' + icon('next') + '<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></li>') + '</ul>' +
       '<p class="src">Aliments : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">Ciqual, Anses</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts (ODbL)</a>.</p>');
   }
 

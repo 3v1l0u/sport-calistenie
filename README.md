@@ -7,7 +7,7 @@ Une appli web pour iPhone : séances, repas, eau et poids. Un seul fichier, sans
 | Fichier | Rôle |
 |---|---|
 | `accueil.html` | L'appli : Aujourd'hui, Séance, Repas, Progrès |
-| `barre.html`, `index.html` | Anciennes pages Barre et Callisthénie, gardées pour leur historique |
+| `index.html`, `barre.html` | Renvoient vers `accueil.html` (anciennes adresses) |
 | `produits.txt` | Produits du commerce les plus consultés, pour chercher et scanner sans réseau |
 | `sw.js` | Fonctionnement hors ligne et mises à jour |
 | `serveur/` | Service facultatif qui reçoit les sauvegardes automatiques |

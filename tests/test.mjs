@@ -257,12 +257,13 @@ test('sauvegarde automatique : prévient au bout d\'une semaine sans envoi, pas 
 test('hors ligne : l\'appli s\'ouvre quand même', async (p, b) => {
   await p.run(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await pause(50); await pause(300); });
   b.net.down = true;
-  try { await p.go('accueil.html'); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); assert.match(await p.run(async () => { tap('[data-act="eat"]'); await pause(900); type('#fq', 'babybel'); await pause(1200); return txt('#fRes'); }), /Produits du commerce .*Babybel/i); await p.go('barre.html'); assert.match(await p.run(() => document.title), /./); assert.equal(await p.run(() => !!$q('.exercise-card')), true); } finally { b.net.down = false; }
+  try { await p.go('accueil.html'); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); assert.match(await p.run(async () => { tap('[data-act="eat"]'); await pause(900); type('#fq', 'babybel'); await pause(1200); return txt('#fRes'); }), /Produits du commerce .*Babybel/i); await p.go('barre.html'); await sleep(900); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); } finally { b.net.down = false; }
 });
-test('anciennes pages : la semaine continue en janvier', async p => {
-  assert.equal(await p.run(() => txt('#weekBadge')), 'S13'); await p.go('index.html'); assert.equal(await p.run(() => txt('#weekBadge')), 'S13');
+test('anciennes adresses : ouvrent l\'appli, et les Réglages n\'en parlent plus', async p => {
+  for (const u of ['index.html', 'barre.html']) { await p.go(u); await sleep(700); assert.equal(await p.run(() => location.pathname.split('/').pop()), 'accueil.html'); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); }
+  const r = await p.run(() => { const o = []; for (const c of [null, { u: 'https://sport.exemple.invalid', c: '0'.repeat(24), dev: '00000000', on: Date.now(), at: Date.now(), h: '', err: 0 }]) { if (c) localStorage.sport_cloud = JSON.stringify(c); tap('[data-act="cfg"]'); o.push([...document.querySelectorAll('#boxIn .opts b')].map(x => x.textContent)); $q('#box').close(); } return o; });
+  assert.deepEqual(r, [['Programme', 'Objectif de calories', "Objectif d'eau", 'Sauvegarde automatique', 'Enregistrer un fichier', 'Restaurer une sauvegarde'], ['Programme', 'Objectif de calories', "Objectif d'eau", 'Sauvegarde automatique']]);
 });
-T.at(-1)[2] = { path: 'barre.html', now: '2027-01-05T10:00:00', seed: { sw_v2_start: '42', cali_start_week: '42', cali_seeded: '1' } };
 
 // Lisibilité : rien ne déborde, cibles d'au moins 44 px, contraste d'au moins 4,5
 const audit = root => {
