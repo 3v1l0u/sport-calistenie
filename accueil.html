@@ -515,7 +515,7 @@
         <div class="pour"><button type="button" class="sq tap" id="wLess" data-pour="-25" aria-label="Enlever 25 centilitres"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" class="alt tap num" data-pour="25">+25 cl</button><button type="button" class="alt tap num" data-pour="50">+50 cl</button></div>
       </div>
       <div class="panel" id="tW"></div>
-      <div class="panel remind" id="tB" hidden><p>Tes données ne sont que sur ce téléphone. Garde une copie.</p><button type="button" class="pill tap" data-act="backup">Sauvegarder</button></div>
+      <div class="panel remind" id="tB" hidden></div>
     </section>
     <section id="tab1" hidden>
       <div class="top"><button type="button" class="prog" data-act="prog"><span id="progName"></span><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></button><span class="num" id="weekNo"></span></div>
@@ -4076,11 +4076,11 @@ Sushi aux légumes|117|2.2|25.2|0.2
 
   /* ══ STOCKAGE ══ */
   function get(k, def) { try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : def; } catch(e) { return def; } }
-  function set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) { toast('Mémoire pleine, rien n\'est enregistré', 'x'); } }
+  function set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); touched(k); } catch(e) { toast('Mémoire pleine, rien n\'est enregistré', 'x'); } }
   function del(k) { try { localStorage.removeItem(k); } catch(e) {} }
   /* log   : [{ d: date, p: programme, day, total: s, ex: { id: s }, s: { id: [[reps ou secondes, kg], …] } }]
      body  : [{ d: date, v: kg }] · water : { date: centilitres } · goal : centilitres par jour */
-  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', mig: 'sport_migrated' };
+  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', cloud: 'sport_cloud', mig: 'sport_migrated' };
   var DAY = 864e5, HELD = 3; // une semaine compte à partir de 3 séances
 
   var P = null, DAYS = null, noAnchor = get(K.anchor, null);
@@ -4338,7 +4338,13 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('tW').innerHTML = '<div class="head"><h2>Poids</h2><button type="button" class="pill tap" data-act="bw">Noter</button></div>' +
       (l ? '<p class="amount num" style="margin:8px 0 0"><b>' + kg(l.v) + '</b><span>kg</span></p><p class="note num">' + (old && old !== l ? (Math.abs(dl) < 0.05 ? 'Stable' : (dl > 0 ? '+' : '−') + kg(Math.abs(dl)) + ' kg') + ' depuis le ' + nice(old.d, { day: 'numeric', month: 'long' }) : 'Pesé le ' + nice(l.d, { day: 'numeric', month: 'long' })) + '</p>' :
         '<p class="note" style="margin-top:8px">Une ou deux pesées par semaine suffisent, au réveil.</p>');
-    // Rappel de sauvegarde : seulement quand il y a de quoi perdre
+    remind();
+  }
+  // Rappel de sauvegarde : seulement quand il y a de quoi perdre
+  function remind() {
+    var log = logs(), c = get(K.cloud, null);
+    $('tB').innerHTML = '<p>' + (c ? 'La sauvegarde automatique ne passe plus depuis une semaine.' : 'Tes données ne sont que sur ce téléphone. Garde une copie.') + '</p><button type="button" class="pill tap" data-act="' + (c ? 'cloud">Voir' : 'backup">Sauvegarder') + '</button>';
+    if (c) { $('tB').hidden = !(c.err && (c.at || c.on) < Date.now() - 7 * DAY && worth(pack())); return; }
     var bk = get(K.backup, null), first = [log[0] && log[0].d, Object.keys(get(K.food, {})).sort()[0]].filter(Boolean).sort()[0];
     $('tB').hidden = !(first && first < iso(ago(14)) && (!bk || bk < iso(ago(30))));
   }
@@ -4360,18 +4366,18 @@ Sushi aux légumes|117|2.2|25.2|0.2
     var g = get(K.fgoal, null), b = get(K.backup, null);
     function row(act, t, s) { return '<li><button type="button" data-act="' + act + '"><span><b>' + t + '</b><small class="num">' + s + '</small></span>' + icon('next') + '</button></li>'; }
     sheet('<h2>Réglages</h2><ul class="opts">' + row('prog', 'Programme', P.name) + row('fgoal', 'Objectif de calories', g ? N(g.k) + ' kcal par jour' : 'Pas encore fixé') + row('goal', 'Objectif d\'eau', L(goalCl()) + ' par jour') +
-      row('backup', 'Sauvegarder mes données', b ? 'Dernière sauvegarde le ' + nice(b, { day: 'numeric', month: 'long' }) : 'Jamais fait. Tout est stocké sur ce téléphone.') +
+      row('cloud', 'Sauvegarde automatique', esc(cloudSays())) + row('backup', 'Enregistrer un fichier', b ? 'Dernière sauvegarde le ' + nice(b, { day: 'numeric', month: 'long' }) : 'Jamais fait. Tout est stocké sur ce téléphone.') +
       '<li><label><span><b>Restaurer une sauvegarde</b><small>Choisis le fichier enregistré</small></span>' + icon('next') + '<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></li>' +
       '<li><a href="barre.html"><span><b>Ancienne page Barre</b><small>Avec son historique de semaines</small></span>' + icon('next') + '</a></li><li><a href="index.html"><span><b>Ancienne page Callisthénie</b><small>Avec son historique de semaines</small></span>' + icon('next') + '</a></li></ul>' +
       '<p class="src">Aliments : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">Ciqual, Anses</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts (ODbL)</a>.</p>');
   }
 
-  /* ══ SAUVEGARDE ══ Un seul fichier, à ranger où on veut. Rien ne part sur un serveur. */
+  /* ══ SAUVEGARDE ══ Un seul fichier, à ranger où on veut. */
   var SAVED = ['start', 'w', 'log', 'body', 'water', 'goal', 'food', 'own', 'recipes', 'foods', 'fgoal', 'prog', 'anchor', 'mig'];
   var LISTS = ['log', 'body', 'own', 'recipes', 'foods'], MAPS = ['w', 'water', 'food', 'fgoal'];
+  function pack() { var d = {}; SAVED.forEach(function(k) { var v = get(K[k], null); if (v !== null) d[k] = v; }); return d; }
   function backup() {
-    var d = {}, day = iso(new Date());
-    SAVED.forEach(function(k) { var v = get(K[k], null); if (v !== null) d[k] = v; });
+    var d = pack(), day = iso(new Date());
     var txt = JSON.stringify({ app: 'sport', v: 1, date: day, data: d }), name = 'sport-' + day, f = null;
     function ok() { set(K.backup, day); toast('Données sauvegardées', 'check'); shut($('box')); if (tab === 0) renderToday(); }
     if (navigator.canShare && window.File && matchMedia('(pointer: coarse)').matches) f = [['.json', 'application/json'], ['.txt', 'text/plain']].map(function(t) { return new File([txt], name + t[0], { type: t[1] }); }).filter(function(x) { return navigator.canShare({ files: [x] }); })[0];
@@ -4386,23 +4392,115 @@ Sushi aux légumes|117|2.2|25.2|0.2
   var incoming = null;
   function readBackup(file) {
     var r = new FileReader();
-    r.onload = function() {
+    r.onload = function() { var j = null; try { j = JSON.parse(r.result); } catch(e) {} cloudNew = null; offer(j); };
+    r.readAsText(file);
+  }
+  function offer(j) {
       try {
-        var j = JSON.parse(r.result), d = j.data;
+        var d = j.data;
         if (j.app !== 'sport' || !d) throw 0;
         LISTS.forEach(function(k) { if (k in d && !Array.isArray(d[k])) throw 0; });
         MAPS.forEach(function(k) { if (k in d && (typeof d[k] !== 'object' || !d[k] || Array.isArray(d[k]))) throw 0; });
         if (!/^\d{4}-\d\d-\d\d$/.test(j.date)) throw 0;
         incoming = d;
         sheet('<h2>Restaurer cette sauvegarde ?</h2><p>Elle date du ' + nice(j.date, { day: 'numeric', month: 'long', year: 'numeric' }) + ' et contient ' + plural((d.log || []).length, 'séance') + ', ' + plural(Object.keys(d.food || {}).length, 'jour') + ' de repas et ' + plural((d.body || []).length, 'pesée') + '. Elle remplacera ce qui est sur ce téléphone.</p><button type="button" class="main tap" data-act="restore">Remplacer mes données</button><button type="button" class="alt tap drop" data-act="shut">Annuler</button>');
-      } catch(e) { sheet('<h2>Fichier non reconnu</h2><p>Choisis un fichier dont le nom commence par « sport- », créé avec « Sauvegarder mes données ».</p><button type="button" class="main tap" data-act="cfg">Retour aux réglages</button>'); }
-    };
-    r.readAsText(file);
+      } catch(e) { sheet('<h2>Fichier non reconnu</h2><p>Choisis un fichier dont le nom commence par « sport- », créé avec « Enregistrer un fichier ».</p><button type="button" class="main tap" data-act="cfg">Retour aux réglages</button>'); }
   }
   function restore() {
+    if (cloudNew) set(K.cloud, cloudNew);
     SAVED.concat('live', 'rdraft').forEach(function(k) { del(K[k]); });
     SAVED.forEach(function(k) { if (k in incoming) set(K[k], incoming[k]); });
     location.reload();
+  }
+  /* ══ SAUVEGARDE AUTOMATIQUE ══ Vers ton propre serveur (dossier serveur/). Rien ne part tant qu'on n'a pas entré une adresse et un code.
+     C'est une copie, pas une synchronisation : ce qui est sur le serveur ne revient ici que si on le demande. */
+  var cloudT = 0, cloudBusy = null, cloudNew = null;
+  function sum(t) { var a = 5381, b = 52711, i = t.length; while (i--) { a = (a * 33) ^ t.charCodeAt(i); b = (b * 33) ^ t.charCodeAt(i); } return (a >>> 0) + '-' + (b >>> 0) + '-' + t.length; }
+  function worth(d) { return ['log', 'body', 'own', 'recipes'].some(function(k) { return (d[k] || []).length; }) || Object.keys(d.food || {}).length > 0; }
+  function touched(k) {
+    if (!SAVED || !SAVED.some(function(x) { return K[x] === k; }) || !raw(K.cloud)) return;
+    clearTimeout(cloudT); cloudT = setTimeout(syncCloud, 8000);
+  }
+  function askCloud(c, path, body) {
+    var stop = new AbortController(), t = setTimeout(function() { stop.abort(); }, 2e4), h = { Authorization: 'Bearer ' + c.c };
+    if (body) h['Content-Type'] = 'application/json';
+    return fetch(c.u + '/v1/' + path, { method: body ? 'PUT' : 'GET', headers: h, body: body, signal: stop.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function(r) {
+      if (!r.ok) throw { s: r.status };
+      return r.json();
+    }).then(function(j) { clearTimeout(t); return j; }, function(e) { clearTimeout(t); throw { s: e && e.s || 0 }; });
+  }
+  function why(s) { return s === 401 ? 'Code refusé. Vérifie les 24 caractères.' : s === 429 ? 'Trop d\'essais. Réessaie dans 15 minutes.' : s ? 'Le serveur a refusé (erreur ' + s + ').' : 'Serveur injoignable. Vérifie l\'adresse et le réseau.'; }
+  // Rend une promesse : true si tout est à l'abri sur le serveur
+  function syncCloud(force) {
+    var c = get(K.cloud, null), d = pack(), h = sum(JSON.stringify(d));
+    if (cloudBusy) return force === true ? cloudBusy.then(function() { return syncCloud(true); }) : cloudBusy;
+    if (!c || !worth(d)) return Promise.resolve(false);
+    if (force !== true && h === c.h && Date.now() - c.at < DAY) return Promise.resolve(true);
+    clearTimeout(cloudT);
+    function end(e) {
+      var n = get(K.cloud, null); cloudBusy = null;
+      if (!n || n.u !== c.u || n.c !== c.c) return false; // déconnecté pendant l'envoi
+      if (e) n.err = e.s || -1; else { n.h = h; n.at = Date.now(); n.err = 0; set(K.backup, iso(new Date())); }
+      set(K.cloud, n);
+      if ($('cStat')) $('cStat').textContent = cloudSays();
+      if (tab === 0 && !S && !END) remind();
+      return !e;
+    }
+    return cloudBusy = askCloud(c, 'sauvegarde', JSON.stringify({ app: 'sport', v: 1, date: iso(new Date()), dev: c.dev, from: /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Ordinateur', data: d })).then(function() { return end(); }, end);
+  }
+  function when(ms) { var d = new Date(ms); return (iso(d) === iso(new Date()) ? 'aujourd\'hui' : 'le ' + nice(iso(d), { day: 'numeric', month: 'long' })) + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+  function cloudSays() {
+    var c = get(K.cloud, null);
+    if (!c) return 'Désactivée';
+    var last = c.at ? 'Dernier envoi ' + when(c.at) : 'Rien envoyé pour l\'instant';
+    return c.err > 0 ? why(c.err) + ' ' + last + '.' : last + (c.err ? ', le prochain partira avec le réseau' : '');
+  }
+  function cloudSheet() {
+    var c = get(K.cloud, null); cloudNew = null;
+    if (!c) {
+      sheet('<h2>Sauvegarde automatique</h2><p style="margin-bottom:16px">Une copie de tes séances, repas et poids part sur ton serveur dès qu\'il y a du réseau.</p><div class="fields">' + field('aA', 'Adresse', 1, 'Ex. : sport.exemple.fr') + field('aC', 'Code', 1, '24 caractères') + '</div><p class="src" id="cErr" role="alert" hidden></p><button type="button" class="main tap" data-act="cloudOn">Connecter</button>');
+      return;
+    }
+    sheet('<h2>Sauvegarde automatique</h2><p id="cStat" role="status">' + esc(cloudSays()) + '</p><button type="button" class="main tap" data-act="cloudNow">Sauvegarder maintenant</button><ul class="opts">' +
+      '<li><button type="button" data-act="cloudList"><span><b>Récupérer une version</b><small>Choisis parmi celles du serveur</small></span>' + icon('next') + '</button></li>' +
+      '<li><button type="button" data-act="cloudCode"><span><b>Afficher mon code</b><small class="num">Pour connecter un nouveau téléphone</small></span>' + icon('next') + '</button></li></ul>' +
+      '<button type="button" class="alt tap drop" data-act="cloudOff">Déconnecter ce téléphone</button>');
+  }
+  function cloudErr(t) { var e = $('cErr'); if (e) { e.hidden = false; e.textContent = t; } }
+  function cloudOn(b) {
+    var u = $('aA').value.trim().toLowerCase().replace(/\/+$/, ''), c = $('aC').value.toUpperCase().replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, ''), n;
+    if (!/^https?:\/\//.test(u)) u = 'https://' + u;
+    if (!/^(https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?$/.test(u)) { cloudErr('Adresse à vérifier, par exemple sport.exemple.fr'); $('aA').focus(); return; }
+    if (c.length !== 24) { cloudErr('Le code fait 24 caractères, il y en a ' + c.length + '.'); $('aC').focus(); return; }
+    n = { u: u, c: c, dev: ('0000000' + Math.floor(Math.random() * 4294967296).toString(16)).slice(-8), on: Date.now(), at: 0, h: '', err: 0 };
+    b.disabled = true; b.textContent = 'Connexion…';
+    askCloud(n, 'sauvegardes').then(function(l) {
+      if (!$('aA')) return; // fiche refermée entre-temps
+      cloudNew = n;
+      if (!l.length) { cloudKeep(); return; }
+      var has = worth(pack());
+      sheet('<h2>Une sauvegarde existe déjà</h2><p>' + versionSays(l[0]) + '.' + (has ? ' Ce téléphone a aussi des données : choisis ce que tu gardes ici.' : '') + '</p><button type="button" class="main tap" data-act="cloudGet" data-v="' + esc(l[0].id) + '">Récupérer cette sauvegarde</button><button type="button" class="alt tap" data-act="cloudKeep">' + (has ? 'Garder ce qui est sur ce téléphone' : 'Commencer à zéro') + '</button>');
+    }, function(e) { if ($('aA')) { b.disabled = false; b.textContent = 'Connecter'; cloudErr(why(e.s)); } });
+  }
+  function cloudKeep() {
+    if (!cloudNew) return;
+    set(K.cloud, cloudNew); cloudSheet(); toast('Sauvegarde automatique activée', 'check'); syncCloud(true);
+  }
+  function versionSays(x) { return esc((x.de ? x.de + ', ' : '') + when(x.le)) + ' : ' + plural(+x.seances || 0, 'séance') + ', ' + plural(+x.jours || 0, 'jour') + ' de repas, ' + plural(+x.pesees || 0, 'pesée'); }
+  function cloudList() {
+    sheet('<h2>Récupérer une version</h2><p id="cErr" role="status">Recherche…</p>');
+    // D'abord mettre à l'abri ce qui est ici : récupérer une ancienne version ne doit rien faire perdre
+    syncCloud().then(function() { return askCloud(get(K.cloud, {}), 'sauvegardes'); }).then(function(l) {
+      if (!$('cErr') || !get(K.cloud, null)) return;
+      if (!l.length) { cloudErr('Rien sur le serveur pour l\'instant.'); return; }
+      sheet('<h2>Récupérer une version</h2><ul class="opts">' + l.slice(0, 60).map(function(x) { return '<li><button type="button" data-act="cloudGet" data-v="' + esc(x.id) + '"><span><b>' + esc(when(x.le).replace(/^./, function(m) { return m.toUpperCase(); })) + '</b><small class="num">' + versionSays(x).split(' : ').pop() + (x.de ? ', ' + esc(x.de) : '') + '</small></span>' + icon('next') + '</button></li>'; }).join('') + '</ul>');
+    }).catch(function(e) { cloudErr(why(e.s)); });
+  }
+  function cloudGet(b) {
+    var c = cloudNew || get(K.cloud, null), title = $('boxIn').firstChild;
+    if (!c || b.disabled) return;
+    b.disabled = true;
+    askCloud(c, 'sauvegarde/' + b.getAttribute('data-v')).then(function(j) { if ($('boxIn').firstChild === title && $('box').open) offer(j); }, function(e) { b.disabled = false; toast(why(e.s), 'x'); });
   }
   document.addEventListener('change', function(ev) { if (ev.target.id === 'bkFile' && ev.target.files[0]) readBackup(ev.target.files[0]); });
 
@@ -4955,7 +5053,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     toast('Ajouté, ' + N(x.k * q / 100) + ' kcal', 'check');
     $('fq').value = ''; net = { q: '', state: '', list: [] }; renderFound(); $('addPage').scrollTop = 0;
   }
-  function field(id, label, wide, ph, v) { return '<label' + (wide ? ' class="w"' : '') + '><span>' + label + '</span><input id="' + id + '" type="text" autocomplete="off" ' + (/N$/.test(id) || id === 'nB' ? 'maxlength="60"' : id === 'nE' ? 'inputmode="numeric" maxlength="20"' : 'inputmode="decimal" maxlength="6"') + ' placeholder="' + ph + '" value="' + esc(v === undefined || v === null ? '' : v) + '"></label>'; }
+  function field(id, label, wide, ph, v) { return '<label' + (wide ? ' class="w"' : '') + '><span>' + label + '</span><input id="' + id + '" type="text" autocomplete="off" ' + (/N$/.test(id) || id === 'nB' || id === 'aA' || id === 'aC' ? 'maxlength="60"' : id === 'nE' ? 'inputmode="numeric" maxlength="20"' : 'inputmode="decimal" maxlength="6"') + ' placeholder="' + ph + '" value="' + esc(v === undefined || v === null ? '' : v) + '"></label>'; }
   var editing = null;
   function newSheet(o) {
     var q = $('fq').value.trim(), code = /^\d{8,14}$/.test(q) ? q : '';
@@ -5600,6 +5698,17 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (act === 'prog') { progSheet(); return; }
     if (act === 'backup') { backup(); return; }
     if (act === 'restore') { restore(); return; }
+    if (act === 'cloud') { cloudSheet(); return; }
+    if (act === 'cloudOn') { cloudOn(b); return; }
+    if (act === 'cloudKeep') { cloudKeep(); return; }
+    if (act === 'cloudList') { cloudList(); return; }
+    if (act === 'cloudGet') { cloudGet(b); return; }
+    if (act === 'cloudCode') { var cl = get(K.cloud, {}); b.querySelector('b').textContent = String(cl.c).match(/.{1,4}/g).join('-'); b.querySelector('small').textContent = String(cl.u).replace(/^https:\/\//, ''); return; }
+    if (act === 'cloudNow') { b.disabled = true; syncCloud(true).then(function(ok) { b.disabled = false; toast(ok ? 'Données sauvegardées' : worth(pack()) ? 'Pas envoyé, réessaie avec du réseau' : 'Rien à sauvegarder pour l\'instant', ok ? 'check' : 'x'); }); return; }
+    if (act === 'cloudOff') {
+      if (!b._sure) { b._sure = true; b.textContent = 'Toucher encore pour déconnecter'; return; }
+      del(K.cloud); clearTimeout(cloudT); cloudSheet(); return;
+    }
     if (act === 'bw') { bwSheet(); return; }
     if (act === 'bwSave') { if (draft['@bw']) bwStore(draft['@bw']); else $('box').querySelector('input').focus(); return; }
     if (act === 'bwDel') { bwStore(0); return; }
@@ -5670,6 +5779,13 @@ Sushi aux légumes|117|2.2|25.2|0.2
   sel = live ? live.day : Math.max(0, firstUndone());
   sel2 = sel;
   buildDays(); paintTabs(); renderToday();
+
+  // Sauvegarde automatique : à l'ouverture, au retour du réseau, et quand on quitte l'appli
+  if (window.fetch && window.AbortController) {
+    setTimeout(syncCloud, 3000);
+    addEventListener('online', function() { syncCloud(); });
+    document.addEventListener('visibilitychange', function() { syncCloud(); });
+  }
 
   // Hors ligne + mises à jour : la nouvelle version s'installe, on ne recharge jamais au milieu d'une action
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

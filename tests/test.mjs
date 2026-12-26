@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { tmpdir, cpus } from 'node:os';
 import { join } from 'node:path';
-import { rmSync } from 'node:fs';
+import { rmSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch, sleep } from './robot.mjs';
 import { bench } from './scan.mjs';
 import { cameraFile } from './camera.mjs';
+import { create, newCode } from '../serveur/sauvegarde.mjs';
 
 const nutella = { code: '3017620422003', product_name: 'Nutella', brands: ['xx:Ferrero'], quantity: '400 g', nutriments: { 'energy-kcal_100g': 539, proteins_100g: 6.3, carbohydrates_100g: 57.5, fat_100g: 30.9 } };
 const mechant = { code: '1', product_name: '<img src=x onerror=window.pwned=1>Biscuit', brands: ['<b>x</b>'], nutriments: { 'energy-kcal_100g': 450 } };
@@ -145,7 +146,7 @@ for (const [h, kb, pan] of [[852, 386, 0], [852, 386, 150], [568, 260, 0]]) test
       for (const e of [...l, ...l.slice().reverse()]) { e.focus(); kbd(true); await pause(80); const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); if (b.top < pan - 1) bad.push(name + ' : fiche coupée en haut ' + Math.round(b.top)); if (r.top < Math.max(pan, b.top) || r.bottom > H - kb + pan * 0 + 1 - 0 && r.bottom > pan + H - kb) bad.push(name + ' : ' + (e.id || 'valeur') + ' caché ' + Math.round(r.top) + '-' + Math.round(r.bottom)); }
       box.scrollTop = 1e5; const m = [...box.querySelectorAll('.main')].pop().getBoundingClientRect(); if (m.bottom > pan + H - kb + 1) bad.push(name + ' : bouton caché'); document.activeElement.blur(); kbd(false); box.close();
     };
-    await see('poids', () => tap('[data-act="bw"]')); await see('objectif kcal', () => tap('[data-act="fgoal"]')); await see('objectif eau', () => tap('[data-act="goal"]'));
+    await see('serveur', () => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); }); await see('poids', () => tap('[data-act="bw"]')); await see('objectif kcal', () => tap('[data-act="fgoal"]')); await see('objectif eau', () => tap('[data-act="goal"]'));
     tap('[data-act="eat"]'); await see('aliment', () => tap('[data-act="fnew"]')); await see('estimation', () => tap('[data-act="quick"]')); await see('quantité', () => tap('#fRes .food'));
     return [...new Set(bad)];
   }, kb, pan);
@@ -181,6 +182,64 @@ test('sauvegarde puis restauration sur un téléphone vide', async (p, b) => {
   assert.match(await p.run(put, file), /1 séance, 1 jour de repas et 1 pesée/);
   await p.run(() => tap('[data-act="restore"]')).catch(() => {}); await sleep(700);
   assert.match(await p.run(() => txt('#tW')), /80 kg/); assert.equal(await p.run(() => data('log').length), 1);
+});
+const perso = () => ({ sport_log: [{ d: day(1), p: 'barre', day: 0, total: 1800, ex: { 'b-planche': 100 }, s: { 'b-planche': [[40, 0]] } }], sport_body: [{ d: day(1), v: 80 }], sport_food: { [day(1)]: [{ n: 'Riz', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 1 }] } });
+// Le vrai service, sur un dossier jetable
+async function service(origin) {
+  const dir = mkdtempSync(join(tmpdir(), 'sport-nuage-')), code = newCode(dir), f = join(dir, 'reglages.json');
+  writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), origines: [origin.replace(/\/$/, '')] }));
+  let srv, port = 0; const up = async () => { srv = create(dir); await new Promise(r => srv.listen(port, '127.0.0.1', r)); port = srv.address().port; }, down = () => new Promise(r => { srv.close(r); srv.closeAllConnections(); });
+  await up();
+  const all = () => readdirSync(join(dir, 'versions')).filter(x => x.endsWith('.json')).sort().map(x => JSON.parse(readFileSync(join(dir, 'versions', x), 'utf8')));
+  return { url: `http://127.0.0.1:${port}`, code, all, up, down, end: async () => { await down().catch(() => {}); rmSync(dir, { recursive: true, force: true }); } };
+}
+const joindre = async (u, c) => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); type('#aA', u); type('#aC', c); tap('[data-act="cloudOn"]'); for (let i = 0; i < 60 && $q('#aA') && $q('#cErr').hidden; i++) await pause(50); await pause(250); return txt('#boxIn'); };
+const attendre = async (f, m) => { for (let i = 0; i < 100; i++) { if (await f()) return; await sleep(50); } throw new Error('trop long : ' + m); };
+test('sauvegarde automatique : envoi, coupure, reprise, puis récupération sur un téléphone neuf', async (p, b) => {
+  const s = await service(p.base);
+  try {
+    assert.match(await p.run(joindre, 'pas une adresse', s.code), /Adresse à vérifier/); await p.run(() => $q('#box').close());
+    assert.match(await p.run(joindre, s.url, 'ABCD'), /il y en a 4/); await p.run(() => $q('#box').close());
+    assert.match(await p.run(joindre, s.url, '0'.repeat(24)), /Code refusé/); assert.equal(await p.run(() => localStorage.sport_cloud), undefined); await p.run(() => $q('#box').close());
+    assert.match(await p.run(joindre, s.url, s.code.toLowerCase()), /Sauvegarder maintenant/);
+    await attendre(() => s.all().length === 1, 'premier envoi'); const v = s.all()[0];
+    assert.equal(v.data.log.length, 1); assert.deepEqual(v.data.food, perso().sport_food); assert.ok(!JSON.stringify(v).includes(s.code.replace(/-/g, '')));
+    await sleep(150); assert.match(await p.run(() => txt('#cStat')), /Dernier envoi aujourd'hui/);
+    // rien de neuf : rien ne part ; une pesée : part quand on quitte l'appli
+    await p.run(async () => { $q('#box').close(); document.dispatchEvent(new Event('visibilitychange')); await pause(300); }); assert.equal(s.all().length, 1);
+    await p.run(() => { tap('[data-act="bw"]'); type('#box .weight input', '79'); done(); tap('[data-act="bwSave"]'); document.dispatchEvent(new Event('visibilitychange')); }); await attendre(() => s.all().length === 2, 'pesée');
+    assert.equal(s.all()[1].data.body.at(-1).v, 79);
+    // serveur coupé : l'appli continue, puis rattrape
+    await s.down(); const off = await p.run(async () => { tap('[data-pour="25"]') ; document.dispatchEvent(new Event('visibilitychange')); for (let i = 0; i < 80 && !data('cloud').err; i++) await pause(50); return { c: data('cloud'), w: data('water') }; });
+    assert.equal(off.c.err, -1); assert.equal(Object.keys(off.w).length, 1);
+    await s.up(); await p.run(() => window.dispatchEvent(new Event('online'))); await attendre(() => s.all().length === 3, 'rattrapage'); await sleep(150); assert.equal(await p.run(() => data('cloud').err), 0);
+    const n = await b.page({}); const m = await n.run(joindre, s.url, s.code); assert.match(m, /Une sauvegarde existe déjà/); assert.match(m, /1 séance, 1 jour de repas, 2 pesées/); assert.match(m, /Commencer à zéro/);
+    await n.run(async () => { tap('[data-act="cloudGet"]'); for (let i = 0; i < 60 && !$q('[data-act="restore"]'); i++) await pause(50); }); assert.equal(await n.run(() => localStorage.sport_log), undefined);
+    await n.run(() => tap('[data-act="restore"]')).catch(() => {}); await sleep(700);
+    assert.match(await n.run(() => txt('#tW')), /79 kg/); assert.deepEqual(await n.run(() => [data('log').length, !!data('cloud').c]), [1, true]); assert.deepEqual(n.errors, []); await n.close();
+    // revenir à une version d'avant ne perd pas la plus récente
+    const l = await p.run(async () => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); tap('[data-act="cloudList"]'); for (let i = 0; i < 60 && !$q('#box [data-act="cloudGet"]'); i++) await pause(50); return [...document.querySelectorAll('#box [data-act="cloudGet"]')].map(x => x.innerText); });
+    assert.equal(l.length, 3); assert.match(l[2], /1 pesée/);
+    await p.run(async () => { tap([...document.querySelectorAll('#box [data-act="cloudGet"]')].pop()); for (let i = 0; i < 60 && !$q('[data-act="restore"]'); i++) await pause(50); tap('[data-act="restore"]'); }).catch(() => {}); await sleep(700);
+    assert.equal(await p.run(() => data('body').at(-1).v), 80); assert.ok(s.all().some(x => x.data.body.at(-1).v === 79));
+    // déconnexion : plus rien ne part
+    await p.run(() => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); tap('[data-act="cloudOff"]'); tap('[data-act="cloudOff"]'); $q('#box').close(); }); await sleep(200); const k = s.all().length;
+    await p.run(async () => { tap('[data-pour="25"]'); document.dispatchEvent(new Event('visibilitychange')); await pause(400); }); assert.equal(s.all().length, k); assert.equal(await p.run(() => localStorage.sport_cloud), undefined);
+  } finally { await s.end(); }
+}, { seed: perso(), calm: 1 });
+test('sauvegarde automatique : deux téléphones remplis, on choisit, et un téléphone vide n\'écrase rien', async (p, b) => {
+  const s = await service(p.base);
+  try {
+    await p.run(joindre, s.url, s.code); await attendre(() => s.all().length === 1, 'envoi');
+    const e = await b.page({ calm: 1 }); assert.match(await e.run(joindre, s.url, s.code), /Commencer à zéro/); await e.run(async () => { tap('[data-act="cloudKeep"]'); await pause(300); tap('[data-act="cloudNow"]'); await pause(400); }); assert.equal(s.all().length, 1); assert.deepEqual(e.errors, []); await e.close();
+    const o = await b.page({ calm: 1, seed: { sport_body: [{ d: day(0), v: 70 }] } }); assert.match(await o.run(joindre, s.url, s.code), /choisis ce que tu gardes/); assert.equal(s.all().length, 1);
+    await o.run(() => tap('[data-act="cloudKeep"]')); await attendre(() => s.all().length === 2, 'second téléphone'); assert.equal(await o.run(() => data('body')[0].v), 70); assert.equal(new Set(s.all().map(x => x.dev)).size, 2); await o.close();
+  } finally { await s.end(); }
+}, { seed: perso(), calm: 1 });
+test('sauvegarde automatique : prévient au bout d\'une semaine sans envoi, pas avant', async (p, b) => {
+  const c = n => ({ u: 'http://127.0.0.1:9', c: '0'.repeat(24), dev: 'aaaaaaaa', on: Date.now() - 20 * 864e5, at: Date.now() - n * 864e5, h: '', err: -1 });
+  const see = async n => { const q = await b.page({ seed: { ...perso(), sport_cloud: c(n) } }); const r = await q.run(() => [$q('#tB').hidden, $q('#tB').textContent]); await q.close(); return r; };
+  assert.equal((await see(3))[0], true); const r = await see(9); assert.equal(r[0], false); assert.match(r[1], /ne passe plus/);
 });
 test('hors ligne : l\'appli s\'ouvre quand même', async (p, b) => {
   await p.run(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await pause(50); await pause(300); });
@@ -230,6 +289,7 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     await see('séance', '#tab1', async () => { tap('#box [data-act="shut"]'); await pause(250); tap('[data-tab="1"]'); tap('#list [data-ex]'); });
     await see('repas', '#tab2', () => tap('[data-tab="2"]')); await see('ajout', '#add', () => tap('[data-meal="1"]'));
     await see('quantité', '#box', () => tap('#fRes .food')); await see('estimation', '#box', () => tap('[data-act="quick"]'));
+    await see('serveur', '#box', () => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); });
     await see('création', '#box', () => tap('[data-act="fnew"]'));
     await see('ensemble', '#box', () => { $q('#box').close(); if ($q('[data-set]')) tap('[data-set]'); });
     await see('recette', '#rec', async () => { $q('#box').close(); tap('[data-mode="1"]'); tap('[data-act="rnew"]'); });
