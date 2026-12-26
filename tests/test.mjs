@@ -193,6 +193,19 @@ async function service(origin) {
   const all = () => readdirSync(join(dir, 'versions')).filter(x => x.endsWith('.json')).sort().map(x => JSON.parse(readFileSync(join(dir, 'versions', x), 'utf8')));
   return { url: `http://127.0.0.1:${port}`, code, all, up, down, end: async () => { await down().catch(() => {}); rmSync(dir, { recursive: true, force: true }); } };
 }
+test('connexion au serveur : la réponse se voit toujours, clavier fermé, et la touche Entrée marche', async p => {
+  const r = await p.run(async () => {
+    const o = {}, enter = id => $q(id).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })), err = () => { const e = $q('#cErr'), b = e.getBoundingClientRect(); return e.hidden ? null : [e.textContent, b.top >= 0 && b.bottom <= innerHeight, document.activeElement.tagName !== 'INPUT']; };
+    tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); await pause(700); $q('#aA').focus();
+    tap('[data-act="cloudOn"]'); o.vide = err();
+    type('#aA', ' Sport. exemple.invalid. '); enter('#aA'); o.suivant = document.activeElement.id;
+    type('#aC', 'abcd-1234-ABCD-1234-ABCD-123'); o.compte = $q('#aC').previousElementSibling.textContent; enter('#aC'); o.court = err();
+    type('#aC', 'abcd-1234-ABCD-1234-ABCD-1234'); enter('#aC'); o.bouton = txt('[data-act="cloudOn"]'); for (let i = 0; i < 60 && $q('#cErr').hidden; i++) await pause(50); o.mort = err(); o.fin = txt('[data-act="cloudOn"]');
+    return o;
+  });
+  assert.deepEqual(r.vide, ['Adresse à vérifier, par exemple sport.exemple.fr', true, true]); assert.equal(r.suivant, 'aC'); assert.equal(r.compte, 'Code, 23 sur 24');
+  assert.deepEqual(r.court, ['Le code fait 24 caractères, il y en a 23.', true, true]); assert.equal(r.bouton, 'Connexion…'); assert.deepEqual(r.mort, ["Serveur injoignable. Vérifie l'adresse et le réseau.", true, true]); assert.equal(r.fin, 'Connecter');
+});
 const joindre = async (u, c) => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); type('#aA', u); type('#aC', c); tap('[data-act="cloudOn"]'); for (let i = 0; i < 60 && $q('#aA') && $q('#cErr').hidden; i++) await pause(50); await pause(250); return txt('#boxIn'); };
 const attendre = async (f, m) => { for (let i = 0; i < 100; i++) { if (await f()) return; await sleep(50); } throw new Error('trop long : ' + m); };
 test('sauvegarde automatique : envoi, coupure, reprise, puis récupération sur un téléphone neuf', async (p, b) => {
