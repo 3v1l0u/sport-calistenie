@@ -148,7 +148,7 @@ for (const [h, kb, pan] of [[852, 386, 0], [852, 386, 150], [568, 260, 0]]) test
       for (const e of [...l, ...l.slice().reverse()]) { e.focus(); kbd(true); await pause(80); const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); if (b.top < pan - 1) bad.push(name + ' : fiche coupée en haut ' + Math.round(b.top)); if (r.top < Math.max(pan, b.top) || r.bottom > H - kb + pan * 0 + 1 - 0 && r.bottom > pan + H - kb) bad.push(name + ' : ' + (e.id || 'valeur') + ' caché ' + Math.round(r.top) + '-' + Math.round(r.bottom)); }
       box.scrollTop = 1e5; const m = [...box.querySelectorAll('.main')].pop().getBoundingClientRect(); if (m.bottom > pan + H - kb + 1) bad.push(name + ' : bouton caché'); document.activeElement.blur(); kbd(false); box.close();
     };
-    await see('serveur', () => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); }); await see('poids', () => tap('[data-act="bw"]')); await see('objectif kcal', () => tap('[data-act="fgoal"]')); await see('objectif eau', () => tap('[data-act="goal"]'));
+    await see('serveur', () => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); }); await see('poids', () => tap('[data-act="bw"]')); await see('objectif kcal', () => tap('[data-act="fgoal"]')); await see('objectif eau', () => tap('[data-act="goal"]')); await see('cardio', () => tap('[data-act="cardio"]')); await see('pas', () => { tap('[data-act="cardio"]'); tap('#box [data-act="pas"]'); });
     tap('[data-act="eat"]'); await see('aliment', () => tap('[data-act="fnew"]')); await see('estimation', () => tap('[data-act="quick"]')); await see('quantité', () => tap('#fRes .food'));
     return [...new Set(bad)];
   }, kb, pan);
@@ -264,7 +264,7 @@ test('hors ligne : l\'appli s\'ouvre quand même', async (p, b) => {
 test('anciennes adresses : ouvrent l\'appli, et les Réglages n\'en parlent plus', async p => {
   for (const u of ['index.html', 'barre.html']) { await p.go(u); await sleep(700); assert.equal(await p.run(() => location.pathname.split('/').pop()), 'accueil.html'); assert.match(await p.run(() => txt('#go')), /Commencer la séance/); }
   const r = await p.run(() => { const o = []; for (const c of [null, { u: 'https://sport.exemple.invalid', c: '0'.repeat(24), dev: '00000000', on: Date.now(), at: Date.now(), h: '', err: 0 }]) { if (c) localStorage.sport_cloud = JSON.stringify(c); tap('[data-act="cfg"]'); o.push([...document.querySelectorAll('#boxIn .opts b')].map(x => x.textContent)); $q('#box').close(); } return o; });
-  assert.deepEqual(r, [['Programme', 'Objectif de calories', "Objectif d'eau", 'Sauvegarde automatique', 'Enregistrer un fichier', 'Restaurer une sauvegarde'], ['Programme', 'Objectif de calories', "Objectif d'eau", 'Sauvegarde automatique']]);
+  assert.deepEqual(r, [['Programme', 'Objectif de calories', "Objectif d'eau", 'Objectif de pas', 'Sauvegarde automatique', 'Enregistrer un fichier', 'Restaurer une sauvegarde'], ['Programme', 'Objectif de calories', "Objectif d'eau", 'Objectif de pas', 'Sauvegarde automatique']]);
 }, { now: lundi });
 
 const rich = () => {
@@ -307,12 +307,12 @@ test('câble : revient si l\'iPhone reprend la puce graphique, et marche sans el
 test('jours sans séance : repos, et le bon prochain jour', async (p, b) => {
   const see = async (now, seed = {}) => { const q = await b.page({ now, seed }); const r = await q.run(() => [txt('#tS'), $q('#go').hidden ? '' : txt('#go')]); assert.deepEqual(q.errors, []); await q.close(); return r; };
   const L = (d, n) => ({ d, p: 'salle', day: n, total: 1800, ex: {}, s: {} }), salle = { sport_prog: '"salle"' }, tout = { ...salle, sport_log: [L('2026-12-21', 0), L('2026-12-22', 1), L('2026-12-24', 2), L('2026-12-25', 3)] };
-  assert.deepEqual(await see('2026-12-26T18:42:00', salle), ['Repos Prochaine séance lundi : Pecs, épaules et triceps', 'Faire une séance quand même']);
-  assert.deepEqual(await see('2026-12-23T10:00:00', { ...salle, sport_log: tout.sport_log.slice(0, 2) }), ['Repos Prochaine séance demain : Dos et biceps', 'Faire une séance quand même']);
-  assert.deepEqual(await see('2026-12-27T10:00:00', tout), ['Repos Semaine bouclée. Prochaine séance demain : Pecs, épaules et triceps', '']);
-  const fait = await see('2026-12-25T20:00:00', tout); assert.match(fait[0], /Séance faite Jambes, bras et gainage .*Semaine bouclée\. Prochaine séance lundi : Pecs/); assert.equal(fait[1], '');
+  assert.deepEqual(await see('2026-12-26T18:42:00', salle), ['Repos Prochaine séance lundi : Pecs, épaules et triceps Faire une séance quand même', 'Faire du cardio']);
+  assert.deepEqual(await see('2026-12-23T10:00:00', { ...salle, sport_log: tout.sport_log.slice(0, 2) }), ['Repos Prochaine séance demain : Dos et biceps Faire une séance quand même', 'Faire du cardio']);
+  assert.deepEqual(await see('2026-12-27T10:00:00', tout), ['Repos Semaine bouclée. Prochaine séance demain : Pecs, épaules et triceps', 'Faire du cardio']);
+  const fait = await see('2026-12-25T20:00:00', tout); assert.match(fait[0], /Séance faite Jambes, bras et gainage .*Semaine bouclée\. Prochaine séance lundi : Pecs/); assert.equal(fait[1], 'Faire du cardio');
   assert.match((await see('2026-12-24T10:00:00', { ...salle, sport_log: tout.sport_log.slice(0, 2) }))[0], /séance 3 sur 4 Dos et biceps/);
-  await p.run(() => tap('#go')); assert.equal(await p.run(() => txt('#dayTitle')), 'Pecs, épaules et triceps');
+  await p.run(() => tap('#tS [data-act="sess"]')); assert.equal(await p.run(() => txt('#dayTitle')), 'Pecs, épaules et triceps');
 }, { now: '2026-12-26T18:42:00', seed: { sport_prog: '"salle"' } });
 test('jour de repos : la ligne respire, se tire au doigt, et s\'arrête si les animations sont réduites', async p => {
   const y = () => p.run(() => { const c = $q('#cable'), g = c.getContext('webgl'), r = $q('#fgT').getBoundingClientRect(), q = c.getBoundingClientRect(), k = c.width / q.width, h = Math.round(300 * k), d = new Uint8Array(h * 4); g.readPixels(Math.round(120 * k), c.height - Math.round((r.top - 90 - q.top) * k) - h, 1, h, g.RGBA, g.UNSIGNED_BYTE, d); let s = 0, n = 0; for (let i = 0; i < h; i++) if (d[i * 4 + 3] > 150) { s += (h - i) / k; n++; } return n ? s / n : -1; });
@@ -334,6 +334,31 @@ test('glisser : change d\'onglet, ou de jour sur la rangée des jours, sans gên
   await p.run(async () => { tap('[data-tab="1"]'); tap('#go'); await pause(400); tap('#main'); await pause(300); }); assert.equal(await go('#wave', 150), 1); assert.equal(await go('#left', -200), 2); assert.equal(await go('#fSum', 200), 1); assert.equal(await p.run(() => $q('#live').getAttribute('data-phase')), 'rest');
   await p.run(() => { tap('[data-tab="2"]'); tap('[data-act="eat"]'); }); await sleep(300); assert.equal(await go('#fRes', -200), 2);
 }, { now: lundi, w: 393, h: 852, seed: rich() });
+test('cardio : minutes converties en pas, chrono qui survit à une fermeture, paliers, et effacement', async (p, b) => {
+  const nb = t => t.replace(/[\u202f\u00a0]/g, ' '), row = async () => nb(await p.run(() => txt('#tC')));
+  assert.equal(await row(), 'Cardio 0 sur 6 000 pas');
+  await p.run(() => { tap('#go'); }); assert.match(nb(await p.run(() => txt('#boxIn'))), /Il en manque 6 000 sur 6 000, soit 60 min de marche ou 27 min de vélo/);
+  await p.run(async () => { type('#box .weight input', '45'); done(); tap('[data-act="moveAdd"]'); await pause(300); }); assert.equal(await row(), 'Cardio 10 000 pas, objectif atteint'); assert.equal(await p.run(() => $q('#go').hidden), true);
+  await p.run(async () => { tap('#tC [data-act="cardio"]'); tap('[data-move="2"]'); tap('[data-act="moveGo"]'); await pause(300); const m = data('move'); m.t -= 20 * 6e4; localStorage.sport_move = JSON.stringify(m); }); await p.go('accueil.html'); await sleep(1300);
+  assert.match(await row(), /^Marche en cours 20:0\d Terminer$/); await p.run(async () => { tap('[data-act="moveEnd"]'); await pause(300); }); assert.equal(await row(), 'Cardio 12 000 pas, objectif atteint');
+  await p.run(async () => { tap('#tC [data-act="cardio"]'); tap('#box [data-act="pas"]'); type('#box .weight input', '4512'); done(); tap('[data-act="pasSave"]'); await pause(300); }); assert.equal(await row(), 'Cardio 16 512 pas, objectif atteint');
+  await p.run(async () => { tap('#tC [data-act="cardio"]'); for (let i = 0; i < 2; i++) { tap('#box [data-act="moveDel"]'); tap('#box [data-act="moveDel"]'); } await pause(100); $q('#box').close(); }); assert.equal(await row(), 'Cardio 4 512 sur 6 000 pas');
+  await p.run(async () => { tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(200); }); assert.match(nb(await p.run(() => txt('#cbR') + txt('#cbK'))), /4 512 pas.*objectif de 6 000 pas/);
+  const goal = async (d, extra = {}) => { const q = await b.page({ now: '2026-12-26T18:42:00', seed: { sport_steps: { [d]: { s: 900 } }, ...extra } }); const t = nb(await q.run(() => txt('#tC'))); assert.deepEqual(q.errors, []); await q.close(); return t; };
+  assert.match(await goal('2026-12-13'), /sur 6 000/); assert.match(await goal('2026-12-12'), /sur 8 000/); assert.match(await goal('2026-11-28'), /sur 10 000/); assert.match(await goal('2026-11-28', { sport_step_goal: 6000 }), /sur 6 000/);
+}, { now: '2026-12-26T18:42:00', seed: { sport_prog: '"salle"' }, calm: 1 });
+test('pas automatiques : code à part, réception, et pas de double compte', async p => {
+  const s = await service(p.base), nb = t => t.replace(/[\u202f\u00a0]/g, ' ');
+  try {
+    assert.match(await p.run(() => { tap('#tC [data-act="cardio"]'); tap('#box [data-act="link"]'); return txt('#boxIn'); }), /Connecte-le d'abord/); await p.run(() => $q('#box').close());
+    await p.run(joindre, s.url, s.code); await p.run(() => $q('#box').close());
+    const c = await p.run(async () => { tap('#tC [data-act="cardio"]'); tap('#box [data-act="link"]'); tap('[data-act="linkNew"]'); for (let i = 0; i < 60 && !$q('[data-copytxt]'); i++) await pause(50); return [...document.querySelectorAll('[data-copytxt]')].map(x => x.getAttribute('data-copytxt')); });
+    assert.match(c[0], /\/v1\/pas$/); assert.notEqual(c[1], s.code); assert.ok(!(await p.run(() => JSON.stringify(localStorage))).includes(c[1]));
+    const r = await fetch(c[0], { method: 'POST', headers: { authorization: c[1] }, body: JSON.stringify({ pas: 4512.4 }) }); assert.equal(r.status, 200);
+    await p.run(async () => { tap('[data-act="linkPull"]'); for (let i = 0; i < 60 && !/Derniers/.test(txt('#lStat')); i++) await pause(50); }); assert.match(await p.run(() => txt('#lStat')), /Derniers pas reçus aujourd'hui/);
+    await p.run(async () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="pas"]'); type('#box .weight input', '4000'); done(); tap('[data-act="pasSave"]'); await pause(200); }); assert.equal(nb(await p.run(() => txt('#tC'))), 'Cardio 4 512 sur 6 000 pas');
+  } finally { await s.end(); }
+}, { calm: 1 });
 test('lancement sur iPhone : le bas est à sa place, et le câble suit la correction de l\'écran', async p => {
   const size = h => p.S('Emulation.setDeviceMetricsOverride', { width: 393, height: h, screenWidth: 393, screenHeight: 852, deviceScaleFactor: 2, mobile: true });
   const see = () => p.run(() => { const r = s => $q(s).getBoundingClientRect(); return [r('#go').top, r('.tabs').bottom, r('#cable').height]; });
@@ -385,6 +410,8 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     const bad = [], see = async (n, root, f) => { if (f) await p.run(f); await sleep(420); (await p.run(audit, root)).forEach(x => bad.push(n + ' : ' + x)); };
     if (part === 'onglets') {
     await see('aujourd\'hui', '#tab0'); await see('barre du bas', '.tabs');
+    await see('cardio', '#box', () => tap('#tC [data-act="cardio"]')); await see('pas', '#box', () => tap('#box [data-act="pas"]')); await see('objectif de pas', '#box', () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="sgoal"]'); });
+    await see('pas automatiques', '#box', () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="link"]'); }); await see('chrono', '#tab0', () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="moveGo"]'); }); await see('fiche chrono', '#box', () => tap('#tC [data-act="cardio"]')); await p.run(() => { $q('#box').close(); tap('#tC [data-act="moveEnd"]'); });
     await see('réglages', '#box', () => tap('[data-act="cfg"]')); await see('programmes', '#box', () => tap('#box [data-act="prog"]'));
     await see('séance', '#tab1', async () => { tap('#box [data-act="shut"]'); await pause(250); tap('[data-tab="1"]'); tap('#list [data-ex]'); });
     await see('repas', '#tab2', () => tap('[data-tab="2"]')); await see('ajout', '#add', () => tap('[data-meal="1"]'));

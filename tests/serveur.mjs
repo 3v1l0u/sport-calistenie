@@ -54,6 +54,18 @@ await t('tri : 10 dernières, une par jour sur 60 jours, une par mois ensuite', 
   assert.deepEqual(k.slice(0, 10), n.sort().reverse().slice(0, 10)); for (let d = 0; d < 60; d++) assert.ok(days.has(new Date(Date.UTC(2026, 11, 26 - d)).toISOString().slice(0, 10).replace(/-/g, '')));
   assert.deepEqual(new Set(k.map(x => x.slice(0, 6))), months); assert.ok(k.length < 90, String(k.length));
 });
+await t('pas : un code à part, qui ne permet que d\'envoyer des pas', async () => {
+  const send = (body, c, ip = '20', o = {}) => ask('pas', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), c, ip, ...o }), jour = x => { const d = new Date(Date.now() - x * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  assert.equal((await send({ pas: 5 }, '')).status, 401); assert.equal((await send({ pas: 5 }, plain)).status, 401); assert.equal((await ask('pas/code', { method: 'PUT', body: '{}', c: 'x', ip: '21' })).status, 401);
+  const c = (await (await ask('pas/code', { method: 'PUT', body: '{}', ip: '22' })).json()).code; assert.match(c, /^([0-9A-Z]{4}-){5}[0-9A-Z]{4}$/); assert.ok(!readFileSync(join(dir, 'reglages.json'), 'utf8').includes(c.replace(/-/g, '')));
+  for (const [path, o] of [['sauvegardes', {}], ['pas', {}], ['sauvegarde', { method: 'PUT', body: pack(1) }], ['pas/code', { method: 'PUT', body: '{}' }]]) for (const k of [c, c.replace(/-/g, '')]) assert.equal((await ask(path, { ...o, c: k, ip: '23' })).status, 401, path);
+  assert.deepEqual(await (await send({ pas: 4512.6 }, c)).json(), { jour: jour(0), pas: 4513 }); assert.equal((await send({ pas: '6\u202f100,4' }, c.toLowerCase())).status, 200); assert.equal((await send({ pas: 0 }, c)).status, 200); assert.equal((await send({ pas: 9000, jour: jour(1) }, c)).status, 200);
+  for (const b of ['', '{', 'null', '[]', {}, { pas: -1 }, { pas: 'abc' }, { pas: 3e5 }, { pas: [7] }, { pas: 1, jour: '2020-01-01' }, { pas: 1, jour: '__proto__' }]) assert.equal((await send(b, c, '24')).status, 400, JSON.stringify(b));
+  assert.equal(await send('x'.repeat(3000), c, '25').then(r => r.status, () => 413), 413);
+  const j = await (await ask('pas', { ip: '26' })).json(); assert.deepEqual(j.jours, { [jour(0)]: 6100, [jour(1)]: 9000 }); assert.ok(Math.abs(j.le - Date.now()) < 5000);
+  for (let i = 0; i < 11; i++) await send({ pas: 1 }, 'x', '27'); assert.equal((await send({ pas: 1 }, c, '27')).status, 429); assert.equal((await ask('sauvegardes', { ip: '27' })).status, 200);
+  const d = (await (await ask('pas/code', { method: 'PUT', body: '{}', ip: '28' })).json()).code; assert.equal((await send({ pas: 5 }, c, '29')).status, 401); assert.equal((await send({ pas: 6200 }, d, '29')).status, 200); assert.equal((await ask('sauvegardes', { ip: '29' })).status, 200);
+});
 await t('un nouveau code remplace l\'ancien sans redémarrer', async () => { const c = newCode(dir).replace(/-/g, ''); assert.equal((await ask('sauvegardes', { ip: '8' })).status, 401); assert.equal((await ask('sauvegardes', { c, ip: '8' })).status, 200); });
 srv.close(); srv.closeAllConnections(); rmSync(dir, { recursive: true, force: true });
 console.log(ok.every(Boolean) ? '\nTout passe' : `\n${ok.filter(x => !x).length} échec(s)`); process.exitCode = ok.every(Boolean) ? 0 : 1;

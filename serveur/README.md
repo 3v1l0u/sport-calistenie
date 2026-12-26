@@ -20,6 +20,10 @@ Reçoit les copies envoyées par l'appli et en garde plusieurs versions. Un seul
 
 Le port et les sites autorisés (`origines`) se changent dans `donnees/reglages.json`.
 
+## Pas automatiques
+
+`POST /v1/pas` avec `{"pas": 4512}` et l'en-tête `Authorization` enregistre le total du jour. Le code utilisé est à part : il se crée depuis l'appli (Cardio, Pas automatiques), et ne permet que d'envoyer des pas. L'appli lit les totaux avec son propre code. Ils sont dans `donnees/pas.json`, gardés 400 jours.
+
 ## Ce qui est gardé
 
 Par téléphone : les 10 dernières versions, puis une par jour pendant 60 jours, puis une par mois pendant 3 ans. Les fichiers sont dans `donnees/versions`, lisibles par la machine qui les héberge, et peuvent aussi être restaurés à la main depuis l'appli.

@@ -1,6 +1,7 @@
 // Reçoit les sauvegardes de l'appli Sport et en garde plusieurs versions. Node 22 ou plus, aucune dépendance.
 //   node sauvegarde.mjs code [dossier]   crée un code d'accès (affiché une seule fois) ; l'ancien ne marche plus
 //   node sauvegarde.mjs [dossier]        lance le service
+// Reçoit aussi le nombre de pas du jour, envoyé par un raccourci de l'iPhone avec un code à part qui ne permet que ça.
 // N'écoute que sur 127.0.0.1 : c'est le serveur web devant (Caddy, par exemple) qui apporte le HTTPS.
 import { createServer } from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -13,20 +14,24 @@ const NAME = /^\d{8}T\d{9}Z-[0-9a-f]{8}$/, ABC = '0123456789ABCDEFGHJKMNPQRSTVWX
 const hash = s => createHash('sha256').update(s).digest('hex');
 const isMap = x => !!x && typeof x === 'object' && !Array.isArray(x);
 const settings = dir => JSON.parse(readFileSync(join(dir, 'reglages.json'), 'utf8'));
+const make = () => [...randomBytes(24)].map(b => ABC[b & 31]).join(''), pretty = c => c.match(/.{4}/g).join('-');
+const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Écrit à côté puis remplace : une coupure de courant ne laisse jamais de fichier à moitié écrit
+function safe(f, text) { const tmp = f + '.tmp', fd = openSync(tmp, 'w'); try { writeFileSync(fd, text); fsyncSync(fd); } finally { closeSync(fd); } renameSync(tmp, f); }
 
 export function newCode(dir) {
   mkdirSync(dir, { recursive: true });
-  const code = [...randomBytes(24)].map(b => ABC[b & 31]).join(''), f = join(dir, 'reglages.json');
+  const code = make(), f = join(dir, 'reglages.json');
   const old = existsSync(f) ? settings(dir) : { port: 8787, origines: ['https://3v1l0u.github.io'] };
-  writeFileSync(f, JSON.stringify({ ...old, cle: hash(code) }, null, 2)); // le code lui-même n'est écrit nulle part
-  return code.match(/.{4}/g).join('-');
+  safe(f, JSON.stringify({ ...old, cle: hash(code) }, null, 2)); // le code lui-même n'est écrit nulle part
+  return pretty(code);
 }
 
 // Même contrôle que dans l'appli : on ne range que ce qu'elle saura relire
 function check(j) {
   if (!isMap(j) || j.app !== 'sport' || !isMap(j.data) || !/^\d{4}-\d\d-\d\d$/.test(j.date) || !/^[0-9a-f]{8}$/.test(j.dev)) return false;
   const d = j.data;
-  return ['log', 'body', 'own', 'recipes', 'foods'].every(k => !(k in d) || Array.isArray(d[k])) && ['w', 'water', 'food', 'fgoal'].every(k => !(k in d) || isMap(d[k]));
+  return ['log', 'body', 'own', 'recipes', 'foods'].every(k => !(k in d) || Array.isArray(d[k])) && ['w', 'water', 'food', 'fgoal', 'steps'].every(k => !(k in d) || isMap(d[k]));
 }
 
 // Par appareil : les 10 dernières, puis la dernière de chaque jour (60 jours), puis la dernière de chaque mois (3 ans)
@@ -60,11 +65,20 @@ export function create(dir) {
     const last = list().find(n => n.endsWith(j.dev)), sum = hash(JSON.stringify(j.data));
     if (last && about(last)?.sum === sum) return last; // rien de neuf : pas de doublon
     let t = Date.now(); if (last) t = Math.max(t, about(last) ? about(last).le + 1 : t);
-    const n = new Date(t).toISOString().replace(/[-:.]/g, '') + '-' + j.dev, tmp = join(box, n + '.tmp');
-    const fd = openSync(tmp, 'w'); try { writeFileSync(fd, JSON.stringify(j)); fsyncSync(fd); } finally { closeSync(fd); }
-    renameSync(tmp, join(box, n + '.json')); // une coupure de courant ne laisse jamais de version à moitié écrite
+    const n = new Date(t).toISOString().replace(/[-:.]/g, '') + '-' + j.dev;
+    safe(join(box, n + '.json'), JSON.stringify(j));
     const ok = keep(list(), t); for (const x of list()) if (!ok.has(x)) { unlinkSync(join(box, x + '.json')); info.delete(x); }
     return n;
+  }
+
+  // Les pas : un total par jour, le dernier reçu fait foi. Un total à 0 est ignoré (Santé illisible, téléphone verrouillé)
+  const pasFile = join(dir, 'pas.json'), pas = () => { try { const j = JSON.parse(readFileSync(pasFile, 'utf8')); return isMap(j.jours) ? j : { jours: {}, le: 0 }; } catch { return { jours: {}, le: 0 }; } };
+  const since = n => day(new Date(Date.now() - n * 864e5));
+  function walk(j) {
+    const n = Math.round(typeof j?.pas === 'string' ? parseFloat(j.pas.replace(/\s/g, '').replace(',', '.')) : j?.pas), d = j?.jour === undefined ? day(new Date()) : j.jour;
+    if (!['number', 'string'].includes(typeof j?.pas) || !(n >= 0 && n < 2e5) || !/^\d{4}-\d\d-\d\d$/.test(d) || d < since(40) || d > since(-1)) return null;
+    if (n) { const p = pas(), old = since(400); p.jours[d] = n; for (const k of Object.keys(p.jours)) if (k < old) delete p.jours[k]; p.le = Date.now(); safe(pasFile, JSON.stringify(p)); }
+    return { jour: d, pas: n };
   }
 
   const server = createServer({ requestTimeout: 3e4, headersTimeout: 1e4, maxHeaderSize: 8192 }, (q, a) => {
@@ -76,23 +90,30 @@ export function create(dir) {
       if (q.method === 'OPTIONS') { a.writeHead(204); a.end(); return; }
       const ip = String(q.headers['x-forwarded-for'] || '').split(',').pop().trim() || q.socket.remoteAddress; // ajouté par le serveur web de devant
       if (++count(hits, ip, RATE_MS).n > RATE) { send(429, { erreur: 'trop de demandes' }); q.resume(); return; }
-      const bad = count(fails, ip, FAIL_MS);
+      const path = q.url.split('?')[0], one = path.match(/^\/v1\/sauvegarde\/([^/]+)$/), walks = q.method === 'POST' && path === '/v1/pas';
+      const who = walks ? 'pas ' + ip : ip, bad = count(fails, who, FAIL_MS); // un raccourci mal réglé ne bloque pas les sauvegardes
       if (bad.n >= FAILS) { send(429, { erreur: 'trop d\'essais' }); q.resume(); return; }
-      const key = Buffer.from(hash(String(q.headers.authorization || '').replace(/^Bearer /, ''))), good = Buffer.from(String(cfg.cle || ''));
+      const given = String(q.headers.authorization || '').replace(/^Bearer /, ''), key = Buffer.from(hash(walks ? given.replace(/[\s-]/g, '').toUpperCase() : given)), good = Buffer.from(String((walks ? cfg.clePas : cfg.cle) || ''));
       if (key.length !== good.length || !timingSafeEqual(key, good)) { bad.n++; send(401, { erreur: 'code refusé' }); q.resume(); return; }
-      fails.delete(ip);
+      fails.delete(who);
 
-      const path = q.url.split('?')[0], one = path.match(/^\/v1\/sauvegarde\/([^/]+)$/);
       if (q.method === 'GET' && path === '/v1/sauvegardes') { send(200, list().map(about).filter(Boolean).map(({ sum, ...x }) => x)); return; }
       if (q.method === 'GET' && one) { if (NAME.test(one[1]) && list().includes(one[1])) send(200, read(one[1])); else send(404, { erreur: 'introuvable' }); return; }
-      if (q.method !== 'PUT' || path !== '/v1/sauvegarde') { send(404, { erreur: 'introuvable' }); q.resume(); return; }
-      if (+q.headers['content-length'] > MAX) { a.setHeader('connection', 'close'); send(413, { erreur: 'trop gros' }); q.resume(); return; }
+      if (q.method === 'GET' && path === '/v1/pas') { const p = pas(), old = since(40); send(200, { jours: Object.fromEntries(Object.entries(p.jours).filter(([k]) => k >= old)), le: p.le }); return; }
+      if (q.method === 'PUT' && path === '/v1/pas/code') { q.resume(); const c = make(); safe(join(dir, 'reglages.json'), JSON.stringify({ ...cfg, clePas: hash(c) }, null, 2)); send(200, { code: pretty(c) }); return; }
+      if (!walks && (q.method !== 'PUT' || path !== '/v1/sauvegarde')) { send(404, { erreur: 'introuvable' }); q.resume(); return; }
+      const max = walks ? 2000 : MAX;
+      if (+q.headers['content-length'] > max) { a.setHeader('connection', 'close'); send(413, { erreur: 'trop gros' }); q.resume(); return; }
       let size = 0; const parts = [];
       q.on('error', () => {});
-      q.on('data', d => { size += d.length; if (size > MAX) { parts.length = 0; a.setHeader('connection', 'close'); send(413, { erreur: 'trop gros' }); q.destroy(); } else parts.push(d); });
+      q.on('data', d => { size += d.length; if (size > max) { parts.length = 0; a.setHeader('connection', 'close'); send(413, { erreur: 'trop gros' }); q.destroy(); } else parts.push(d); });
       q.on('end', () => {
-        if (size > MAX) return;
+        if (size > max) return;
         let j; try { j = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch {}
+        if (walks) {
+          let r; try { r = walk(j); } catch (e) { console.error(new Date().toISOString(), 'écriture impossible :', e.code || e.message); send(507, { erreur: 'écriture impossible' }); return; }
+          if (r) send(200, r); else send(400, { erreur: 'nombre de pas illisible' }); return;
+        }
         if (!check(j)) { send(400, { erreur: 'sauvegarde illisible' }); return; }
         try { send(200, { id: store(j) }); } catch (e) { console.error(new Date().toISOString(), 'écriture impossible :', e.code || e.message); send(507, { erreur: 'écriture impossible' }); }
       });

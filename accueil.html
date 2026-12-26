@@ -342,6 +342,9 @@
   .opts input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -8px 0 24px; }
   .star.on .i { fill: var(--accent); color: var(--accent); }
+  .chro { margin: 18px 0 26px; text-align: center; } .chro span { display: block; font-size: 15px; color: var(--ink2); } .chro b { font-size: 42px; font-weight: 660; letter-spacing: -0.034em; }
+  .cpy { font-style: normal; font-size: 15px; font-weight: 600; color: #8fd9ff; }
+  .todo { margin: 8px 0 24px; padding-left: 22px; list-style: decimal; } .todo li { margin-bottom: 12px; padding-left: 4px; line-height: 1.4; color: var(--ink2); }
   .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; margin: 0 0 24px; }
   .fields .w { grid-column: 1 / -1; }
   .fields span { display: block; margin-bottom: 6px; font-size: 14px; color: var(--ink2); }
@@ -453,6 +456,7 @@
       <div class="it" id="tF"></div>
       <div class="it"><div><span>Eau</span><b class="num" aria-live="polite"><span id="wNow" style="display:inline;font:inherit;color:inherit"></span> <em id="wGoal"></em></b></div>
         <div class="pour"><button type="button" class="round tap" id="wLess" data-pour="-25" aria-label="Enlever 25 centilitres"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" class="pill tap num" data-pour="25">+25 cl</button><button type="button" class="pill tap num" data-pour="50">+50 cl</button></div></div>
+      <div class="it" id="tC"></div>
       <div class="it" id="tW"></div>
       <div class="remind" id="tB" hidden></div>
       <div id="tS"></div>
@@ -496,6 +500,10 @@
         <p class="read num" id="wbR"></p>
         <div class="bars" id="wb"></div>
         <p class="note num" id="wbK"></p>
+        <div class="head sec"><h2>Cardio, 7 derniers jours</h2><button type="button" class="link" data-act="sgoal">Objectif</button></div>
+        <p class="read num" id="cbR"></p>
+        <div class="bars" id="cb"></div>
+        <p class="note num" id="cbK"></p>
       </div>
       <div id="vw2" hidden>
         <div class="fig num" id="fg2"></div>
@@ -4015,7 +4023,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function del(k) { try { localStorage.removeItem(k); } catch(e) {} }
   /* log   : [{ d: date, p: programme, day, total: s, ex: { id: s }, s: { id: [[reps ou secondes, kg], …] } }]
      body  : [{ d: date, v: kg }] · water : { date: centilitres } · goal : centilitres par jour */
-  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', cloud: 'sport_cloud', mig: 'sport_migrated' };
+  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', steps: 'sport_steps', sgoal: 'sport_step_goal', move: 'sport_move', slink: 'sport_step_link', cloud: 'sport_cloud', mig: 'sport_migrated' };
   var DAY = 864e5, HELD = 3; // une semaine compte à partir de 3 séances
 
   var P = null, DAYS = null, noAnchor = get(K.anchor, null);
@@ -4148,7 +4156,9 @@ Sushi aux légumes|117|2.2|25.2|0.2
 
   /* ══ CHIFFRES : boutons (maintien = défile) ou saisie directe ══
      Un exo écrit dans weights ; les clés @ sont des saisies en attente de validation. */
-  var FREE = { '@bw': { step: 0.1, from: 70, max: 300, u: 'kg', unit: 'Au réveil, c\'est le plus fiable' }, '@goal': { step: 0.25, max: 6, u: 'L', unit: 'Par jour', l: 'Litres par jour' } }, draft = {};
+  var FREE = { '@bw': { step: 0.1, from: 70, max: 300, u: 'kg', unit: 'Au réveil, c\'est le plus fiable' }, '@goal': { step: 0.25, max: 6, u: 'L', unit: 'Par jour', l: 'Litres par jour' },
+    '@min': { step: 5, from: 15, max: 300, u: 'min', l: 'Minutes', get unit() { return draft['@min'] ? 'Environ ' + N(stepsOf({ k: move, m: draft['@min'] })) + ' pas' : 'Combien de temps ?'; } },
+    '@pas': { step: 500, max: 99999, u: 'pas', l: 'Nombre de pas', unit: 'Le total du jour dans Santé' } }, draft = {};
   function def(id) { return FREE[id] || EX[id]; }
   function box(id) { return FREE[id] ? draft : weights; }
   function wNote(id) { var e = def(id); if (e.kit) return bandText(e, snap(e, weights[id] || e.w0)); return box(id)[id] || FREE[id] ? def(id).unit : 'Règle ton poids'; }
@@ -4561,7 +4571,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
       if (rest) h += '<div class="fig calmline" id="fgT"></div><h2>Repos</h2>';
       if (rest || mine.length) h += '<p class="note" style="margin-top:4px">' + (nx < 0 ? 'Semaine bouclée. ' : '') + 'Prochaine séance ' + nextUp() + '</p>';
       else h += '<p class="note">' + P.name + ', séance ' + (nx + 1) + ' sur ' + DAYS.length + '</p><h2>' + DAYS[nx].title + '</h2>' + facts(P, nx);
-      if (nx < 0 || mine.length) mainBtn(''); else if (rest) mainBtn('Faire une séance quand même', 'sess', null, false); else mainBtn('Commencer la séance', 'start', nx, true);
+      if (rest && nx >= 0) h += '<button type="button" class="link" data-act="sess">Faire une séance quand même</button>';
+      if (rest || mine.length) mainBtn(steps(t) < stepGoal(t) && !get(K.move, null) ? 'Faire du cardio' : '', 'cardio', null, false); else mainBtn('Commencer la séance', 'start', nx, true);
     }
     $('tS').innerHTML = h + '<div class="segs" role="img" aria-label="' + n + ' sur ' + DAYS.length + ' cette semaine">' + DAYS.map(function(d, i) { return '<i style="--p:' + (i < n ? 1 : 0) + '"></i>'; }).join('') + '</div>';
     if (rest) flat($('fgT'), 'Repos');
@@ -4571,6 +4582,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('tF').innerHTML = '<button type="button" data-act="food"><span>Repas</span><b class="num">' + N(g ? Math.abs(left) : f.k) + (!g ? ' kcal aujourd\'hui' : left >= 0 ? ' kcal restantes' : ' kcal au-dessus') + '</b>' + (g && g.p ? '<small class="num">Protéines : ' + N(f.p) + ' sur ' + N(g.p) + ' g</small>' : '') + '</button>' +
       (g ? '' : '<button type="button" class="pill tap" data-act="fgoal">Fixer mon objectif</button>') + '<button type="button" class="round tap" data-act="eat" aria-label="Ajouter ' + INTO[mealNow()] + '">' + icon('plus') + '</button>';
     renderWater(false);
+    renderSteps();
     // Poids
     var bw = get(K.body, []), l = bw[bw.length - 1], old = l && bw.filter(function(x) { return x.d >= iso(ago(30)); })[0], dl = old && l.v - old.v;
     $('tW').innerHTML = '<div><span>Poids</span>' + (l ? '<b class="num">' + kg(l.v) + ' kg</b><small class="num">' + (old && old !== l ? (Math.abs(dl) < 0.05 ? 'Stable' : (dl > 0 ? '+' : '−') + kg(Math.abs(dl)) + ' kg') + ' depuis le ' + nice(old.d, { day: 'numeric', month: 'long' }) : 'Pesé le ' + nice(l.d, { day: 'numeric', month: 'long' })) + '</small>' : '<b>Pas encore pesé</b>') + '</div><button type="button" class="round tap" data-act="bw" aria-label="Noter mon poids">' + icon('plus') + '</button>';
@@ -4601,15 +4613,15 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function cfgSheet() {
     var g = get(K.fgoal, null), b = get(K.backup, null);
     function row(act, t, s) { return '<li><button type="button" data-act="' + act + '"><span><b>' + t + '</b><small class="num">' + s + '</small></span>' + icon('next') + '</button></li>'; }
-    sheet('<h2>Réglages</h2><ul class="opts">' + row('prog', 'Programme', P.name) + row('fgoal', 'Objectif de calories', g ? N(g.k) + ' kcal par jour' : 'Pas encore fixé') + row('goal', 'Objectif d\'eau', L(goalCl()) + ' par jour') +
+    sheet('<h2>Réglages</h2><ul class="opts">' + row('prog', 'Programme', P.name) + row('fgoal', 'Objectif de calories', g ? N(g.k) + ' kcal par jour' : 'Pas encore fixé') + row('goal', 'Objectif d\'eau', L(goalCl()) + ' par jour') + row('sgoal', 'Objectif de pas', N(stepGoal(iso(new Date()))) + ' par jour' + (get(K.sgoal, 0) ? '' : ', par paliers')) +
       row('cloud', 'Sauvegarde automatique', esc(cloudSays())) + (get(K.cloud, null) ? '' : row('backup', 'Enregistrer un fichier', b ? 'Dernière sauvegarde le ' + nice(b, { day: 'numeric', month: 'long' }) : 'Jamais fait. Tout est stocké sur ce téléphone.') +
       '<li><label><span><b>Restaurer une sauvegarde</b><small>Choisis le fichier enregistré</small></span>' + icon('next') + '<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></li>') + '</ul>' +
       '<p class="src">Aliments : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">Ciqual, Anses</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts (ODbL)</a>.</p>');
   }
 
   /* ══ SAUVEGARDE ══ Un seul fichier, à ranger où on veut. */
-  var SAVED = ['start', 'w', 'log', 'body', 'water', 'goal', 'food', 'own', 'recipes', 'foods', 'fgoal', 'prog', 'anchor', 'mig'];
-  var LISTS = ['log', 'body', 'own', 'recipes', 'foods'], MAPS = ['w', 'water', 'food', 'fgoal'];
+  var SAVED = ['start', 'w', 'log', 'body', 'water', 'goal', 'food', 'own', 'recipes', 'foods', 'fgoal', 'steps', 'sgoal', 'prog', 'anchor', 'mig'];
+  var LISTS = ['log', 'body', 'own', 'recipes', 'foods'], MAPS = ['w', 'water', 'food', 'fgoal', 'steps'];
   function pack() { var d = {}; SAVED.forEach(function(k) { var v = get(K[k], null); if (v !== null) d[k] = v; }); return d; }
   function backup() {
     var d = pack(), day = iso(new Date());
@@ -4743,6 +4755,140 @@ Sushi aux légumes|117|2.2|25.2|0.2
     askCloud(c, 'sauvegarde/' + b.getAttribute('data-v')).then(function(j) { if ($('boxIn').firstChild === title && $('box').open) offer(j); }, function(e) { b.disabled = false; toast(why(e.s), 'x'); });
   }
   document.addEventListener('change', function(ev) { if (ev.target.id === 'bkFile' && ev.target.files[0]) readBackup(ev.target.files[0]); });
+
+  /* ══ CARDIO ══ Total du jour = pas comptés par Santé + vélo ou marche sans téléphone, convertis en pas.
+     Une journée : { s: reçu de Santé, h: recopié à la main, l: [{ k: activité, m: minutes }] } */
+  var MOVES = [['Vélo', 10000 / 45, 'Essoufflé, mais tu peux encore parler'], ['Vélo doux', 125, 'Tranquille, sans forcer'], ['Marche', 100, 'Sans ton téléphone, sur un tapis par exemple. Sinon elle est déjà dans tes pas.']], LEVELS = [6000, 8000, 10000];
+  var move = 0, moveT = 0, pullAt = 0;
+  function stepsOf(x) { return Math.round((MOVES[x.k] || MOVES[0])[1] * x.m / 50) * 50; }
+  function walked(x) { return x ? Math.max(x.s || 0, x.h || 0) : 0; }
+  function steps(d, all) { var x = (all || get(K.steps, {}))[d]; return x ? walked(x) + (x.l || []).reduce(function(a, y) { return a + stepsOf(y); }, 0) : 0; }
+  // Par paliers : un cran de plus toutes les deux semaines, à partir du premier jour noté
+  function stepGoal(d, all) {
+    var fix = get(K.sgoal, 0), first = fix ? 0 : Object.keys(all || get(K.steps, {})).sort()[0];
+    return fix || LEVELS[first && first < d ? Math.min(2, Math.floor(Math.round((date(d) - date(first)) / DAY) / 14)) : 0];
+  }
+  function dayStore(f) {
+    var all = get(K.steps, {}), t = iso(new Date()), keep = iso(ago(400)), x = all[t] || {};
+    f(x);
+    if (x.l && !x.l.length) delete x.l;
+    if (Object.keys(x).length) all[t] = x; else delete all[t];
+    Object.keys(all).forEach(function(k) { if (k < keep) delete all[k]; });
+    set(K.steps, all); barSel.cb = 6;
+  }
+  function moved() { var m = get(K.move, null); return m && MOVES[m.k] ? m : null; }
+  function moveTime() { return fmt(Math.min(18000, (Date.now() - moved().t) / 1000)); }
+  function moveTick() {
+    clearInterval(moveT);
+    if (moved()) moveT = setInterval(function() { if (!moved()) { clearInterval(moveT); return; } document.querySelectorAll('[data-mt]').forEach(function(e) { e.textContent = moveTime(); }); }, 1000);
+  }
+  function renderSteps() {
+    var all = get(K.steps, {}), t = iso(new Date()), g = stepGoal(t, all), v = steps(t, all), m = moved(), d = [], i;
+    $('tC').innerHTML = m ? '<button type="button" data-act="cardio"><span>' + MOVES[m.k][0] + ' en cours</span><b class="num" data-mt>' + moveTime() + '</b></button><button type="button" class="pill tap" data-act="moveEnd">Terminer</button>' :
+      '<div><span>Cardio</span><b class="num">' + N(v) + ' <em>' + (v >= g ? 'pas, objectif atteint' : 'sur ' + N(g) + ' pas') + '</em></b></div><button type="button" class="round tap" data-act="cardio" aria-label="Ajouter du cardio">' + icon('plus') + '</button>';
+    moveTick();
+    for (i = 6; i >= 0; i--) { var k = iso(ago(i)); d.push({ d: k, v: steps(k, all) }); }
+    week('cb', d, g, function(x) { return N(x) + ' pas'; }, true);
+  }
+  function cardioSheet() {
+    var t = iso(new Date()), all = get(K.steps, {}), x = all[t] || {}, v = steps(t, all), g = stepGoal(t, all), left = g - v, m = moved(), link = get(K.slink, null);
+    function mins(k) { return Math.max(1, Math.ceil(left / MOVES[k][1])); }
+    function row(act, a, b) { return '<li><button type="button" data-act="' + act + '"><span><b>' + a + '</b><small class="num">' + b + '</small></span>' + icon('next') + '</button></li>'; }
+    if (!draft['@min']) draft['@min'] = 30;
+    sheet('<h2 class="num">' + N(v) + ' pas aujourd\'hui</h2><p class="num" style="margin-bottom:12px">' + (left > 0 ? 'Il en manque ' + N(left) + ' sur ' + N(g) + ', soit ' + mins(2) + ' min de marche ou ' + mins(0) + ' min de vélo.' : 'Objectif de ' + N(g) + ' atteint.') + '</p>' +
+      (m ? '<div class="chro"><span>' + MOVES[m.k][0] + '</span><b class="num" data-mt>' + moveTime() + '</b></div><button type="button" class="main tap" data-act="moveEnd">Terminer</button><button type="button" class="alt tap drop" data-act="moveDrop">Annuler le chrono</button>' :
+        '<div class="days d3" id="moves" role="group" aria-label="Activité" style="margin-bottom:8px"><i class="thumb"></i>' + MOVES.map(function(y, i) { return '<button type="button" data-move="' + i + '">' + y[0] + '</button>'; }).join('') + '</div><p id="moveS" style="margin:0;text-align:center"></p>' + weightBox('@min') +
+        '<button type="button" class="main tap" data-act="moveAdd">Ajouter</button><button type="button" class="alt tap" data-act="moveGo">Lancer le chrono</button>') +
+      '<ul class="opts">' + (x.l || []).map(function(y, i) { return '<li><button type="button" data-act="moveDel" data-i="' + i + '"><span><b class="num">' + (MOVES[y.k] || MOVES[0])[0] + ', ' + kg(y.m) + ' min</b><small class="num">' + N(stepsOf(y)) + ' pas</small></span>' + icon('x') + '</button></li>'; }).join('') +
+      row('pas', 'Pas de la journée', walked(x) ? N(walked(x)) + (x.s >= (x.h || 0) ? ', reçus de Santé' : ', recopiés à la main') : 'Recopie le total de l\'appli Santé') +
+      row('link', 'Pas automatiques', link ? link.at ? 'Derniers reçus ' + when(link.at) : 'Rien reçu pour l\'instant' : 'Pour ne plus rien recopier') +
+      row('sgoal', 'Objectif', N(g) + ' par jour' + (get(K.sgoal, 0) ? '' : ', par paliers')) + '</ul>');
+    if (!m) paintMove();
+  }
+  function paintMove() { segmented($('moves'), 'data-move', move); $('moveS').textContent = MOVES[move][2]; setWeight('@min', draft['@min']); }
+  function pasSheet() {
+    draft['@pas'] = walked(get(K.steps, {})[iso(new Date())]);
+    sheet('<h2>Pas de la journée</h2><p style="margin-bottom:0">Ouvre Santé, touche Pas, et recopie le total du jour.</p>' + weightBox('@pas') + '<button type="button" class="main tap" data-act="pasSave">Enregistrer</button>');
+  }
+  function stepGoalSheet() {
+    var on = get(K.sgoal, 0);
+    sheet('<h2>Objectif de pas</h2><ul class="opts">' + [0].concat(LEVELS).map(function(v) { return '<li><button type="button" data-goal="' + v + '" aria-pressed="' + (v === on) + '"><span><b class="num">' + (v ? N(v) + ' par jour' : 'Par paliers') + '</b>' + (v ? '' : '<small class="num">' + N(LEVELS[0]) + ', puis ' + N(LEVELS[1]) + ' au bout de 2 semaines, puis ' + N(LEVELS[2]) + '</small>') + '</span>' + icon('check') + '</button></li>'; }).join('') + '</ul>');
+  }
+  // Pas automatiques : un raccourci de l'iPhone lit Santé et envoie le total au serveur. Son code à lui ne permet rien d'autre.
+  function linkSays() { var l = get(K.slink, null); return l && l.at ? 'Derniers pas reçus ' + when(l.at) + '.' : 'Rien reçu pour l\'instant. Lance le raccourci une fois pour essayer.'; }
+  function linkSheet() {
+    var on = get(K.slink, null);
+    if (!get(K.cloud, null)) { sheet('<h2>Pas automatiques</h2><p>Tes pas passent par le même serveur que la sauvegarde automatique. Connecte-le d\'abord.</p><button type="button" class="main tap" data-act="cloud">Connecter</button>'); return; }
+    sheet('<h2>Pas automatiques</h2><p id="lStat" role="status">' + (on ? linkSays() : 'Un raccourci sur ton iPhone lit tes pas dans Santé et les envoie sur ton serveur. Il lui faut un code à lui, qui ne donne pas accès à tes sauvegardes.') + '</p><p class="oops" id="cErr" role="alert" hidden></p>' +
+      (on ? '<button type="button" class="main tap" data-act="linkPull">Vérifier maintenant</button><button type="button" class="alt tap drop" data-act="linkNew" data-sure>Créer un nouveau code</button>' : '<button type="button" class="main tap" data-act="linkNew">Créer le code</button>'));
+  }
+  function linkNew(b) {
+    var c = get(K.cloud, null), title = $('boxIn').firstChild;
+    if (b.hasAttribute('data-sure') && !b._sure) { b._sure = true; b.textContent = 'L\'ancien ne marchera plus. Continuer'; return; }
+    b.disabled = true;
+    askCloud(c, 'pas/code', '{}').then(function(j) {
+      if (!/^([0-9A-Z]{4}-){5}[0-9A-Z]{4}$/.test(j.code)) throw { s: 500 };
+      set(K.slink, { at: 0 });
+      if ($('boxIn').firstChild !== title) return;
+      function copy(t, v) { return '<li><button type="button" data-copytxt="' + esc(v) + '"><span><b>' + t + '</b><small class="num" style="overflow-wrap:anywhere">' + esc(v) + '</small></span><em class="cpy">Copier</em></button></li>'; }
+      sheet('<h2>Crée le raccourci</h2><p style="margin-bottom:0">Ce code ne sera plus affiché. Garde cet écran ouvert pendant que tu remplis le raccourci.</p><ul class="opts">' + copy('Adresse', c.u + '/v1/pas') + copy('Code', j.code) + '</ul><ol class="todo">' +
+        ['Ouvre Raccourcis, touche +, et ajoute «\u00a0Rechercher des échantillons de santé\u00a0»\u00a0: type Pas, date de début aujourd\'hui.', 'Ajoute «\u00a0Calculer les statistiques\u00a0»\u00a0: Somme.', 'Ajoute «\u00a0Obtenir le contenu de l\'URL\u00a0» et colle l\'adresse. Méthode\u00a0: POST.', 'Dans En-têtes, ajoute Authorization et colle le code.', 'Dans Corps de la requête, choisis JSON, ajoute un nombre nommé pas, et mets-y le résultat des statistiques.', 'Lance-le une fois et autorise l\'accès à Santé.', 'Dans Automatisation, choisis App, une appli que tu ouvres tous les jours, Exécuter immédiatement, puis ce raccourci.'].map(function(x) { return '<li>' + x + '</li>'; }).join('') +
+        '</ol><button type="button" class="main tap" data-act="linkPull">J\'ai lancé le raccourci</button>');
+    }).catch(function(e) { b.disabled = false; cloudErr(e.s === 404 ? 'Ton serveur n\'a pas encore la mise à jour des pas.' : why(e.s)); });
+  }
+  function pullSteps(force) {
+    var c = get(K.cloud, null), l = get(K.slink, null);
+    if (!c || !l || (!force && Date.now() - pullAt < 5000)) return Promise.resolve(false);
+    pullAt = Date.now();
+    return askCloud(c, 'pas').then(function(j) {
+      var all = get(K.steps, {}), n = 0, keep = iso(ago(400));
+      Object.keys(j.jours || {}).forEach(function(d) {
+        var v = Math.round(j.jours[d]);
+        if (!/^\d{4}-\d\d-\d\d$/.test(d) || d < keep || !(v > 0 && v < 2e5) || (all[d] && all[d].s === v)) return;
+        (all[d] = all[d] || {}).s = v; n++;
+      });
+      if (n) set(K.steps, all);
+      if (get(K.slink, null) && j.le && j.le !== l.at) set(K.slink, { at: j.le });
+      if (n && !S && !END && !$('box').open) { if (tab === 0) renderToday(); else if (tab === 3 && view === 1) renderSteps(); }
+      if ($('lStat')) $('lStat').textContent = linkSays();
+      return true;
+    });
+  }
+  // Le raccourci part souvent en même temps que l'appli : on regarde tout de suite, puis une fois qu'il a eu le temps d'arriver
+  function pullSoon() { pullSteps().catch(function() {}); setTimeout(function() { pullSteps().catch(function() {}); }, 7000); }
+  function cardioAct(act, b) {
+    var n = b.getAttribute('data-move'), m;
+    if (n !== null) { move = +n; paintMove(); haptic(); return; }
+    if ((n = b.getAttribute('data-goal')) !== null) { if (+n) set(K.sgoal, +n); else del(K.sgoal); haptic(); shut($('box')); RENDER[tab](); return; }
+    if ((n = b.getAttribute('data-copytxt')) !== null) {
+      var say = b.querySelector('.cpy');
+      if (navigator.clipboard) navigator.clipboard.writeText(n).then(function() { say.textContent = 'Copié'; haptic(); }, function() { say.textContent = 'Appuie dessus pour copier'; });
+      return;
+    }
+    if (act === 'cardio') cardioSheet();
+    else if (act === 'moveAdd') {
+      m = Math.round(draft['@min'] || 0);
+      if (!m) { $('box').querySelector('input').focus(); return; }
+      dayStore(function(x) { (x.l = x.l || []).push({ k: move, m: m }); });
+      haptic(); shut($('box')); RENDER[tab](); toast(MOVES[move][0] + ', ' + m + ' min', 'check');
+    }
+    else if (act === 'moveGo') { set(K.move, { k: move, t: Date.now() }); haptic(); shut($('box')); RENDER[tab](); }
+    else if (act === 'moveEnd') {
+      if (!(m = moved())) return;
+      n = Math.max(1, Math.min(300, Math.round((Date.now() - m.t) / 6e4)));
+      del(K.move); dayStore(function(x) { (x.l = x.l || []).push({ k: m.k, m: n }); });
+      haptic(); shut($('box')); RENDER[tab](); toast(MOVES[m.k][0] + ', ' + n + ' min', 'check');
+    }
+    else if (act === 'moveDrop') { if (!b._sure) { b._sure = true; b.textContent = 'Toucher encore pour annuler'; return; } del(K.move); shut($('box')); RENDER[tab](); }
+    else if (act === 'moveDel') { if (!b._sure) { b._sure = true; b.querySelector('small').textContent = 'Toucher encore pour supprimer'; return; } dayStore(function(x) { x.l.splice(+b.getAttribute('data-i'), 1); }); RENDER[tab](); cardioSheet(); }
+    else if (act === 'pas') pasSheet();
+    else if (act === 'pasSave') { n = Math.round(draft['@pas'] || 0); dayStore(function(x) { if (n) x.h = n; else delete x.h; }); haptic(); shut($('box')); RENDER[tab](); }
+    else if (act === 'sgoal') stepGoalSheet();
+    else if (act === 'link') linkSheet();
+    else if (act === 'linkNew') linkNew(b);
+    else if (act === 'linkPull') { b.disabled = true; linkSheet(); pullSteps(true).catch(function(e) { cloudErr(e.s === 404 ? 'Ton serveur n\'a pas encore la mise à jour des pas.' : why(e.s)); }); }
+    else return false;
+  }
 
   /* ══ ONGLET SÉANCE ══ */
   function buildDays() {
@@ -4890,7 +5036,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     for (i = 0; i < 3; i++) $('vw' + i).hidden = view !== i;
     if (view === 1) mainBtn('Noter mon poids', 'bw', null, false); else mainBtn('');
     if (view === 0) renderExos(log);
-    else if (view === 1) { renderWater(false); renderBw(); }
+    else if (view === 1) { renderWater(false); renderSteps(); renderBw(); }
     else renderReg(log);
     CAB.go();
   }
@@ -5576,7 +5722,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
 
   /* ══ EAU ET POIDS ══ */
-  var barSel = { wb: 6, fb: 6 }, range = 1, RANGES = [30, 90, 365];
+  var barSel = { wb: 6, fb: 6, cb: 6 }, range = 1, RANGES = [30, 90, 365];
   function L(cl) { return kg(Math.round(cl / 5) * 5 / 100) + ' L'; }
   function goalCl() { return get(K.goal, 200); }
   function renderWater(moved, from) {
@@ -5941,7 +6087,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if ((n = at('data-day')) !== null) { goDay(n); return; }
     if ((n = at('data-day2')) !== null) { var d2 = n - sel2; if (d2) { sel2 = n; renderExos(logs()); slide($('exos'), d2 > 0 ? 24 : -24, 0); } return; }
     if ((n = at('data-range')) !== null) { range = n; renderBw(); return; }
-    if ((n = at('data-bar')) !== null) { barSel[b.parentNode.id] = n; if (b.parentNode.id === 'fb') renderFood(); else renderWater(true); return; }
+    if ((n = at('data-bar')) !== null) { barSel[b.parentNode.id] = n; if (b.parentNode.id === 'fb') renderFood(); else if (b.parentNode.id === 'cb') renderSteps(); else renderWater(true); return; }
     if ((n = at('data-month')) !== null) { month += n; renderCal(logs()); slide($('calG'), n * 24, 0); return; }
     if ((n = at('data-pour')) !== null) { haptic(); pour(n); return; }
     if ((n = at('data-fday')) !== null) { fday = Math.min(0, fday + n); renderFood(); slide($('fBody'), n * 24, 0); return; }
@@ -5983,8 +6129,9 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (act === 'cloudNow') { b.disabled = true; syncCloud(true).then(function(ok) { b.disabled = false; toast(ok ? 'Données sauvegardées' : worth(pack()) ? 'Pas envoyé, réessaie avec du réseau' : 'Rien à sauvegarder pour l\'instant', ok ? 'check' : 'x'); }); return; }
     if (act === 'cloudOff') {
       if (!b._sure) { b._sure = true; b.textContent = 'Toucher encore pour déconnecter'; return; }
-      del(K.cloud); clearTimeout(cloudT); cloudSheet(); return;
+      del(K.cloud); del(K.slink); clearTimeout(cloudT); cloudSheet(); return;
     }
+    if (cardioAct(act, b) !== false) return;
     if (act === 'bw') { bwSheet(); return; }
     if (act === 'bwSave') { if (draft['@bw']) bwStore(draft['@bw']); else $('box').querySelector('input').focus(); return; }
     if (act === 'bwDel') { bwStore(0); return; }
@@ -6053,8 +6200,9 @@ Sushi aux légumes|117|2.2|25.2|0.2
   // Sauvegarde automatique : à l'ouverture, au retour du réseau, et quand on quitte l'appli
   if (window.fetch && window.AbortController) {
     setTimeout(syncCloud, 3000);
-    addEventListener('online', function() { syncCloud(); });
-    document.addEventListener('visibilitychange', function() { syncCloud(); });
+    addEventListener('online', function() { syncCloud(); pullSteps(); });
+    document.addEventListener('visibilitychange', function() { syncCloud(); if (document.visibilityState === 'visible') pullSoon(); });
+    pullSoon();
   }
 
   // Hors ligne + mises à jour : la nouvelle version s'installe, on ne recharge jamais au milieu d'une action
