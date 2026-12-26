@@ -225,7 +225,39 @@ test('recette ajustée pour un repas : les poids du jour, sans toucher à la rec
   const u = await p.run(async () => { tap('[data-act="addX"]'); tap([...document.querySelectorAll('[data-item]')].find(e => /Chili/.test(e.textContent))); const o = [$q('[data-ig="0"]').value, $q('.pill.on').textContent]; type('[data-ig="0"]', '600'); tap('[data-act="cookKeep"]'); tap('[data-act="cookGo"]'); await pause(200); o.push(data('recipes')[0].items[0].q, data('food'), $q('#rec').classList.contains('on')); return o; });
   assert.deepEqual(u.slice(0, 3), ['1000', 'Quart', 600]); assert.equal(u[3][day(0)].length, 2); assert.equal(u[3][day(0)][1].ck.i[0].q, 600); assert.equal(u[4], false);
   const v = await p.run(() => { tap([...document.querySelectorAll('[data-item]')].find(e => /Chili/.test(e.textContent))); tap('[data-act="cookDel"]'); return data('food'); }); assert.equal(v[day(0)].length, 1);
-}, { seed: { sport_food_goal: { k: 2000, p: 140 }, sport_recipes: [{ rid: 7, n: 'Chili', parts: 4, w: 0, items: [{ n: 'Riz', b: '', k: 150, p: 3, c: 33, f: 1, u: '', s: null, x: 0, q: 800 }, { n: 'Poulet', b: '', k: 100, p: 20, c: 0, f: 2, u: '', s: null, x: 0, q: 200 }] }], sport_food: { [day(0)]: [{ n: 'Pain', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 0 }] } } });
+}, { seed: { sport_food_goal: { k: 2000, p: 140, r: [50, 0, 50, 0] }, sport_recipes: [{ rid: 7, n: 'Chili', parts: 4, w: 0, items: [{ n: 'Riz', b: '', k: 150, p: 3, c: 33, f: 1, u: '', s: null, x: 0, q: 800 }, { n: 'Poulet', b: '', k: 100, p: 20, c: 0, f: 2, u: '', s: null, x: 0, q: 200 }] }], sport_food: { [day(0)]: [{ n: 'Pain', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 0 }] } } });
+test('recette : combien en prendre pour son objectif', async p => {
+  // Plat de 1 000 g : 200 kcal, 10 p, 20 g, 8 l pour 100 g. Déjà mangé : 500 kcal, 50 g, 30 l.
+  const voir = (g, mange = 1) => p.run(async (g, mange) => {
+    if ($q('#rec').classList.contains('on')) { tap('[data-act="recX"]'); tap('[data-act="addX"]'); }
+    localStorage.sport_food_goal = JSON.stringify(g.k ? { r: [50, 0, 50, 0], ...g } : g); localStorage.sport_food = JSON.stringify({ [new Date().toLocaleDateString('sv')]: [{ n: 'Avant', b: '', k: 500, p: 20, c: 50, f: 30, u: '', q: 100 * mange, m: 0 }] });
+    tap('[data-tab="2"]'); tap('[data-meal="1"]'); tap('[data-mode="1"]'); tap('#fRes .food'); return txt('#ckMx');
+  }, g, mange);
+  assert.match(await voir({ k: 2000, p: 140, c: 200, f: 70 }), /Sans rien dépasser 50 % du plat, bloqué par les lipides 500 g .*Jusqu'aux calories 75 % du plat 750 g/);
+  const r = await p.run(() => { tap('#ckMx [data-eat="500"]'); return [txt('#rSum'), $q('#cE').value, !!$q('.pill.on'), $q('#ckMx [aria-pressed="true"]').textContent]; });
+  assert.match(r[0], /Calories 1 000 reste 500 .*Lipides 40 g reste 0/); assert.equal(r[1], '500'); assert.equal(r[2], false); assert.match(r[3], /Sans rien/);
+  await p.run(() => tap('[data-act="recX"]')); await p.run(() => { delete localStorage.sport_cook; });
+  assert.match(await voir({ k: 1500 }), /^Maximum pour ton objectif 50 % du plat 500 g$/);
+  // Plat cuit pesé : les grammes suivent, pas le pourcentage
+  assert.match(await p.run(() => { type('#cW', '800'); return txt('#ckMx'); }), /50 % du plat 400 g/); await p.run(() => { delete localStorage.sport_cook; });
+  assert.match(await voir({ k: 4000 }), /^Tout le plat rentre/); assert.match(await voir({ k: 400 }), /déjà atteintes/); assert.match(await voir({ k: 2000, f: 30 }), /déjà atteint les lipides .*750 g/); assert.match(await voir({}), /Fixe ton objectif/);
+}, { seed: { sport_recipes: [{ rid: 9, n: 'Gratin', parts: 1, w: 0, items: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }] }] } });
+test('objectif par repas : réglage, écran Repas et maximum d\'un plat', async p => {
+  const r = await p.run(async () => {
+    const o = {}; tap('[data-tab="2"]'); o.avant = txt('#meals'); tap('#fDet [data-act="fgoal"]'); type('#box .weight input', '2000'); done(); type('#gf', '80'); o.defaut = [0, 1, 2, 3].map(i => $q('#gr' + i).previousElementSibling.textContent);
+    ['0', '50', '40', '10'].forEach((v, i) => type('#gr' + i, v)); o.regle = [0, 1].map(i => $q('#gr' + i).previousElementSibling.textContent); tap('[data-act="fgoalSave"]'); await pause(300);
+    o.but = data('food_goal'); o.repas = [...document.querySelectorAll('#meals .head span')].map(e => e.textContent.replace(/\s+/g, ' '));
+    tap('[data-meal="1"]'); tap('[data-mode="1"]'); tap('#fRes .food'); o.titre = txt('#recIn .sub'); o.max = txt('#ckMx'); o.reste = txt('#rSum'); return o;
+  });
+  assert.doesNotMatch(r.avant, / \/ /); assert.deepEqual(r.defaut.map(x => x.replace(/\s+/g, ' ')), ['Petit-déj., 500 kcal', 'Déjeuner, 700 kcal', 'Dîner, 600 kcal', 'Collations, 200 kcal']);
+  assert.deepEqual(r.regle.map(x => x.replace(/\s+/g, ' ')), ['Petit-déj.', 'Déjeuner, 1 000 kcal']); assert.deepEqual(r.but, { k: 2000, f: 80, r: [0, 50, 40, 10] });
+  // Déjeuner : 1 000 kcal prévues, 300 mangées. Le petit-déjeuner n'a pas d'objectif, ses 100 kcal comptent dans la journée.
+  assert.deepEqual(r.repas, ['100 kcal', '300 / 1 000 kcal', '0 / 800 kcal', '0 / 200 kcal']); assert.match(r.titre, /Objectif du déjeuner : 1 000 kcal/);
+  assert.match(r.max, /Sans rien dépasser 25 % du plat, bloqué par les lipides 250 g .*Jusqu'aux calories 35 % du plat 350 g/); assert.match(r.reste, /Calories 2 000 \+1 300/);
+  // Journée presque pleine : elle passe avant l'objectif du repas
+  const m = await p.run(() => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); const f = data('food'), d = Object.keys(f)[0]; f[d][0].q = 1500; localStorage.sport_food = JSON.stringify(f); tap('[data-meal="1"]'); tap('[data-mode="1"]'); tap('#fRes .food'); return txt('#ckMx'); });
+  assert.match(m, /Maximum pour ton objectif 10 % du plat 100 g/);
+}, { seed: { sport_recipes: [{ rid: 9, n: 'Gratin', parts: 1, w: 0, items: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }] }], sport_food: { [day(0)]: [{ n: 'Café', b: '', k: 100, p: 0, c: 0, f: 0, u: '', q: 100, m: 0 }, { n: 'Entrée', b: '', k: 300, p: 9, c: 9, f: 20, u: '', q: 100, m: 1 }] } } });
 const perso = () => ({ sport_log: [{ d: day(1), p: 'barre', day: 0, total: 1800, ex: { 'b-planche': 100 }, s: { 'b-planche': [[40, 0]] } }], sport_body: [{ d: day(1), v: 80 }], sport_food: { [day(1)]: [{ n: 'Riz', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 1 }] } });
 // Le vrai service, sur un dossier jetable
 async function service(origin) {
