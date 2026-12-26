@@ -1,6 +1,6 @@
 // Tourne à part de l'appli, pour ne pas la figer. L'appli le ferme après chaque photo, ce qui rend toute la mémoire.
 import * as ort from './ort.wasm.min.mjs';
-import { Lecteur, etiquette } from './lecteur.mjs';
+import { Lecteur, etiquette } from './lecteur.mjs?2';
 const FILES = { 'ort-wasm-simd-threaded.wasm': 14848852, 'det.onnx': 4826518, 'rec.onnx': 8042023 }, TOTAL = 27717393;
 let got = 0;
 async function load(name) {

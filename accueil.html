@@ -75,7 +75,7 @@
   .thumb { position: absolute; bottom: 4px; left: 0; width: 25%; height: 2px; transition: transform 0.36s var(--ease); }
   .thumb::after { content: ''; position: absolute; inset: 0 auto 0 50%; width: 24px; margin-left: -12px; border-radius: 2px; background: var(--glow); box-shadow: 0 0 10px 1px rgba(71,200,255,0.7); }
   .days button { position: relative; font-size: 15px; font-weight: 600; color: var(--ink3); transition: color 0.2s; }
-  .days button:active, .days button[aria-pressed="true"] { color: var(--ink); }
+  .days button[aria-pressed="true"] { color: var(--ink); }
   .days .ok { width: 12px; height: 12px; margin-left: 5px; stroke-width: 4; color: var(--accent); }
   .days.d3 { grid-template-columns: repeat(3, 1fr); }
   .days.d3 .thumb { width: 33.333%; }
@@ -4837,6 +4837,12 @@ Sushi aux légumes|117|2.2|25.2|0.2
         '</ol><button type="button" class="main tap" data-act="linkPull">J\'ai lancé le raccourci</button>');
     }).catch(function(e) { b.disabled = false; cloudErr(e.s === 404 ? 'Ton serveur n\'a pas encore la mise à jour des pas.' : why(e.s)); });
   }
+  // Des pas arrivés pendant qu'une fiche est ouverte : l'écran derrière se met à jour à sa fermeture
+  var late = false;
+  function showLate() {
+    if (!late || S || END || $('box').open) return;
+    late = false; if (tab === 0) renderToday(); else if (tab === 3 && view === 1) renderSteps();
+  }
   function pullSteps(force) {
     var c = get(K.cloud, null), l = get(K.slink, null);
     if (!c || !l || (!force && Date.now() - pullAt < 5000)) return Promise.resolve(false);
@@ -4850,7 +4856,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
       });
       if (n) set(K.steps, all);
       if (get(K.slink, null) && j.le && j.le !== l.at) set(K.slink, { at: j.le });
-      if (n && !S && !END && !$('box').open) { if (tab === 0) renderToday(); else if (tab === 3 && view === 1) renderSteps(); }
+      if (n) { late = true; showLate(); }
       if ($('lStat')) $('lStat').textContent = linkSays();
       return true;
     });
@@ -5490,11 +5496,11 @@ Sushi aux légumes|117|2.2|25.2|0.2
     stopRead(); tell('Lecture de l\'étiquette…');
     img.onerror = function() { URL.revokeObjectURL(url); fail('Cette photo ne s\'ouvre pas. Reprends-la.'); };
     img.onload = function() {
-      var k = Math.min(1, 2016 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'), x, d, w;
+      var k = Math.min(1, 3024 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'), x, d, w;
       c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
       x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
       if (!say.isConnected) return;
-      try { d = x.getImageData(0, 0, c.width, c.height); w = reader = new Worker('lecture/travail.mjs', { type: 'module' }); } catch(e) { fail('La lecture ne marche pas sur ce téléphone. Recopie les valeurs.'); return; }
+      try { d = x.getImageData(0, 0, c.width, c.height); w = reader = new Worker('lecture/travail.mjs?2', { type: 'module' }); } catch(e) { fail('La lecture ne marche pas sur ce téléphone. Recopie les valeurs.'); return; }
       c.width = c.height = 0;
       var t0 = Date.now();
       w.onerror = function() { if (reader === w) fail(navigator.onLine ? 'La lecture n\'a pas marché. Réessaie, ou recopie les valeurs.' : 'Il faut du réseau la première fois, pour télécharger le lecteur.'); };
@@ -5513,7 +5519,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   function fillLabel(v, tell) {
     var no = [], l = [['nK', v && v.k, 'calories']].concat(MAC.map(function(m) { return ['n' + m[0], v && v[{ p: 'p', c: 'g', f: 'l' }[m[0]]], m[1].toLowerCase()]; }));
-    l.forEach(function(x) { if (x[1] === null || x[1] === undefined) no.push(x[2]); else $(x[0]).value = kg(x[1]); });
+    l.forEach(function(x) { if (x[1] === null || x[1] === undefined) no.push(x[2]); });
+    if (no.length < 4) l.forEach(function(x) { $(x[0]).value = x[1] === null || x[1] === undefined ? '' : kg(x[1]); });
     haptic();
     tell(no.length === 4 ? 'Rien de lisible. Cadre seulement le tableau, bien à plat et sans reflet.' : no.length ? 'À compléter : ' + no.join(', ') + '. Vérifie aussi le reste.' : v.sur ? 'Valeurs lues. Jette un œil avant d\'enregistrer.' : 'Le total ne colle pas avec les calories : vérifie chaque valeur.');
   }
@@ -5865,7 +5872,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
       });
     });
   });
-  $('box').addEventListener('close', function() { if (END) { fill0(END.e); saveEnd(); renderEnd(); } });
+  $('box').addEventListener('close', function() { showLate(); if (END) { fill0(END.e); saveEnd(); renderEnd(); } });
   // Clavier iPhone : la feuille remonte au-dessus
   function reveal() { // le champ en cours de saisie reste visible au-dessus du clavier
     var a = document.activeElement, d = a && a.matches('input') && a.closest('dialog[open]');

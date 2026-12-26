@@ -356,9 +356,19 @@ test('pas automatiques : code à part, réception, et pas de double compte', asy
     assert.match(c[0], /\/v1\/pas$/); assert.notEqual(c[1], s.code); assert.ok(!(await p.run(() => JSON.stringify(localStorage))).includes(c[1]));
     const r = await fetch(c[0], { method: 'POST', headers: { authorization: c[1] }, body: JSON.stringify({ pas: 4512.4 }) }); assert.equal(r.status, 200);
     await p.run(async () => { tap('[data-act="linkPull"]'); for (let i = 0; i < 60 && !/Derniers/.test(txt('#lStat')); i++) await pause(50); }); assert.match(await p.run(() => txt('#lStat')), /Derniers pas reçus aujourd'hui/);
-    await p.run(async () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="pas"]'); type('#box .weight input', '4000'); done(); tap('[data-act="pasSave"]'); await pause(200); }); assert.equal(nb(await p.run(() => txt('#tC'))), 'Cardio 4 512 sur 6 000 pas');
+    await p.run(async () => { $q('#box').close(); await pause(100); }); assert.equal(nb(await p.run(() => txt('#tC'))), 'Cardio 4 512 sur 6 000 pas', 'reçus pendant qu\'une fiche était ouverte');
+    await p.run(async () => { tap('#tC [data-act="cardio"]'); tap('#box [data-act="pas"]'); type('#box .weight input', '4000'); done(); tap('[data-act="pasSave"]'); await pause(200); }); assert.equal(nb(await p.run(() => txt('#tC'))), 'Cardio 4 512 sur 6 000 pas');
   } finally { await s.end(); }
 }, { calm: 1 });
+test('étiquette : virgule perdue, jamais une valeur fausse annoncée sûre', async () => {
+  const { Valeurs } = await import('../lecture/lecteur.mjs');
+  const lu = v => { const T = [['Énergie', '352 kcal'], ['Matières grasses', v[0]], ['dont acides gras saturés', '0,3 g'], ['Glucides', v[1]], ['dont sucres', '0,2 g'], ['Protéines', v[2]], ['Sel', '0,01 g']], l = [];
+    T.forEach(([a, b], j) => [[300, a, a], [700, ...[].concat(b).concat(b).slice(0, 2)]].forEach(([x, t, t2]) => l.push({ x, y: 100 + j * 50, w: t.length * 16, h: 40, a: 0, t, t2, s: 1, pos: [...t].map((_, z) => (z + 0.5) / t.length) }))); const r = Valeurs(l); return [r.sur, r.k, r.p, r.g, r.l]; };
+  assert.deepEqual(lu(['0,9 g', '78 g', '7,4 g']), [true, 352, 7.4, 78, 0.9]);
+  assert.deepEqual(lu(['0,9 g', '78 g', ['74 g', '7,4 g']]), [true, 352, 7.4, 78, 0.9], 'la deuxième lecture rattrape la virgule');
+  const r = lu(['0,9 g', '78 g', '74 g']); // le risotto du 26 décembre : 74 et 7,8 annoncés comme bons
+  assert.ok(r[2] !== 74 && r[3] !== 7.8 && (r[0] ? r[2] === 7.4 && r[3] === 78 : true), 'reçu ' + r);
+});
 test('photo d\'étiquette : lue sur l\'appareil, bonne colonne, puis sans réseau', async (p, b) => {
   const lire = (rows, angle = 0) => p.run(async (rows, angle) => {
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1100; c.height = 1100; x.fillStyle = '#e9e2d0'; x.fillRect(0, 0, 1100, 1100); x.translate(550, 550); x.rotate(angle * Math.PI / 180); x.fillStyle = '#1b2a4a'; x.font = '34px Arial';
