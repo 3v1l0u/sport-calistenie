@@ -13,12 +13,14 @@ const mechant = { code: '1', product_name: '<img src=x onerror=window.pwned=1>Bi
 const rare = { ...nutella, code: '2000000000015', product_name: 'Confiture du voisin' }, faux = { ...nutella, code: '3', product_name: 'Zygoma douteux', nutriments: { ...nutella.nutriments, 'energy-kcal_100g': 90 } };
 const off = u => u.includes('/product/2000000000015') ? { body: { product: rare } } : u.includes('/product/') ? { status: 404, body: {} } : { body: { hits: [faux, nutella, mechant, { ...faux, code: '4', product_name: 'Zygoma normal', nutriments: nutella.nutriments }] } };
 const day = n => { const d = new Date(Date.now() - n * 864e5); return d.toLocaleDateString('sv', { timeZone: 'Europe/Paris' }); };
+// Un jour de séance, quel que soit le jour où on lance les tests
+const lundi = (() => { const d = new Date(); d.setDate(d.getDate() + (8 - d.getDay()) % 7); return d.toLocaleDateString('sv') + 'T10:00:00'; })();
 const T = [], test = (n, f, o) => T.push([n, f, o]);
 
 test('premier lancement : écran Aujourd\'hui, rien ne casse', async p => {
   const r = await p.run(() => ({ s: txt('#tS'), f: txt('#tF'), w: txt('#tW'), b: $q('#tB').hidden, tabs: [...document.querySelectorAll('.tabs button')].map(b => b.innerText) }));
   assert.match(r.s, /séance 1 sur 4 Pecs, épaules et triceps/); assert.match(r.f, /Fixer mon objectif/); assert.equal(r.b, true); assert.equal(r.tabs.length, 4);
-});
+}, { now: lundi });
 test('reprise des anciennes pages : poids, mode sans ancrage, semaine', async p => {
   const r = await p.run(() => ({ w: data('weights'), c: $q('[data-wt="b-curl-barre"]') && 1, a: data('anchor'), n: (tap('[data-tab="1"]'), txt('#weekNo')), l: txt('#list') }));
   assert.equal(r.w['b-dev-militaire'], 30); assert.equal(r.w['b-rowing'], 22); assert.equal(r.w['b-triceps-nuque'], 20); 
@@ -63,7 +65,7 @@ test('séance en pause : retrouvée après fermeture, même en changeant de prog
   await p.go('accueil.html');
   const r = await p.run(async () => { const a = txt('#tS'); tap('#go'); await pause(100); return [a, $q('#pageIn h2').textContent, $q('#rT').textContent, txt('#progName')]; });
   assert.match(r[0], /Séance en pause/); assert.equal(r[1], 'Développé poitrine SmartPress'); assert.match(r[2], /Ensuite, série 2/);
-});
+}, { now: lundi });
 test('repas : recherche, noms piégés, ajout rapide, objectif', async p => {
   const r = await p.run(async () => {
     const o = {}; tap('[data-act="fgoal"]'); type('#box .weight input', '2200'); type('#gp', '140'); tap('[data-act="fgoalSave"]'); await pause(250); o.goal = txt('#tF');
@@ -258,12 +260,12 @@ test('hors ligne : l\'appli s\'ouvre quand même', async (p, b) => {
   await p.run(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await pause(50); await pause(300); });
   b.net.down = true;
   try { await p.go('accueil.html'); assert.match(await p.run(() => txt('#go')), /Commencer la séance/); assert.match(await p.run(async () => { tap('[data-act="eat"]'); await pause(900); type('#fq', 'babybel'); await pause(1200); return txt('#fRes'); }), /Produits du commerce .*Babybel/i); await p.go('barre.html'); await sleep(900); assert.match(await p.run(() => txt('#go')), /Commencer la séance/); } finally { b.net.down = false; }
-});
+}, { now: lundi });
 test('anciennes adresses : ouvrent l\'appli, et les Réglages n\'en parlent plus', async p => {
   for (const u of ['index.html', 'barre.html']) { await p.go(u); await sleep(700); assert.equal(await p.run(() => location.pathname.split('/').pop()), 'accueil.html'); assert.match(await p.run(() => txt('#go')), /Commencer la séance/); }
   const r = await p.run(() => { const o = []; for (const c of [null, { u: 'https://sport.exemple.invalid', c: '0'.repeat(24), dev: '00000000', on: Date.now(), at: Date.now(), h: '', err: 0 }]) { if (c) localStorage.sport_cloud = JSON.stringify(c); tap('[data-act="cfg"]'); o.push([...document.querySelectorAll('#boxIn .opts b')].map(x => x.textContent)); $q('#box').close(); } return o; });
   assert.deepEqual(r, [['Programme', 'Objectif de calories', "Objectif d'eau", 'Sauvegarde automatique', 'Enregistrer un fichier', 'Restaurer une sauvegarde'], ['Programme', 'Objectif de calories', "Objectif d'eau", 'Sauvegarde automatique']]);
-});
+}, { now: lundi });
 
 const rich = () => {
   const log = [], body = [], food = {}, water = {};
@@ -286,7 +288,7 @@ test('câble : posé sur le bouton, les cinq fils, la courbe, le repos', async p
   await p.run(() => { tap('[data-tab="3"]'); tap('[data-view="1"]'); }); await sleep(1500);
   const c = await p.run(() => { const e = $q('#bwC'), r = e.getBoundingClientRect(), l = e._c.line[e._c.line.length - 1]; return [r.left + 3 + (r.width - 60) * l[0], r.top + 18 + (r.height - 56) * l[1]]; }); assert.ok(await p.run(glow, ...c) > 200);
   await p.run(async () => { tap('[data-tab="0"]'); await pause(400); tap('#go'); await pause(400); tap('#main'); }); await sleep(1500); assert.ok(await at('#wave', 0.05, 0.5) + await at('#wave', 0.05, 0.5, 10) + await at('#wave', 0.05, 0.5, -10) > 60);
-}, { seed: rich() });
+}, { now: lundi, seed: rich() });
 test('séance : on peut aller voir ses repas pendant le repos, le chrono suit', async p => {
   const r = await p.run(async () => {
     const o = {}; tap('#go'); await pause(400); tap('#main'); await pause(400); tap('[data-tab="2"]'); o.live = $q('#live').classList.contains('on'); o.tab = txt('#sea'); o.meals = !$q('#home').inert;
@@ -294,18 +296,37 @@ test('séance : on peut aller voir ses repas pendant le repos, le chrono suit', 
     tap('[data-tab="0"]'); o.go = txt('#go'); tap('#go'); o.back = [$q('#live').classList.contains('on'), $q('#live').getAttribute('data-phase'), $q('[data-tab="1"]').getAttribute('aria-current')]; o.n = data('live').set; return o;
   });
   assert.equal(r.live, false); assert.match(r.tab, /^[01]:\d\d$/); assert.notEqual(r.tab, r.tab2); assert.equal(r.meals, true); assert.equal(r.go, 'Reprendre la séance'); assert.equal(r.back[0], true); assert.equal(r.back[1], 'rest'); assert.ok(r.back[2]); assert.equal(r.n, 2);
-});
+}, { now: lundi });
 test('câble : revient si l\'iPhone reprend la puce graphique, et marche sans elle', async (p, b) => {
   await sleep(1300); const at = q => q.run(() => { const r = $q('#go').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 1]; });
   await p.run(async () => { $q('#cable').getContext('webgl').getExtension('WEBGL_lose_context').loseContext(); await pause(200); document.dispatchEvent(new Event('visibilitychange')); }); await sleep(1300);
   assert.ok(await p.run(glow, ...await at(p)) > 60);
-  const q = await b.page({ init: "const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(k, o) { return k === 'webgl' ? null : g.call(this, k, o); };" }); await sleep(1300);
+  const q = await b.page({ now: lundi, init: "const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(k, o) { return k === 'webgl' ? null : g.call(this, k, o); };" }); await sleep(1300);
   const [x, y] = await at(q); assert.ok(await q.run((x, y) => { const c = $q('#cable'), r = c.getBoundingClientRect(), k = c.width / r.width; return Math.max(...c.getContext('2d').getImageData((x - r.left) * k - 4, (y - r.top) * k - 4, 9, 9).data.filter((v, i) => i % 4 === 3)); }, x, y) > 60); assert.deepEqual(q.errors, []); await q.close();
-});
+}, { now: lundi });
+test('jours sans séance : repos, et le bon prochain jour', async (p, b) => {
+  const see = async (now, seed = {}) => { const q = await b.page({ now, seed }); const r = await q.run(() => [txt('#tS'), $q('#go').hidden ? '' : txt('#go')]); assert.deepEqual(q.errors, []); await q.close(); return r; };
+  const L = (d, n) => ({ d, p: 'salle', day: n, total: 1800, ex: {}, s: {} }), salle = { sport_prog: '"salle"' }, tout = { ...salle, sport_log: [L('2026-12-21', 0), L('2026-12-22', 1), L('2026-12-24', 2), L('2026-12-25', 3)] };
+  assert.deepEqual(await see('2026-12-26T18:42:00', salle), ['Repos Prochaine séance lundi : Pecs, épaules et triceps', 'Faire une séance quand même']);
+  assert.deepEqual(await see('2026-12-23T10:00:00', { ...salle, sport_log: tout.sport_log.slice(0, 2) }), ['Repos Prochaine séance demain : Dos et biceps', 'Faire une séance quand même']);
+  assert.deepEqual(await see('2026-12-27T10:00:00', tout), ['Repos Semaine bouclée. Prochaine séance demain : Pecs, épaules et triceps', '']);
+  const fait = await see('2026-12-25T20:00:00', tout); assert.match(fait[0], /Séance faite Jambes, bras et gainage .*Semaine bouclée\. Prochaine séance lundi : Pecs/); assert.equal(fait[1], '');
+  assert.match((await see('2026-12-24T10:00:00', { ...salle, sport_log: tout.sport_log.slice(0, 2) }))[0], /séance 3 sur 4 Dos et biceps/);
+  await p.run(() => tap('#go')); assert.equal(await p.run(() => txt('#dayTitle')), 'Pecs, épaules et triceps');
+}, { now: '2026-12-26T18:42:00', seed: { sport_prog: '"salle"' } });
+test('lancement sur iPhone : le bas est à sa place, et le câble suit la correction de l\'écran', async p => {
+  const size = h => p.S('Emulation.setDeviceMetricsOverride', { width: 393, height: h, screenWidth: 393, screenHeight: 852, deviceScaleFactor: 2, mobile: true });
+  const see = () => p.run(() => { const r = s => $q(s).getBoundingClientRect(); return [r('#go').top, r('.tabs').bottom, r('#cable').height]; });
+  await size(793); await p.go('accueil.html'); await sleep(1300); const a = await see();
+  await size(852); await sleep(700); const c = await see(); assert.deepEqual(a.slice(0, 2), c.slice(0, 2)); assert.ok(a[2] >= 852);
+  for (const x of [0.5, 0.2]) assert.ok(await p.run(glow, 393 * x, c[0] + 1) > 60, 'câble sur le bouton');
+  await p.run(() => { document.querySelector('.dock').style.transition = 'none'; $q('#dockH').style.bottom = '60px'; }); await sleep(400); // un décalage que personne n'annonce
+  assert.ok(await p.run(glow, 196, c[0] - 59) > 60, 'le câble suit le bouton');
+}, { now: lundi, init: "Object.defineProperty(navigator, 'standalone', { value: true }); addEventListener('resize', e => e.stopImmediatePropagation(), true);" });
 test('repos fini pendant qu\'on est ailleurs : le chrono sonne et la série suivante attend', async p => {
   const r = await p.run(async () => { tap('#go'); await pause(400); tap('#main'); await pause(100); tap('[data-tab="2"]'); const now = Date.now; Date.now = () => now() + 61000; await pause(700); const o = [txt('#sea'), $q('#live').classList.contains('on'), data('live').phase]; tap('[data-tab="1"]'); await pause(400); return [...o, txt('#sets')]; });
   assert.deepEqual(r, ['En cours', false, 'work', 'Série 2 sur 3, 10 reps']);
-});
+}, { now: lundi });
 test('progrès : un exo ouvert devient une courbe, lue au doigt et au clavier', async p => {
   await p.run(() => { tap('[data-tab="3"]'); const d = [...document.querySelectorAll('#days2 [data-day2]')]; for (const x of d) { x.click(); if ($q('#exos [data-id="b-dev-militaire"]')) break; } tap('#exos [data-id="b-dev-militaire"]'); }); await sleep(900);
   const [t, x, y] = await p.run(() => { const r = $q('#fg0').getBoundingClientRect(); return [txt('#pT'), r.left + 6, r.top + 100]; }); assert.equal(t, 'Développé militaire');
