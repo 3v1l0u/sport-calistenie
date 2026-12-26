@@ -359,6 +359,25 @@ test('pas automatiques : code à part, réception, et pas de double compte', asy
     await p.run(async () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="pas"]'); type('#box .weight input', '4000'); done(); tap('[data-act="pasSave"]'); await pause(200); }); assert.equal(nb(await p.run(() => txt('#tC'))), 'Cardio 4 512 sur 6 000 pas');
   } finally { await s.end(); }
 }, { calm: 1 });
+test('photo d\'étiquette : lue sur l\'appareil, bonne colonne, puis sans réseau', async (p, b) => {
+  const lire = (rows, angle = 0) => p.run(async (rows, angle) => {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1100; c.height = 1100; x.fillStyle = '#e9e2d0'; x.fillRect(0, 0, 1100, 1100); x.translate(550, 550); x.rotate(angle * Math.PI / 180); x.fillStyle = '#1b2a4a'; x.font = '34px Arial';
+    rows.forEach((r, i) => r.forEach((t, k) => x.fillText(t, [-480, 60, 290][k], -380 + i * 74)));
+    const f = new File([await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9))], 'e.jpg', { type: 'image/jpeg' }), d = new DataTransfer(); d.items.add(f);
+    for (const i of ['nK', 'np', 'nc', 'nf']) $q('#' + i).value = ''; $q('#nP').files = d.files; $q('#nP').dispatchEvent(new Event('change', { bubbles: true }));
+    for (let i = 0; i < 500 && /…$|%$/.test(txt('#nPs')); i++) await pause(50); return [txt('#nPs').split('.')[0], ...['nK', 'np', 'nc', 'nf'].map(i => $q('#' + i).value)];
+  }, rows, angle);
+  const T = [['', 'Par pot', 'Pour 100 g'], ['Énergie', '76 kcal', '61 kcal'], ['Matières grasses', '4,0 g', '3,2 g'], ['dont acides gras saturés', '2,6 g', '2,1 g'], ['Glucides', '5,9 g', '4,7 g'], ['dont sucres', '5,9 g', '4,7 g'], ['Protéines', '4,4 g', '3,5 g'], ['Sel', '0,13 g', '0,10 g']];
+  await p.run(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await pause(50); tap('[data-act="eat"]'); await pause(300); tap('[data-act="fnew"]'); });
+  assert.deepEqual(await lire(T, -4), ['Valeurs lues', '61', '3,5', '4,7', '3,2']);
+  b.net.down = true;
+  try {
+    assert.deepEqual(await lire(T.map(r => [r[0], r[2]]), 90), ['Valeurs lues', '61', '3,5', '4,7', '3,2']);
+    assert.deepEqual(await lire(T.map(r => [r[0], r[0] === 'Protéines' ? '' : r[2]])), ['À compléter : protéines', '61', '', '4,7', '3,2'], 'jamais une valeur devinée');
+    assert.deepEqual(await lire([['Bonjour']]), ['Rien de lisible', '', '', '', '']);
+    await p.run(async () => { $q('#nN').value = 'Yaourt'; $q('#nK').value = '61'; tap('[data-act="fmake"]'); }); assert.equal(await p.run(() => data('own')[0].k), 61);
+  } finally { b.net.down = false; }
+});
 test('lancement sur iPhone : le bas est à sa place, et le câble suit la correction de l\'écran', async p => {
   const size = h => p.S('Emulation.setDeviceMetricsOverride', { width: 393, height: h, screenWidth: 393, screenHeight: 852, deviceScaleFactor: 2, mobile: true });
   const see = () => p.run(() => { const r = s => $q(s).getBoundingClientRect(); return [r('#go').top, r('.tabs').bottom, r('#cable').height]; });
@@ -447,7 +466,7 @@ const play = async t => {
   catch (e) { ko++; console.log('✗', n, '\n    ', String(e.message).slice(0, 2500).replace(/\n/g, '\n     ')); }
   finally { if (p) await p.close().catch(() => {}); }
 };
-const solo = T.filter(t => /hors ligne/.test(t[0])), rest = T.filter(t => !solo.includes(t)); // couper le serveur gênerait les autres
+const solo = T.filter(t => /hors ligne|sans réseau/.test(t[0])), rest = T.filter(t => !solo.includes(t)); // couper le serveur gênerait les autres
 await Promise.all(Array.from({ length: Math.max(3, Math.min(8, Math.floor(cpus().length / 2))) }, async () => { for (let t; (t = rest.shift());) await play(t); }));
 for (const t of solo) await play(t);
 await b.close(); rmSync(cam, { force: true });

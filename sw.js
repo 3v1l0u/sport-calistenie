@@ -3,7 +3,8 @@
    Le reste : copie locale tout de suite, rafraîchie en arrière-plan.
    Les autres sites (Open Food Facts) ne passent pas par ici : rien d'eux n'est stocké.
    À chaque mise en ligne : augmenter le numéro de CACHE. */
-var CACHE = 'sport-v48';
+var CACHE = 'sport-v49';
+var LECTURE = 'lecture-1';
 var ASSETS = ['accueil.html', 'index.html', 'barre.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function(e) {
@@ -16,13 +17,18 @@ self.addEventListener('install', function(e) {
 
 self.addEventListener('activate', function(e) {
   e.waitUntil(caches.keys().then(function(keys) {
-    return Promise.all(keys.map(function(k) { return k !== CACHE && k.indexOf('sport-') === 0 ? caches.delete(k) : null; }));
+    return Promise.all(keys.map(function(k) { return k !== CACHE && k !== LECTURE && /^(sport|lecture)-/.test(k) ? caches.delete(k) : null; }));
   }).then(function() { return self.clients.claim(); }));
 });
 
 self.addEventListener('fetch', function(e) {
   var req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // Lecteur d'étiquettes (28 Mo) : gardé à part, il ne se retélécharge pas à chaque mise à jour. Changer LECTURE si ses fichiers changent.
+  if (/\/lecture\//.test(req.url)) {
+    e.respondWith(caches.open(LECTURE).then(function(c) { return c.match(req.url).then(function(r) { return r || fetch(req).then(function(n) { if (n.ok) e.waitUntil(c.put(req.url, n.clone())); return n; }); }); }));
+    return;
+  }
   var page = req.mode === 'navigate';
   var net = fetch(page ? new Request(req.url, { cache: 'no-cache' }) : req).then(function(res) {
     if (res.ok) { var copy = res.clone(); e.waitUntil(caches.open(CACHE).then(function(c) { return c.put(req, copy); })); }

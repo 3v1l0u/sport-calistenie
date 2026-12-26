@@ -1,0 +1,7 @@
+det.onnx, rec.onnx, dict.json : PP-OCRv5 mobile et latin PP-OCRv5 mobile, PaddlePaddle, licence Apache 2.0
+https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx
+https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx
+https://www.apache.org/licenses/LICENSE-2.0
+
+ort.wasm.min.mjs, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm : ONNX Runtime Web 1.31.1, Microsoft, licence MIT
+https://github.com/microsoft/onnxruntime/blob/main/LICENSE

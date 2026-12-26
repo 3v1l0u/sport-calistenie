@@ -343,6 +343,7 @@
   .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -8px 0 24px; }
   .star.on .i { fill: var(--accent); color: var(--accent); }
   .chro { margin: 18px 0 26px; text-align: center; } .chro span { display: block; font-size: 15px; color: var(--ink2); } .chro b { font-size: 42px; font-weight: 660; letter-spacing: -0.034em; }
+  .snap { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; cursor: pointer; } .snap input { position: absolute; width: 1px; height: 1px; opacity: 0; } .snap:focus-within { outline: 2px solid #a5e2ff; }
   .cpy { font-style: normal; font-size: 15px; font-weight: 600; color: #8fd9ff; }
   .todo { margin: 8px 0 24px; padding-left: 22px; list-style: decimal; } .todo li { margin-bottom: 12px; padding-left: 4px; line-height: 1.4; color: var(--ink2); }
   .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; margin: 0 0 24px; }
@@ -4754,7 +4755,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     b.disabled = true;
     askCloud(c, 'sauvegarde/' + b.getAttribute('data-v')).then(function(j) { if ($('boxIn').firstChild === title && $('box').open) offer(j); }, function(e) { b.disabled = false; toast(why(e.s), 'x'); });
   }
-  document.addEventListener('change', function(ev) { if (ev.target.id === 'bkFile' && ev.target.files[0]) readBackup(ev.target.files[0]); });
+  document.addEventListener('change', function(ev) { if (ev.target.id === 'bkFile' && ev.target.files[0]) readBackup(ev.target.files[0]); if (ev.target.id === 'nP' && ev.target.files[0]) { readLabel(ev.target.files[0]); ev.target.value = ''; } });
 
   /* ══ CARDIO ══ Total du jour = pas comptés par Santé + vélo ou marche sans téléphone, convertis en pas.
      Une journée : { s: reçu de Santé, h: recopié à la main, l: [{ k: activité, m: minutes }] } */
@@ -5475,9 +5476,46 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function newSheet(o) {
     var q = $('fq').value.trim(), code = /^\d{8,14}$/.test(q) ? q : '';
     editing = o || null; o = o || { n: /^\d+$/.test(q) ? '' : q, code: code };
-    sheet('<h2>' + (editing ? 'Modifier l\'aliment' : 'Créer un aliment') + '</h2><p style="margin-bottom:16px">Recopie l\'étiquette, valeurs pour 100 g ou 100 ml.</p><div class="fields">' + field('nN', 'Aliment', 1, 'Ex. : gâteau de mamie', o.n) + field('nB', 'Marque', 1, 'Facultatif', o.b) + field('nK', 'Calories (kcal)', 1, '0', o.k === undefined ? '' : kg(o.k)) +
+    sheet('<h2>' + (editing ? 'Modifier l\'aliment' : 'Créer un aliment') + '</h2><label class="alt tap snap">' + icon('scan') + 'Photo de l\'étiquette<input type="file" id="nP" accept="image/*"></label><p id="nPs" role="status" style="margin:10px 0 18px">Ou recopie les valeurs pour 100 g ou 100 ml.</p><div class="fields">' + field('nN', 'Aliment', 1, 'Ex. : gâteau de mamie', o.n) + field('nB', 'Marque', 1, 'Facultatif', o.b) + field('nK', 'Calories (kcal)', 1, '0', o.k === undefined ? '' : kg(o.k)) +
       MAC.map(function(m) { return field('n' + m[0], m[1], 0, '0 g', o[m[0]] ? kg(o[m[0]]) : ''); }).join('') + field('nS', 'Poids d\'une portion, en grammes', 1, 'Facultatif', o.s ? o.s[1] : '') + field('nE', 'Code-barres', 1, 'Facultatif', o.code) +
       '</div><button type="button" class="main tap" data-act="fmake">' + (editing ? 'Enregistrer' : 'Continuer') + '</button>' + (editing ? '<button type="button" class="alt tap drop" data-act="odel">Supprimer l\'aliment</button>' : ''));
+  }
+  /* Photo de l'étiquette : lue sur le téléphone (dossier lecture/), la photo ne part nulle part. Le lecteur se télécharge à la première photo. */
+  var reader = null;
+  function stopRead() { if (reader) { reader.terminate(); reader = null; } }
+  function readLabel(file) {
+    var say = $('nPs'), url = URL.createObjectURL(file), img = new Image();
+    function tell(t) { if (say.isConnected) say.textContent = t; }
+    function fail(t) { stopRead(); tell(t); }
+    stopRead(); tell('Lecture de l\'étiquette…');
+    img.onerror = function() { URL.revokeObjectURL(url); fail('Cette photo ne s\'ouvre pas. Reprends-la.'); };
+    img.onload = function() {
+      var k = Math.min(1, 2016 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'), x, d, w;
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      if (!say.isConnected) return;
+      try { d = x.getImageData(0, 0, c.width, c.height); w = reader = new Worker('lecture/travail.mjs', { type: 'module' }); } catch(e) { fail('La lecture ne marche pas sur ce téléphone. Recopie les valeurs.'); return; }
+      c.width = c.height = 0;
+      var t0 = Date.now();
+      w.onerror = function() { if (reader === w) fail(navigator.onLine ? 'La lecture n\'a pas marché. Réessaie, ou recopie les valeurs.' : 'Il faut du réseau la première fois, pour télécharger le lecteur.'); };
+      w.onmessage = function(ev) {
+        var m = ev.data;
+        if (reader !== w) return;
+        if (!say.isConnected) { stopRead(); return; }
+        if (m.part !== undefined) { if (Date.now() - t0 > 1500) tell('Téléchargement du lecteur, une seule fois : ' + Math.round(m.part * 100) + ' %'); }
+        else if (m.lit) tell('Lecture de l\'étiquette…');
+        else if (m.rate) w.onerror();
+        else { stopRead(); fillLabel(m.v, tell); }
+      };
+      w.postMessage({ W: d.width, H: d.height, im: d.data }, [d.data.buffer]);
+    };
+    img.src = url;
+  }
+  function fillLabel(v, tell) {
+    var no = [], l = [['nK', v && v.k, 'calories']].concat(MAC.map(function(m) { return ['n' + m[0], v && v[{ p: 'p', c: 'g', f: 'l' }[m[0]]], m[1].toLowerCase()]; }));
+    l.forEach(function(x) { if (x[1] === null || x[1] === undefined) no.push(x[2]); else $(x[0]).value = kg(x[1]); });
+    haptic();
+    tell(no.length === 4 ? 'Rien de lisible. Cadre seulement le tableau, bien à plat et sans reflet.' : no.length ? 'À compléter : ' + no.join(', ') + '. Vérifie aussi le reste.' : v.sur ? 'Valeurs lues. Jette un œil avant d\'enregistrer.' : 'Le total ne colle pas avec les calories : vérifie chaque valeur.');
   }
   function makeFood() {
     var n = $('nN').value.trim(), k = toNum($('nK').value), sv = toNum($('nS').value), l = get(K.own, []), code = $('nE').value.replace(/\D/g, ''), f;
