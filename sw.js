@@ -3,7 +3,7 @@
    Le reste : copie locale tout de suite, rafraîchie en arrière-plan.
    Les autres sites (Open Food Facts) ne passent pas par ici : rien d'eux n'est stocké.
    À chaque mise en ligne : augmenter le numéro de CACHE. */
-var CACHE = 'sport-v46';
+var CACHE = 'sport-v47';
 var ASSETS = ['accueil.html', 'index.html', 'barre.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function(e) {

@@ -314,6 +314,26 @@ test('jours sans séance : repos, et le bon prochain jour', async (p, b) => {
   assert.match((await see('2026-12-24T10:00:00', { ...salle, sport_log: tout.sport_log.slice(0, 2) }))[0], /séance 3 sur 4 Dos et biceps/);
   await p.run(() => tap('#go')); assert.equal(await p.run(() => txt('#dayTitle')), 'Pecs, épaules et triceps');
 }, { now: '2026-12-26T18:42:00', seed: { sport_prog: '"salle"' } });
+test('jour de repos : la ligne respire, se tire au doigt, et s\'arrête si les animations sont réduites', async p => {
+  const y = () => p.run(() => { const c = $q('#cable'), g = c.getContext('webgl'), r = $q('#fgT').getBoundingClientRect(), q = c.getBoundingClientRect(), k = c.width / q.width, h = Math.round(300 * k), d = new Uint8Array(h * 4); g.readPixels(Math.round(120 * k), c.height - Math.round((r.top - 90 - q.top) * k) - h, 1, h, g.RGBA, g.UNSIGNED_BYTE, d); let s = 0, n = 0; for (let i = 0; i < h; i++) if (d[i * 4 + 3] > 150) { s += (h - i) / k; n++; } return n ? s / n : -1; });
+  await sleep(7500); const a = []; for (let i = 0; i < 8; i++) { a.push(await y()); await sleep(300); } assert.ok(Math.min(...a) > 0); assert.ok(Math.max(...a) - Math.min(...a) > 3, a.join());
+  const c = await p.run(() => { const r = $q('#fgT').getBoundingClientRect(); return r.top + r.height / 2; }), b0 = await y();
+  await p.S('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: c }] }); for (let i = 1; i < 8; i++) { await p.S('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 120, y: c + i * 9 }] }); await sleep(16); }
+  await sleep(80); assert.ok(await y() - b0 > 25); await p.S('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await p.S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await sleep(1500); const f = await y(); await sleep(600); assert.equal(await y(), f);
+}, { now: '2026-12-26T18:42:00', seed: { sport_prog: '"salle"' } });
+test('glisser : change d\'onglet, ou de jour sur la rangée des jours, sans gêner le reste', async p => {
+  const T = (type, touchPoints) => p.S('Input.dispatchTouchEvent', { type, touchPoints });
+  const go = async (sel, dx, dy = 0) => { const [x, y] = await p.run(s => { const r = (typeof s === 'string' ? $q(s) : 0).getBoundingClientRect(); return [r.left + r.width / 2, r.top + Math.min(r.height / 2, 300)]; }, sel); const x0 = Math.max(60, Math.min(330, x - dx / 2)); await T('touchStart', [{ x: x0, y }]); for (let i = 1; i < 9; i++) { await T('touchMove', [{ x: x0 + dx * i / 8, y: y + dy * i / 8 }]); await sleep(16); } await T('touchEnd', []); await sleep(450); return p.run(() => [...document.querySelectorAll('.tabs button')].findIndex(b => b.getAttribute('aria-current'))); };
+  assert.equal(await go('#tDate', 200), 0); assert.equal(await go('#tDate', -200), 1);
+  assert.equal(await go('#days', -200), 1); assert.equal(await p.run(() => $q('#days [aria-pressed="true"]').getAttribute('data-day')), '1');
+  assert.equal(await go('#list li:nth-child(3)', -200), 2); assert.equal(await go('[data-lane="1"]', -200), 3); assert.equal(await p.run(() => $q('[data-lane="1"]').getAttribute('aria-pressed')), 'false');
+  assert.equal(await go('#pT', -200), 3); await p.run(() => { tap('[data-view="1"]'); }); await sleep(200); assert.equal(await go('#bwC', 200), 3, 'la courbe garde son geste');
+  assert.equal(await go('#pT', 40, 150), 3, 'défiler ne change pas d\'onglet'); assert.equal(await go('#pT', 200), 2);
+  await sleep(900); const [x, y] = await p.run(() => { const b = $q('[data-lane="0"]'), r = b.getBoundingClientRect(); return [r.left + r.width * b.getAttribute('data-p'), r.bottom - 1]; }); assert.ok(await p.run(glow, x, y) > 150, 'le câble arrive au bon endroit');
+  await p.run(async () => { tap('[data-tab="1"]'); tap('#go'); await pause(400); tap('#main'); await pause(300); }); assert.equal(await go('#wave', 150), 1); assert.equal(await go('#left', -200), 2); assert.equal(await go('#fSum', 200), 1); assert.equal(await p.run(() => $q('#live').getAttribute('data-phase')), 'rest');
+  await p.run(() => { tap('[data-tab="2"]'); tap('[data-act="eat"]'); }); await sleep(300); assert.equal(await go('#fRes', -200), 2);
+}, { now: lundi, w: 393, h: 852, seed: rich() });
 test('lancement sur iPhone : le bas est à sa place, et le câble suit la correction de l\'écran', async p => {
   const size = h => p.S('Emulation.setDeviceMetricsOverride', { width: 393, height: h, screenWidth: 393, screenHeight: 852, deviceScaleFactor: 2, mobile: true });
   const see = () => p.run(() => { const r = s => $q(s).getBoundingClientRect(); return [r('#go').top, r('.tabs').bottom, r('#cable').height]; });
@@ -339,7 +359,7 @@ test('câble : dort quand rien ne bouge, immobile si les animations sont réduit
   assert.ok(await n() > 5); await sleep(6500); assert.equal(await n(), 0);
   await p.run(() => tap('[data-tab="2"]')); assert.ok(await n() > 5);
   await p.S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await sleep(300); await p.run(() => tap('[data-tab="0"]')); await sleep(300); assert.equal(await n(), 0);
-});
+}, { now: lundi });
 
 // Lisibilité : rien ne déborde, cibles d'au moins 44 px, contraste d'au moins 4,5
 const audit = root => {
