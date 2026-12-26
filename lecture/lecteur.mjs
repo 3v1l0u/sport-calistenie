@@ -23,8 +23,8 @@ function Lecteur(det, rec, dict) {
     });
     return best;
   }
-  async function boxes(im, W, H, size) {
-    var k = Math.min(1, size / Math.max(W, H)), w = Math.max(32, Math.round(W * k / 32) * 32), h = Math.max(32, Math.round(H * k / 32) * 32), x = new Float32Array(3 * w * h);
+  async function boxes(im, W, H, size, up) {
+    var k = Math.min(up || 1, size / Math.max(W, H)), w = Math.max(32, Math.round(W * k / 32) * 32), h = Math.max(32, Math.round(H * k / 32) * 32), x = new Float32Array(3 * w * h);
     crop(im, W, H, 0, 0, W / w, 0, 0, H / h, w, h, x, 0, { w: w, h: h }, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]);
     var p = await det(x, h, w), seen = new Uint8Array(w * h), out = [], st = new Int32Array(w * h);
     for (var i = 0; i < w * h; i++) {
@@ -42,6 +42,22 @@ function Lecteur(det, rec, dict) {
     }
     return out;
   }
+  // Une passe de lecture. key : où ranger le texte ; wide : étirement, pour relire sous un autre angle
+  async function pass(im, W, H, l, ids, key, wide, trim) {
+    for (var at = 0; at < ids.length;) {
+      var g = ids.slice(at, at + 6), bw = function(i) { return l[i].w - trim * l[i].h; }, cw = g.map(function(i) { return Math.max(16, Math.min(2400, Math.round(48 * wide * bw(i) / l[i].h))); }), w = Math.max(320, Math.ceil(Math.max.apply(0, cw) / 32) * 32);
+      if (w > 960) { g = g.slice(0, 1); cw = cw.slice(0, 1); w = Math.max(320, Math.ceil(cw[0] / 32) * 32); }
+      var x = new Float32Array(g.length * 3 * 48 * w); at += g.length;
+      g.forEach(function(i, n) { var b = l[i], B = bw(i), c = Math.cos(b.a), s = Math.sin(b.a), kx = B / cw[n], ky = b.h / 48; crop(im, W, H, b.x - c * B / 2 + s * b.h / 2, b.y - s * B / 2 - c * b.h / 2, c * kx, s * kx, -s * ky, c * ky, cw[n], 48, x, n * 3 * 48 * w, { w: w, h: 48 }, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]); });
+      var r = await rec(x, g.length, w), T = r.dims[1], C = r.dims[2];
+      g.forEach(function(i, n) {
+        var last = 0, t = '', pos = [], sc = 0;
+        for (var k = 0; k < T; k++) { var o = (n * T + k) * C, m = 0; for (var q = 1; q < C; q++) if (r.data[o + q] > r.data[o + m]) m = q; if (m && m !== last) { var ch = m <= dict.length ? dict[m - 1] : ' '; t += ch; for (var e = 0; e < ch.length; e++) pos.push((k + 0.5) / T * w / cw[n]); sc += r.data[o + m]; } last = m; }
+        sc = t ? sc / t.length : 0;
+        if (key === 't') { l[i].t = t; l[i].pos = pos; l[i].s = sc; } else if (sc > 0.5) l[i][key] = t;
+      });
+    }
+  }
   // assez(l) : appelé après les zones courtes, qui portent presque toujours tout le tableau. S'il répond oui, on s'arrête là.
   async function read(im, W, H, l, assez) {
     // Très longues lignes (étiquettes en vingt langues) : on ne lit que les deux bouts, le nom au début et la valeur à la fin
@@ -50,24 +66,8 @@ function Lecteur(det, rec, dict) {
       [-1, 1].forEach(function(z) { var w = b.h * 9, d = z * (b.w - w) / 2; o.push({ x: b.x + Math.cos(b.a) * d, y: b.y + Math.sin(b.a) * d, w: w, h: b.h, a: b.a }); });
       return o;
     }, []);
-    // Une passe de lecture. key : où ranger le texte ; wide : étirement, pour relire sous un autre angle
-    async function pass(ids, key, wide, trim) {
-      for (var at = 0; at < ids.length;) {
-        var g = ids.slice(at, at + 6), bw = function(i) { return l[i].w - trim * l[i].h; }, cw = g.map(function(i) { return Math.max(16, Math.min(2400, Math.round(48 * wide * bw(i) / l[i].h))); }), w = Math.max(320, Math.ceil(Math.max.apply(0, cw) / 32) * 32);
-        if (w > 960) { g = g.slice(0, 1); cw = cw.slice(0, 1); w = Math.max(320, Math.ceil(cw[0] / 32) * 32); }
-        var x = new Float32Array(g.length * 3 * 48 * w); at += g.length;
-        g.forEach(function(i, n) { var b = l[i], B = bw(i), c = Math.cos(b.a), s = Math.sin(b.a), kx = B / cw[n], ky = b.h / 48; crop(im, W, H, b.x - c * B / 2 + s * b.h / 2, b.y - s * B / 2 - c * b.h / 2, c * kx, s * kx, -s * ky, c * ky, cw[n], 48, x, n * 3 * 48 * w, { w: w, h: 48 }, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]); });
-        var r = await rec(x, g.length, w), T = r.dims[1], C = r.dims[2];
-        g.forEach(function(i, n) {
-          var last = 0, t = '', pos = [], sc = 0;
-          for (var k = 0; k < T; k++) { var o = (n * T + k) * C, m = 0; for (var q = 1; q < C; q++) if (r.data[o + q] > r.data[o + m]) m = q; if (m && m !== last) { var ch = m <= dict.length ? dict[m - 1] : ' '; t += ch; for (var e = 0; e < ch.length; e++) pos.push((k + 0.5) / T * w / cw[n]); sc += r.data[o + m]; } last = m; }
-          sc = t ? sc / t.length : 0;
-          if (key === 't') { l[i].t = t; l[i].pos = pos; l[i].s = sc; } else if (sc > 0.5) l[i][key] = t;
-        });
-      }
-    }
     // Les chiffres sont lus deux fois : une virgule qui saute change tout (7,4 devient 74)
-    async function both(ids) { await pass(ids, 't', 1, 0); await pass(ids.filter(function(i) { return good(l[i]) && /\d/.test(l[i].t); }), 't2', 1.25, 0.2); }
+    async function both(ids) { await pass(im, W, H, l, ids, 't', 1, 0); await pass(im, W, H, l, ids.filter(function(i) { return good(l[i]) && /\d/.test(l[i].t); }), 't2', 1.25, 0.2); }
     var order = l.map(function(b, i) { return i; }).sort(function(a, b) { return l[a].w / l[a].h - l[b].w / l[b].h; }), cut = order.filter(function(i) { return l[i].w / l[i].h <= 8; }).length;
     await both(order.slice(0, cut));
     if (!assez || !assez(l.filter(good))) await both(order.slice(cut));
@@ -86,6 +86,7 @@ function lus(v, u, c) {
   var g = u === 'g' || u === 'q', o = [];
   if (+v <= 100) o.push([+v, c + (g || !/9$/.test(v) ? 0 : 0.35)]);
   if (!g && /\d9$/.test(v)) o.push([+v.slice(0, -1), c + 0.05]); // « 78 g » lu « 789 »
+  if (!g && /^\d\.\d9$/.test(v)) o.push([+v.slice(0, -1), c]); // « 7,4 g » lu « 7,49 »
   if (/^\d\d$/.test(v)) o.push([+(v[0] + '.' + v[1]), c + 0.7]); // virgule perdue
   if (/^\d\.\d$/.test(v)) o.push([+v.replace('.', ''), c + 1.1]); // virgule inventée
   if (!g && /^\d\d9$/.test(v)) o.push([+(v[0] + '.' + v[1]), c + 0.75]);
@@ -102,7 +103,7 @@ function Valeurs(l) {
   l.forEach(function(b) {
     var t = plat(b.t), c = Math.cos(b.a), s = Math.sin(b.a), pos = b.t.length === t.length ? b.pos : null;
     t = unite(t);
-    var two = b.t2 ? nombres(unite(plat(b.t2))) : null, one = nombres(t), nth = -1;
+    var one = nombres(t), nth = -1, others = [b.t2].filter(Boolean).map(function(x) { return nombres(unite(plat(x))); }).filter(function(x) { return x.length === one.length; });
     lines.push({ o: at(0, 1), t: t });
     function at(k, n) { var p = pos ? (pos[k] + pos[Math.min(pos.length - 1, k + n - 1)]) / 2 : (k + n / 2) / t.length, d = (p - 0.5) * b.w, x = b.x + c * d, y = b.y + s * d; return { x: x * Math.cos(ang) + y * Math.sin(ang), y: y * Math.cos(ang) - x * Math.sin(ang), a: b.a - ang }; }
     var m = t.match(/(pour|per|par) ?100|100 ?(g|ml)/); if (m && t.length < 14) heads.push(at(m.index, m[0].length));
@@ -117,10 +118,15 @@ function Valeurs(l) {
       o.u = r[4] || ''; o.v = +v; o.id = nums.length; o.w = [];
       if (o.u === 'mg' || o.u === '%') continue;
       if (o.u !== 'kj' && o.u !== 'kca' && o.u !== 'kal') {
-        var z = two && two.length === one.length ? two[nth] : null, same = z && z.v === v;
-        lus(v, o.u, 0).forEach(add); if (z && !same) lus(z.v, z.u, 0).forEach(add);
-        // Lectures différentes : les deux restent en course, à égalité. Une seule lecture : un peu moins sûr.
-        o.w.forEach(function(w) { if (z && !same) w[1] += 0.25; else if (!z) w[1] += 0.1; });
+        var seen = [{ v: v, u: o.u }].concat(others.map(function(x) { return x[nth]; })), votes = {}, digits = function(x) { return x.replace('.', ''); };
+        seen.forEach(function(z) { votes[z.v] = (votes[z.v] || 0) + 1; });
+        seen.forEach(function(z) {
+          var c = seen.length < 2 ? 0.1 : votes[z.v] === seen.length ? 0 : 0.5 * (1 - votes[z.v] / seen.length);
+          // Une virgule se perd, elle ne s'invente presque jamais : vue deux fois avec les mêmes chiffres, elle l'emporte
+          var dot = Object.keys(votes).filter(function(y) { return y !== z.v && y.indexOf('.') > 0 && z.v.indexOf('.') < 0 && digits(y) === z.v; })[0];
+          if (dot) c += votes[dot] > 1 ? 0.7 : 0.1; else if (z.v.indexOf('.') > 0 && votes[z.v] > 1) c = Math.min(c, 0.05);
+          lus(z.v, z.u, c).forEach(add);
+        });
       }
       nums.push(o);
     }
@@ -130,6 +136,9 @@ function Valeurs(l) {
   nums.forEach(function(n) { if (n.u === 'kca' || n.u === 'kal') kc.push({ v: n.v, n: n, c: 0.3 }); });
   nums.forEach(function(j) { nums.forEach(function(k) { if (j !== k && j.v > 40 && k.v > 9 && k.v % 1 === 0 && j.u !== 'g' && k.u !== 'g' && Math.abs(j.v / k.v / 4.2 - 1) < 0.035 && Math.abs(j.y - k.y) < 2.5 * H) kc.push({ v: k.v, n: k, c: 0 }); }); });
   if (!kc.length) return null;
+  // Où est le tableau : les noms, les calories, et les chiffres rangés en dessous
+  var K0 = l.filter(function(b) { return /kca|kal/.test(plat(b.t)); }), zone = l.filter(function(b) { var t = plat(b.t); return K0.indexOf(b) >= 0 || (b.w < 16 * b.h && LAB.some(function(L) { return L[1].test(t); })) || (/\d/.test(t) && b.w < 8 * b.h && K0.some(function(k) { var dx = b.x - k.x, dy = b.y - k.y, y = dy * Math.cos(ang) - dx * Math.sin(ang), x = dx * Math.cos(ang) + dy * Math.sin(ang); return y > 0 && y < 16 * H && Math.abs(x) < 4 * H; })); });
+  if (zone.length < 4) zone = null; else zone.net = ['f', 'c', 'p'].every(function(k) { return labs.some(function(q) { return q.k === k; }); });
   // Deux colonnes (100 g et portion) : on suit celle qui s'appelle « 100 g ». Sans titre lisible, on ne tranche pas.
   var doubt = false;
   kc.forEach(function(a) { if (heads.length) a.c += Math.min(6, Math.min.apply(0, heads.map(function(h) { return Math.abs(h.x - a.n.x); })) / H * 0.6); else if (kc.some(function(b) { return Math.abs(b.v / a.v - 1) > 0.05 && Math.abs(b.n.y - a.n.y) < H; })) doubt = true; });
@@ -180,11 +189,11 @@ function Valeurs(l) {
   // Une valeur illisible : on rend le reste, jamais une valeur devinée
   if (!best || best.ecart > 0.12) {
     var solo = function(x, y) { return x && x.c < 0.8 && !(y && y.id === x.id) ? x.v : null; };
-    return { k: part.k, p: solo(part.p), g: solo(part.g), l: solo(part.l), sur: false };
+    return { k: part.k, p: solo(part.p), g: solo(part.g), l: solo(part.l), sur: false, zone: zone };
   }
   // Une autre réponse tient presque aussi bien : les cases où elles diffèrent restent vides
-  var out = { k: best.k, p: best.p, g: best.g, l: best.l, ecart: best.ecart }, flou = false;
-  Object.keys(sols).forEach(function(i) { var o = sols[i]; if (o === best || o.cost > best.cost + MARGE) return; ['k', 'p', 'g', 'l'].forEach(function(z) { if (o[z] !== best[z]) { out[z] = null; flou = true; } }); });
+  var out = { zone: zone, k: best.k, p: best.p, g: best.g, l: best.l, ecart: best.ecart }, flou = false;
+  Object.keys(sols).forEach(function(i) { var o = sols[i]; if (o === best || o.cost > best.cost + MARGE) return; ['k', 'p', 'g', 'l'].forEach(function(z) { if (Math.abs(o[z] - best[z]) > 0.1) { out[z] = null; flou = true; } }); });
   out.sur = best.ecart < 0.05 && best.gap < 0.045 && !doubt && !flou;
   return out;
 }
@@ -195,22 +204,40 @@ function tourne(p, z) { // quart de tour, z = 1 ou -1
   return { W: w, H: h, im: new Uint8ClampedArray(o.buffer) };
 }
 function plein(v) { return v ? [v.k, v.p, v.g, v.l].filter(function(x) { return x !== null && x !== undefined; }).length + (v.sur ? 9 : 0) : 0; }
-// Repérage moyen d'abord (moins de mémoire), plus fin seulement si le résultat n'est pas sûr
+// Le tableau seul, avec une marge : on le relit de plus près sans repasser sur tout l'emballage
+function decoupe(p, zone) {
+  if (!zone) return null;
+  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, m = 0;
+  zone.forEach(function(b) { var c = Math.abs(Math.cos(b.a)), s = Math.abs(Math.sin(b.a)), dx = (b.w * c + b.h * s) / 2, dy = (b.w * s + b.h * c) / 2; x0 = Math.min(x0, b.x - dx); x1 = Math.max(x1, b.x + dx); y0 = Math.min(y0, b.y - dy); y1 = Math.max(y1, b.y + dy); m = Math.max(m, b.h); });
+  x0 = Math.max(0, Math.floor(x0 - 2 * m)); y0 = Math.max(0, Math.floor(y0 - 2 * m)); x1 = Math.min(p.W, Math.ceil(x1 + 5 * m)); y1 = Math.min(p.H, Math.ceil(y1 + 2 * m));
+  var w = x1 - x0, h = y1 - y0, o = new Uint8ClampedArray(w * h * 4);
+  for (var y = 0; y < h; y++) o.set(p.im.subarray(((y + y0) * p.W + x0) * 4, ((y + y0) * p.W + x1) * 4), y * w * 4);
+  return { W: w, H: h, im: o };
+}
+// Une lecture suffit presque toujours. Au moindre doute, on relit le tableau seul, de près : plus court et plus sûr que de reprendre toute la photo.
+var LIMITE = 6000;
 async function etiquette(L, p) {
-  var best = null, from = p, order = null;
+  var best = null, from = p, order = null, t0 = Date.now();
   function sure(l) { var v = Valeurs(l); return !!v && v.sur; }
-  async function go(q, size) {
-    var b = await L.boxes(q.im, q.W, q.H, size);
+  function found(l) { var v = Valeurs(l); return !!v && (v.sur || !!v.zone && v.zone.net); }
+  function late() { return Date.now() - t0 > LIMITE; }
+  async function go(q, size, stop, up) {
+    var b = await L.boxes(q.im, q.W, q.H, size, up);
     if (!order) { // photo couchée : les lignes sont debout
       if (b.length < 5) { order = []; return; }
       var tall = b.filter(function(x) { return x.h > 1.6 * x.w; }).length, wide = b.filter(function(x) { return x.w > 1.6 * x.h; }).length;
       order = tall > wide ? [1, -1, 0] : [0, 1, -1]; if (order[0]) return;
     }
-    var v = Valeurs(await L.read(q.im, q.W, q.H, b, sure)); if (plein(v) > plein(best)) { best = v; from = q; }
+    var v = Valeurs(await L.read(q.im, q.W, q.H, b, stop)); if (plein(v) > plein(best)) { best = v; from = q; }
   }
-  await go(p, 1504);
-  for (var i = order[0] === 0 ? 1 : 0; i < order.length && plein(best) < 3; i++) await go(order[i] ? tourne(p, order[i]) : p, 1504);
-  if (order.length && !(best && best.sur)) await go(from, 2016);
-  return best;
+  await go(p, 1504, found);
+  // Tourner la photo n'a de sens que si rien n'a été reconnu
+  for (var i = order[0] === 0 ? 1 : 0; i < order.length && !best && !(i > 1 && late()); i++) await go(order[i] ? tourne(p, order[i]) : p, 1504, found);
+  if (order.length && !(best && best.sur) && !late()) {
+    var z = best && decoupe(from, best.zone);
+    if (z) await go(z, 2016, sure, 1.7); // agrandi : un chiffre noyé dans un reflet ressort mieux
+    else if (plein(best) < 3) await go(from, 2016, sure);
+  }
+  return best && { k: best.k, p: best.p, g: best.g, l: best.l, sur: best.sur };
 }
 export { Lecteur, Valeurs, etiquette };

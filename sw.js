@@ -3,7 +3,7 @@
    Le reste : copie locale tout de suite, rafraîchie en arrière-plan.
    Les autres sites (Open Food Facts) ne passent pas par ici : rien d'eux n'est stocké.
    À chaque mise en ligne : augmenter le numéro de CACHE. */
-var CACHE = 'sport-v50';
+var CACHE = 'sport-v51';
 var LECTURE = 'lecture-1';
 var ASSETS = ['accueil.html', 'index.html', 'barre.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
@@ -24,7 +24,7 @@ self.addEventListener('activate', function(e) {
 self.addEventListener('fetch', function(e) {
   var req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  // Lecteur d'étiquettes (28 Mo) : gardé à part, il ne se retélécharge pas à chaque mise à jour. Code du lecteur modifié : augmenter « ?2 » dans accueil.html et travail.mjs. Changer LECTURE retélécharge tout.
+  // Lecteur d'étiquettes (28 Mo) : gardé à part, il ne se retélécharge pas à chaque mise à jour. Code du lecteur modifié : augmenter « ?3 » dans accueil.html et travail.mjs. Changer LECTURE retélécharge tout.
   if (/\/lecture\//.test(req.url)) {
     e.respondWith(caches.open(LECTURE).then(function(c) { return c.match(req.url).then(function(r) { return r || fetch(req).then(function(n) { if (n.ok) e.waitUntil(c.put(req.url, n.clone())); return n; }); }); }));
     return;

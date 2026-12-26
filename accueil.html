@@ -5500,7 +5500,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
       c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
       x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
       if (!say.isConnected) return;
-      try { d = x.getImageData(0, 0, c.width, c.height); w = reader = new Worker('lecture/travail.mjs?2', { type: 'module' }); } catch(e) { fail('La lecture ne marche pas sur ce téléphone. Recopie les valeurs.'); return; }
+      try { d = x.getImageData(0, 0, c.width, c.height); w = reader = new Worker('lecture/travail.mjs?3', { type: 'module' }); } catch(e) { fail('La lecture ne marche pas sur ce téléphone. Recopie les valeurs.'); return; }
       c.width = c.height = 0;
       var t0 = Date.now();
       w.onerror = function() { if (reader === w) fail(navigator.onLine ? 'La lecture n\'a pas marché. Réessaie, ou recopie les valeurs.' : 'Il faut du réseau la première fois, pour télécharger le lecteur.'); };
