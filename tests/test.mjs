@@ -1,6 +1,6 @@
 // Lancer : node tests/test.mjs   (option : un mot pour ne jouer que certains scénarios)
 import assert from 'node:assert/strict';
-import { tmpdir } from 'node:os';
+import { tmpdir, cpus } from 'node:os';
 import { join } from 'node:path';
 import { rmSync } from 'node:fs';
 import { launch, sleep } from './robot.mjs';
@@ -67,12 +67,25 @@ test('repas : recherche, noms piégés, ajout rapide, objectif', async p => {
     const o = {}; tap('[data-act="fgoal"]'); type('#box .weight input', '2200'); type('#gp', '140'); tap('[data-act="fgoalSave"]'); await pause(250); o.goal = txt('#tF');
     tap('[data-act="eat"]'); type('#fq', 'nute'); await pause(900); o.found = txt('#fRes'); o.img = !!$q('#fRes img');
     type('#fq', 'biscuit'); await pause(900); o.img = o.img || !!$q('#fRes img');
-    tap([...document.querySelectorAll('#fRes .food')].find(b => /Biscuit/.test(b.innerText))); o.img2 = !!$q('#box img'); tap('[data-act="fadd"]'); await pause(250);
+    tap([...document.querySelectorAll('#fRes .food')].find(b => /onerror/.test(b.innerText))); o.img2 = !!$q('#box img'); tap('[data-act="fadd"]'); await pause(250);
     tap('[data-act="quick"]'); type('#box .weight input', '850'); type('#eN', 'Pizza'); tap('[data-act="quickOk"]'); await pause(300); o.today = txt('#tF');
     tap('[data-act="food"]'); o.meals = txt('#meals'); tap([...document.querySelectorAll('#meals .food')].find(b => /Pizza/.test(b.innerText))); type('#box .weight input', '900'); tap('[data-act="quickOk"]'); await pause(300); o.edit = txt('#meals'); o.sum = txt('#fSum'); o.pwned = window.pwned; return o;
   });
   assert.match(r.goal, /2 200 kcal restantes/); assert.match(r.found, /Nutella Ferrero/); assert.equal(r.img || r.img2, false); assert.equal(r.pwned, undefined);
   assert.match(r.today, /900 kcal restantes/); assert.match(r.meals, /Pizza Estimation 850 kcal/); assert.match(r.edit, /900 kcal/); assert.match(r.sum, /850 kcal restantes/);
+});
+test('grande base : bons aliments en tête, pluriels, petits mots, fautes de frappe', async p => {
+  const r = await p.run(async () => {
+    const o = {}, t0 = performance.now(); tap('[data-act="eat"]');
+    const first = () => [...document.querySelectorAll('#fRes .food b')].map(b => b.innerText);
+    for (const q of ['riz', 'poulet', 'lasagne', 'magret canard', 'filets de poulet', 'yaourts', 'oeuf', 'choux de bruxelles', 'tartiflette', 'biere', 'brocolli', 'camenbert', 'pates']) { type('#fq', q); o[q] = first(); }
+    o.ms = Math.round((performance.now() - t0) / 13); type('#fq', 'poulet'); const n = first().length; o.plus = !!$q('[data-more="base"]'); tap('[data-more="base"]'); o.gain = first().length - n;
+    type('#fq', 'tartiflette'); tap('#fRes .food'); tap('[data-act="fadd"]'); await pause(300); o.vu = txt('#fSum') && data('food'); return o;
+  });
+  const has = (q, re, n = 3) => assert.ok(r[q].slice(0, n).some(x => re.test(x)), q + ' : ' + r[q].slice(0, 5).join(' ; '));
+  has('riz', /^Riz blanc cuit/, 1); has('poulet', /Blanc de poulet/, 1); has('lasagne', /asagne/, 1); has('magret canard', /magret/i, 1); has('filets de poulet', /poulet/i, 1); has('yaourts', /Yaourt/, 1);
+  has('oeuf', /Œuf/, 1); has('choux de bruxelles', /Bruxelles/i, 1); has('tartiflette', /artiflette/, 1); has('biere', /Bière/, 1); has('brocolli', /Brocoli/, 1); has('camenbert', /Camembert/, 1); has('pates', /Pâtes/, 1);
+  assert.equal(r.plus, true); assert.ok(r.gain > 5, 'voir plus : ' + r.gain); console.log('     recherche en', r.ms, 'ms ;', Object.entries(r).filter(e => Array.isArray(e[1])).map(([q, l]) => q + ' (' + l.length + ') ' + l.slice(0, 3).join(' ; ')).join('\n       '));
 });
 test('recherche de produits sans réseau : message clair et bouton', async p => {
   const r = await p.run(async () => { tap('[data-act="eat"]'); type('#fq', 'poulet'); await pause(1200); return txt('#fRes'); });
@@ -143,8 +156,9 @@ const rich = () => {
   return { sport_log: log, sport_body: body, sport_food: food, sport_water: water, sport_food_goal: { k: 2200, p: 140, c: 250, f: 70 } };
 };
 for (const [w, h] of [[375, 812], [320, 568]]) {
-  test(`écrans ${w} px : lisibles, rien ne déborde`, async p => {
+  for (const part of ['onglets', 'barre', 'cali', 'salle']) test(`écrans ${w} px, ${part} : lisibles, rien ne déborde`, async p => {
     const bad = [], see = async (n, root, f) => { if (f) await p.run(f); await sleep(420); (await p.run(audit, root)).forEach(x => bad.push(n + ' : ' + x)); };
+    if (part === 'onglets') {
     await see('aujourd\'hui', '#tab0'); await see('barre du bas', '.tabs');
     await see('réglages', '#box', () => tap('[data-act="cfg"]')); await see('programmes', '#box', () => tap('#box [data-act="prog"]'));
     await see('séance', '#tab1', async () => { tap('#box [data-act="shut"]'); await pause(250); tap('[data-tab="1"]'); tap('#list [data-ex]'); });
@@ -154,16 +168,17 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     await see('recette', '#rec', async () => { $q('#box').close(); tap('[data-mode="1"]'); tap('[data-act="rnew"]'); });
     await see('progrès', '#tab3', async () => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); tap('[data-tab="3"]'); const e = $q('#exos [data-ex]'); if (e) tap(e); });
     await see('corps', '#tab3', () => tap('[data-view="1"]'));
-    for (const id of ['barre', 'cali', 'salle']) for (let d = 0; d < 4; d++) {
+    } else {
+    const id = part; for (let d = 0; d < 4; d++) {
       await p.run(async (id, d) => { tap('[data-tab="1"]'); tap('[data-act="prog"]'); tap(`[data-prog="${id}"]`); $q('#box').close(); tap(`[data-day="${d}"]`); tap('#startBtn'); }, id, d);
       const n = await p.run(() => $q('#segs').children.length);
       for (let i = 0; i < n; i++) { await sleep(30); (await p.run(audit, '#live')).filter(x => !/déborde.*LIVE/.test(x)).forEach(x => bad.push(`${id} jour ${d + 1} exo ${i + 1} : ${x}`)); if (i < n - 1) await p.run(() => $q('#later') && tap('#later')); }
       await p.run(async () => { tap('[data-act="quit"]'); if ($q('#quitBox').open) tap('[data-act="drop"]'); await pause(60); });
     }
     await see('repos', '#live', async () => { tap('#startBtn'); await pause(400); tap('#main'); });
+    }
     assert.deepEqual([...new Set(bad)], []);
-  });
-  T.at(-1)[2] = { w, h, seed: rich(), calm: 1 };
+  }, { w, h, seed: rich(), calm: 1 });
 }
 
 const only = process.argv[2], cam = join(tmpdir(), 'sport-camera.y4m');
@@ -178,7 +193,7 @@ const play = async t => {
   finally { if (p) await p.close().catch(() => {}); }
 };
 const solo = T.filter(t => /hors ligne/.test(t[0])), rest = T.filter(t => !solo.includes(t)); // couper le serveur gênerait les autres
-await Promise.all([0, 1, 2, 3].map(async () => { for (let t; (t = rest.shift());) await play(t); }));
+await Promise.all(Array.from({ length: Math.max(3, Math.min(8, Math.floor(cpus().length / 2))) }, async () => { for (let t; (t = rest.shift());) await play(t); }));
 for (const t of solo) await play(t);
 await b.close(); rmSync(cam, { force: true });
 console.log(ko ? `\n${ko} échec(s)` : '\nTout passe'); process.exit(ko ? 1 : 0);

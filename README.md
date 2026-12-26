@@ -23,4 +23,4 @@ Tout est en haut du script de `accueil.html` : `BARRE`, `CALI`, `SALLE`. On peut
 
 ## Sources
 
-Aliments simples : table Ciqual, Anses (Licence Ouverte). Produits du commerce : Open Food Facts (ODbL). Icônes : Lucide (ISC).
+Aliments et plats : table Ciqual complète, Anses (Licence Ouverte), en bas de `accueil.html`. Produits du commerce : Open Food Facts (ODbL). Icônes : Lucide (ISC).
