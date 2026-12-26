@@ -29,11 +29,11 @@ test('les trois programmes : chaque séance va jusqu\'au bout', async p => {
     const out = {}, now = Date.now;
     for (const id of ['barre', 'cali', 'salle']) for (let d = 0; d < 4; d++) {
       tap('[data-tab="1"]'); tap('[data-act="prog"]'); tap(`[data-prog="${id}"]`); tap('#box [data-act="shut"]'); await pause(230);
-      tap(`[data-day="${d}"]`); tap('#startBtn');
+      tap(`[data-day="${d}"]`); tap('#go');
       let n = 0, exos = new Set();
       while ($q('#live').getAttribute('data-phase') !== 'end' && n++ < 400) {
-        exos.add(txt('#pageIn h2')); let c = 0; Date.now = () => now() + (c += 0) + n * 1000; // pas d'attente du garde anti double-tap
-        const a = $q('#main').getAttribute('data-act'); if (a === 'set') $q('#sets .now').getBoundingClientRect(); tap('#main'); await 0;
+        exos.add($q('#pageIn h2').textContent); let c = 0; Date.now = () => now() + (c += 0) + n * 1000; // pas d'attente du garde anti double-tap
+        const a = $q('#main').getAttribute('data-act'); if (a === 'set') $q('#sets').getBoundingClientRect(); tap('#main'); await 0;
       }
       Date.now = now;
       out[id + d] = [exos.size, document.querySelectorAll('.recap li').length]; await pause(380); tap('#main');
@@ -59,10 +59,10 @@ test('élastiques : paliers réels et couleurs', async p => {
   assert.deepEqual(r.el, [45, 'Bleu clair + noir']); assert.equal(r.vide, 25);
 });
 test('séance en pause : retrouvée après fermeture, même en changeant de programme', async p => {
-  await p.run(async () => { tap('#tS [data-act="start"]'); await pause(400); tap('#main'); tap('[data-act="quit"]'); tap('[data-act="pause"]'); await pause(250); tap('[data-act="cfg"]'); tap('[data-act="prog"]'); tap('[data-prog="cali"]'); });
+  await p.run(async () => { tap('#go'); await pause(400); tap('#main'); tap('[data-act="quit"]'); tap('[data-act="pause"]'); await pause(250); tap('[data-act="cfg"]'); tap('[data-act="prog"]'); tap('[data-prog="cali"]'); });
   await p.go('accueil.html');
-  const r = await p.run(async () => { const a = txt('#tS'); tap('#tS [data-act="start"]'); await pause(100); return [a, txt('#pageIn h2'), txt('#status'), txt('#progName')]; });
-  assert.match(r[0], /Séance en pause/); assert.equal(r[1], 'Développé poitrine SmartPress'); assert.match(r[2], /Repos avant la série 2/);
+  const r = await p.run(async () => { const a = txt('#tS'); tap('#go'); await pause(100); return [a, $q('#pageIn h2').textContent, $q('#rT').textContent, txt('#progName')]; });
+  assert.match(r[0], /Séance en pause/); assert.equal(r[1], 'Développé poitrine SmartPress'); assert.match(r[2], /Ensuite, série 2/);
 });
 test('repas : recherche, noms piégés, ajout rapide, objectif', async p => {
   const r = await p.run(async () => {
@@ -167,7 +167,7 @@ test('créer un aliment : le code-barres entier est gardé, vérifié et retrouv
   assert.deepEqual(r.own, ['3329770090422']); assert.match(r.first, /Skyr test maison/); assert.equal(r.prot, '8,2');
 }, { calm: 1 });
 test('eau et poids depuis Aujourd\'hui, courbes dans Progrès', async p => {
-  const r = await p.run(async () => { const o = {}; tap('[data-pour="50"]'); tap('[data-pour="25"]'); tap('[data-pour="-25"]'); await pause(900); o.w = txt('#wNow'); tap('[data-act="bw"]'); type('#box .weight input', '80,4'); tap('[data-act="bwSave"]'); await pause(250); o.p = txt('#tW'); tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(100); o.v = [txt('#wbR'), !!$q('#bwC svg')]; tap('[data-view="0"]'); o.c = txt('#regT'); return o; });
+  const r = await p.run(async () => { const o = {}; tap('[data-pour="50"]'); tap('[data-pour="25"]'); tap('[data-pour="-25"]'); await pause(900); o.w = txt('#wNow'); tap('[data-act="bw"]'); type('#box .weight input', '80,4'); tap('[data-act="bwSave"]'); await pause(250); o.p = txt('#tW'); tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(100); o.v = [txt('#wbR'), /1 point/.test($q('#bwC').getAttribute('aria-label'))]; tap('[data-view="2"]'); o.c = txt('#pT'); return o; });
   assert.equal(r.w, '0,5 L'); assert.match(r.p, /80,4 kg/); assert.match(r.v[0], /0,5 L/); assert.equal(r.v[1], true); assert.match(r.c, /0 séance sur 4/);
 });
 test('sauvegarde puis restauration sur un téléphone vide', async (p, b) => {
@@ -257,12 +257,60 @@ test('sauvegarde automatique : prévient au bout d\'une semaine sans envoi, pas 
 test('hors ligne : l\'appli s\'ouvre quand même', async (p, b) => {
   await p.run(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await pause(50); await pause(300); });
   b.net.down = true;
-  try { await p.go('accueil.html'); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); assert.match(await p.run(async () => { tap('[data-act="eat"]'); await pause(900); type('#fq', 'babybel'); await pause(1200); return txt('#fRes'); }), /Produits du commerce .*Babybel/i); await p.go('barre.html'); await sleep(900); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); } finally { b.net.down = false; }
+  try { await p.go('accueil.html'); assert.match(await p.run(() => txt('#go')), /Commencer la séance/); assert.match(await p.run(async () => { tap('[data-act="eat"]'); await pause(900); type('#fq', 'babybel'); await pause(1200); return txt('#fRes'); }), /Produits du commerce .*Babybel/i); await p.go('barre.html'); await sleep(900); assert.match(await p.run(() => txt('#go')), /Commencer la séance/); } finally { b.net.down = false; }
 });
 test('anciennes adresses : ouvrent l\'appli, et les Réglages n\'en parlent plus', async p => {
-  for (const u of ['index.html', 'barre.html']) { await p.go(u); await sleep(700); assert.equal(await p.run(() => location.pathname.split('/').pop()), 'accueil.html'); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); }
+  for (const u of ['index.html', 'barre.html']) { await p.go(u); await sleep(700); assert.equal(await p.run(() => location.pathname.split('/').pop()), 'accueil.html'); assert.match(await p.run(() => txt('#go')), /Commencer la séance/); }
   const r = await p.run(() => { const o = []; for (const c of [null, { u: 'https://sport.exemple.invalid', c: '0'.repeat(24), dev: '00000000', on: Date.now(), at: Date.now(), h: '', err: 0 }]) { if (c) localStorage.sport_cloud = JSON.stringify(c); tap('[data-act="cfg"]'); o.push([...document.querySelectorAll('#boxIn .opts b')].map(x => x.textContent)); $q('#box').close(); } return o; });
   assert.deepEqual(r, [['Programme', 'Objectif de calories', "Objectif d'eau", 'Sauvegarde automatique', 'Enregistrer un fichier', 'Restaurer une sauvegarde'], ['Programme', 'Objectif de calories', "Objectif d'eau", 'Sauvegarde automatique']]);
+});
+
+const rich = () => {
+  const log = [], body = [], food = {}, water = {};
+  for (let i = 60; i >= 1; i--) {
+    if (i % 7 % 2) log.push({ d: day(i), p: 'barre', day: Math.floor(i / 2) % 4, total: 2400 + i * 7, ex: { 'b-dev-militaire': 300 }, s: { 'b-dev-militaire': [[10, 25 + 5 * Math.floor((60 - i) / 20)], [10, 25], [9, 25]] } });
+    if (i % 4 === 0) body.push({ d: day(i), v: 80 - (60 - i) / 30 });
+    food[day(i)] = [{ n: 'Riz', b: '', k: 150, p: 9, c: 33, f: 5, q: 1100 + i * 9, m: 1 }]; water[day(i)] = 150 + i % 5 * 25;
+  }
+  food[day(0)] = [{ n: 'Fromage blanc nature au lait demi-écrémé avec un nom vraiment très long', b: 'Une marque interminable', k: 75, p: 8, c: 4, f: 3, q: 1250, m: 0, u: 'ml' }];
+  return { sport_log: log, sport_body: body, sport_food: food, sport_water: water, sport_food_goal: { k: 2200, p: 140, c: 250, f: 70 } };
+};
+// Le câble : il se pose là où il faut, suit la séance d'un onglet à l'autre, et s'endort
+const glow = (x, y) => { const c = $q('#cable'), r = c.getBoundingClientRect(), k = c.width / r.width, d = c.getContext('2d').getImageData(Math.round((x - r.left) * k) - 4, Math.round((y - r.top) * k) - 4, 9, 9).data; let m = 0; for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]); return m; };
+test('câble : posé sur le bouton, les cinq fils, la courbe, le repos', async p => {
+  const at = async (sel, fx, fy, dy = 0) => { const [x, y] = await p.run((s, fx, fy, dy) => { const r = $q(s).getBoundingClientRect(); return [r.left + r.width * fx, r.top + r.height * fy + dy]; }, sel, fx, fy, dy); return p.run(glow, x, y); };
+  await sleep(1300); assert.ok(await at('#go', 0.5, 0, 1) > 60); assert.ok(await at('#go', 0.5, 1, -1) > 60); assert.equal(await at('#tF', 0.5, 0.5), 0);
+  await p.run(() => tap('[data-tab="2"]')); await sleep(1500);
+  for (let i = 0; i < 5; i++) { const v = +await p.run(i => $q(`[data-lane="${i}"]`).getAttribute('data-p'), i); assert.ok(await at(`[data-lane="${i}"]`, v, 1, -1) > 150, 'fil ' + i); }
+  await p.run(() => window.scrollTo(0, 200)); await sleep(150); assert.ok(await at('[data-lane="4"]', +await p.run(() => $q('[data-lane="4"]').getAttribute('data-p')), 1, -1) > 150, 'suit le défilement');
+  await p.run(() => { tap('[data-tab="3"]'); tap('[data-view="1"]'); }); await sleep(1500);
+  const c = await p.run(() => { const e = $q('#bwC'), r = e.getBoundingClientRect(), l = e._c.line[e._c.line.length - 1]; return [r.left + 3 + (r.width - 60) * l[0], r.top + 18 + (r.height - 56) * l[1]]; }); assert.ok(await p.run(glow, ...c) > 200);
+  await p.run(async () => { tap('[data-tab="0"]'); await pause(400); tap('#go'); await pause(400); tap('#main'); }); await sleep(1500); assert.ok(await at('#wave', 0.05, 0.5) + await at('#wave', 0.05, 0.5, 10) + await at('#wave', 0.05, 0.5, -10) > 60);
+}, { seed: rich() });
+test('séance : on peut aller voir ses repas pendant le repos, le chrono suit', async p => {
+  const r = await p.run(async () => {
+    const o = {}; tap('#go'); await pause(400); tap('#main'); await pause(400); tap('[data-tab="2"]'); o.live = $q('#live').classList.contains('on'); o.tab = txt('#sea'); o.meals = !$q('#home').inert;
+    tap('[data-act="eat"]'); o.caches = getComputedStyle($q('.tabs')).pointerEvents; tap('[data-act="addX"]'); await pause(1100); o.tab2 = txt('#sea');
+    tap('[data-tab="0"]'); o.go = txt('#go'); tap('#go'); o.back = [$q('#live').classList.contains('on'), $q('#live').getAttribute('data-phase'), $q('[data-tab="1"]').getAttribute('aria-current')]; o.n = data('live').set; return o;
+  });
+  assert.equal(r.live, false); assert.match(r.tab, /^[01]:\d\d$/); assert.notEqual(r.tab, r.tab2); assert.equal(r.meals, true); assert.equal(r.go, 'Reprendre la séance'); assert.equal(r.back[0], true); assert.equal(r.back[1], 'rest'); assert.ok(r.back[2]); assert.equal(r.n, 2);
+});
+test('repos fini pendant qu\'on est ailleurs : le chrono sonne et la série suivante attend', async p => {
+  const r = await p.run(async () => { tap('#go'); await pause(400); tap('#main'); await pause(100); tap('[data-tab="2"]'); const now = Date.now; Date.now = () => now() + 61000; await pause(700); const o = [txt('#sea'), $q('#live').classList.contains('on'), data('live').phase]; tap('[data-tab="1"]'); await pause(400); return [...o, txt('#sets')]; });
+  assert.deepEqual(r, ['En cours', false, 'work', 'Série 2 sur 3, 10 reps']);
+});
+test('progrès : un exo ouvert devient une courbe, lue au doigt et au clavier', async p => {
+  await p.run(() => { tap('[data-tab="3"]'); const d = [...document.querySelectorAll('#days2 [data-day2]')]; for (const x of d) { x.click(); if ($q('#exos [data-id="b-dev-militaire"]')) break; } tap('#exos [data-id="b-dev-militaire"]'); }); await sleep(900);
+  const [t, x, y] = await p.run(() => { const r = $q('#fg0').getBoundingClientRect(); return [txt('#pT'), r.left + 6, r.top + 100]; }); assert.equal(t, 'Développé militaire');
+  await p.S('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(80); assert.equal(await p.run(() => txt('#pT')), '25 kg');
+  await p.S('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(80); assert.equal(await p.run(() => txt('#pT')), 'Développé militaire');
+  assert.equal(await p.run(() => { $q('#fg0').focus(); $q('#fg0').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); return /kg$/.test(txt('#pT')); }), true);
+}, { seed: rich() });
+test('câble : dort quand rien ne bouge, immobile si les animations sont réduites', async p => {
+  const n = () => p.run(async () => { let k = 0; const f = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function(...a) { k++; return f.apply(this, a); }; await pause(700); CanvasRenderingContext2D.prototype.clearRect = f; return k; });
+  assert.ok(await n() > 5); await sleep(6500); assert.equal(await n(), 0);
+  await p.run(() => tap('[data-tab="2"]')); assert.ok(await n() > 5);
+  await p.S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await sleep(300); await p.run(() => tap('[data-tab="0"]')); await sleep(300); assert.equal(await n(), 0);
 });
 
 // Lisibilité : rien ne déborde, cibles d'au moins 44 px, contraste d'au moins 4,5
@@ -284,16 +332,6 @@ const audit = root => {
   });
   return [...new Set(bad)];
 };
-const rich = () => {
-  const log = [], body = [], food = {}, water = {};
-  for (let i = 60; i >= 1; i--) {
-    if (i % 7 % 2) log.push({ d: day(i), p: 'barre', day: Math.floor(i / 2) % 4, total: 2400 + i * 7, ex: { 'b-dev-militaire': 300 }, s: { 'b-dev-militaire': [[10, 25 + 5 * Math.floor((60 - i) / 20)], [10, 25], [9, 25]] } });
-    if (i % 4 === 0) body.push({ d: day(i), v: 80 - (60 - i) / 30 });
-    food[day(i)] = [{ n: 'Riz', b: '', k: 150, p: 9, c: 33, f: 5, q: 1100 + i * 9, m: 1 }]; water[day(i)] = 150 + i % 5 * 25;
-  }
-  food[day(0)] = [{ n: 'Fromage blanc nature au lait demi-écrémé avec un nom vraiment très long', b: 'Une marque interminable', k: 75, p: 8, c: 4, f: 3, q: 1250, m: 0, u: 'ml' }];
-  return { sport_log: log, sport_body: body, sport_food: food, sport_water: water, sport_food_goal: { k: 2200, p: 140, c: 250, f: 70 } };
-};
 for (const [w, h] of [[375, 812], [320, 568]]) {
   for (const part of ['onglets', 'barre', 'cali', 'salle']) test(`écrans ${w} px, ${part} : lisibles, rien ne déborde`, async p => {
     const bad = [], see = async (n, root, f) => { if (f) await p.run(f); await sleep(420); (await p.run(audit, root)).forEach(x => bad.push(n + ' : ' + x)); };
@@ -308,15 +346,16 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     await see('ensemble', '#box', () => { $q('#box').close(); if ($q('[data-set]')) tap('[data-set]'); });
     await see('recette', '#rec', async () => { $q('#box').close(); tap('[data-mode="1"]'); tap('[data-act="rnew"]'); });
     await see('progrès', '#tab3', async () => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); tap('[data-tab="3"]'); const e = $q('#exos [data-ex]'); if (e) tap(e); });
-    await see('corps', '#tab3', () => tap('[data-view="1"]'));
+    await see('corps', '#tab3', () => tap('[data-view="1"]')); await see('régularité', '#tab3', () => tap('[data-view="2"]'));
+    await see('bouton du bas', '#dockH', () => tap('[data-tab="2"]')); await see('détail eau', '#tab2', () => tap('[data-lane="4"]'));
     } else {
     const id = part; for (let d = 0; d < 4; d++) {
-      await p.run(async (id, d) => { tap('[data-tab="1"]'); tap('[data-act="prog"]'); tap(`[data-prog="${id}"]`); $q('#box').close(); tap(`[data-day="${d}"]`); tap('#startBtn'); }, id, d);
+      await p.run(async (id, d) => { tap('[data-tab="1"]'); tap('[data-act="prog"]'); tap(`[data-prog="${id}"]`); $q('#box').close(); tap(`[data-day="${d}"]`); tap('#go'); }, id, d);
       const n = await p.run(() => $q('#segs').children.length);
       for (let i = 0; i < n; i++) { await sleep(30); (await p.run(audit, '#live')).filter(x => !/déborde.*LIVE/.test(x)).forEach(x => bad.push(`${id} jour ${d + 1} exo ${i + 1} : ${x}`)); if (i < n - 1) await p.run(() => $q('#later') && tap('#later')); }
       await p.run(async () => { tap('[data-act="quit"]'); if ($q('#quitBox').open) tap('[data-act="drop"]'); await pause(60); });
     }
-    await see('repos', '#live', async () => { tap('#startBtn'); await pause(400); tap('#main'); });
+    await see('repos', '#live', async () => { tap('#go'); await pause(400); tap('#main'); });
     }
     assert.deepEqual([...new Set(bad)], []);
   }, { w, h, seed: rich(), calm: 1 });

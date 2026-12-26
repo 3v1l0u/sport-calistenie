@@ -12,458 +12,393 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Sport</title>
 <style>
-  /* Une seule teinte vive par écran : l'action principale. Le reste vit sur 4 niveaux de gris-bleu.
-     Rayons concentriques : panneau 24, marge 8, éléments internes 16. Grille de 4. */
+  /* Trait : fond presque noir, texte clair, une seule lumière (le câble, dessiné plus bas en canvas).
+     Pas de cartes ni de cadres : l'espace sépare, la lumière montre où toucher. */
   :root {
     color-scheme: dark;
-    --bg: #0b0d11; --s1: #14171d; --s2: #1f232b; --s3: #2c313b;
-    --edge: rgba(255,255,255,0.07); --line: rgba(255,255,255,0.08);
-    --ink: #f5f7fa; --ink2: #a3abb9; --ink3: #7d8595;
-    --accent: #47c8ff; --on-accent: #03202e;
-    --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --bg: #0b0d11; --s1: #12151a; --s2: #191d23; --s3: #262c34;
+    --line: rgba(238,241,245,0.09);
+    --ink: #eef1f5; --ink2: #a3abb7; --ink3: #858e9b;
+    --accent: #47c8ff; --glow: #c9efff; --on-accent: #03202e;
+    --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
     --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+    --tb: calc(var(--sb) * 0.6 + 8px); --dk: calc(var(--sb) * 0.6 + 70px); /* bas des onglets, bas du bouton principal */
   }
-  @media (color-gamut: p3) { :root { --accent: color(display-p3 0.40 0.77 1); } }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
   html { background: var(--bg); }
   body {
     background: var(--bg); color: var(--ink); overflow-x: hidden;
-    font: 16px/1.45 -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
     -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
   }
   body.lock { overflow: hidden; }
   ul, ol { list-style: none; }
   .num { font-variant-numeric: tabular-nums; }
   ::selection { background: var(--accent); color: var(--on-accent); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; }
   .i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-  /* Pression : visible dès le contact, relâchement en douceur */
+  /* Le câble : toujours au-dessus de l'écran en cours, jamais touchable */
+  #cable { position: fixed; z-index: 7; top: 0; left: max(0px, calc(50% - 300px)); pointer-events: none; }
+  .wrap > #cable, .page > #cable { position: absolute; z-index: 1; }
+  .wrap > #cable { left: 0; }
+
   button, a { font: inherit; color: inherit; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
   button { background: none; border: 0; cursor: pointer; }
-  .tap { transition: transform 0.28s var(--ease), background-color 0.2s, opacity 0.2s; }
-  .tap:active { transform: scale(0.95); transition-duration: 0.06s; }
-  .round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--s1); box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+  .tap { transition: transform 0.24s var(--ease), background-color 0.18s, opacity 0.18s; }
+  .tap:active { transform: scale(0.95); transition-duration: 0.05s; }
+  .round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--s2); color: var(--ink); }
   .round:active { background: var(--s3); }
+  .round:disabled { opacity: 0.25; cursor: default; }
+  .bare, .bare:active { background: none; }
 
-  .wrap { max-width: 600px; margin: 0 auto; padding: calc(var(--st) + 12px) 20px calc(var(--sb) + 120px); }
-  .top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-  .top span { font-size: 15px; font-weight: 500; color: var(--ink2); }
+  .wrap { position: relative; overflow-x: clip; max-width: 600px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: calc(var(--st) + 14px) 28px calc(var(--dk) + 40px); }
+  .godock .wrap { padding-bottom: calc(var(--dk) + 104px); }
+  h1, h2 { font-weight: 660; line-height: 1.16; letter-spacing: -0.022em; text-wrap: balance; }
+  h1, .page h2, .ttl h2 { font-size: 27px; }
+  h2 { font-size: 20px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .note, .sub { color: var(--ink2); text-wrap: pretty; }
+  .note { font-size: 15px; }
+  .sub { margin-top: 5px; }
+  .sec { margin: 40px 0 0; }
+  .link { min-height: 44px; padding: 0; font-size: 15px; font-weight: 600; color: #8fd9ff; white-space: nowrap; }
+  .link:active { opacity: 0.6; }
 
-  /* Sélecteur de jour : le curseur glisse, les libellés ne bougent pas */
-  .days { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); height: 52px; padding: 4px; margin: 20px 0 32px; background: var(--s1); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--edge); }
-  .thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 14px; background: var(--s3); transition: transform 0.36s var(--ease); }
-  .days button { position: relative; margin-block: -4px; font-size: 15px; font-weight: 600; color: var(--ink2); transition: color 0.2s; }
-  .days button:active { color: var(--ink); }
-  .days button[aria-pressed="true"] { color: var(--ink); }
-  .days .ok { position: absolute; right: 10px; top: 13px; width: 11px; height: 11px; stroke-width: 4; color: var(--accent); }
+  /* Choix : des mots, un trait de lumière glisse sous celui qui est choisi */
+  .days { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); height: 48px; margin: 8px 0 24px; }
+  .thumb { position: absolute; bottom: 4px; left: 0; width: 25%; height: 2px; transition: transform 0.36s var(--ease); }
+  .thumb::after { content: ''; position: absolute; inset: 0 auto 0 50%; width: 24px; margin-left: -12px; border-radius: 2px; background: var(--glow); box-shadow: 0 0 10px 1px rgba(71,200,255,0.7); }
+  .days button { position: relative; font-size: 15px; font-weight: 600; color: var(--ink3); transition: color 0.2s; }
+  .days button:active, .days button[aria-pressed="true"] { color: var(--ink); }
+  .days .ok { width: 12px; height: 12px; margin-left: 5px; stroke-width: 4; color: var(--accent); }
+  .days.d3 { grid-template-columns: repeat(3, 1fr); }
+  .days.d3 .thumb { width: 33.333%; }
+  .days.d2 { grid-template-columns: 1fr 1fr; }
+  .days.d2 .thumb { width: 50%; }
 
-  h1, h2 { font-weight: 700; line-height: 1.12; letter-spacing: -0.022em; text-wrap: balance; }
-  h1 { font-size: 32px; }
-  .facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 28px; font-size: 15px; color: var(--ink2); }
-  .facts span { display: inline-flex; align-items: center; gap: 7px; }
-  .facts .i { width: 17px; height: 17px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0 0; color: var(--ink2); }
+  .facts .i { display: none; }
 
-  .group { background: var(--s1); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; }
   .group > li { position: relative; }
-  .group > li + li::before { content: ''; position: absolute; top: 0; left: 52px; right: 0; height: 1px; background: var(--line); }
-  .line { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 0 16px; width: 100%; min-height: 72px; padding: 14px 16px; text-align: left; }
-  .line > :first-child { text-align: center; font-size: 15px; font-weight: 600; color: var(--ink3); }
-  .line b { display: block; font-weight: 600; line-height: 1.28; letter-spacing: -0.006em; text-wrap: pretty; }
-  .line small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--ink2); }
+  .line { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; width: 100%; min-height: 66px; padding: 11px 0; text-align: left; }
+  .line b { display: block; font-weight: 580; line-height: 1.28; text-wrap: pretty; }
+  .line small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--ink2); }
   .line .r { text-align: right; white-space: nowrap; }
+  .line .r b { font-weight: 550; }
   .line small:empty { display: none; }
-  button.line { transition: background-color 0.25s; }
-  button.line:active { background: var(--s2); transition-duration: 0s; }
+  button.line { transition: opacity 0.2s; }
+  button.line:active { opacity: 0.55; }
   .fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.36s var(--ease), visibility 0s 0.36s; }
   .fold > div { overflow: hidden; min-height: 0; }
-  .fold > div > div { padding: 4px 16px 20px; }
+  .fold > div > div { padding: 6px 0 24px; }
   .open > .fold { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+  .group > li::before { content: ''; position: absolute; left: -16px; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--glow); box-shadow: 0 0 10px 1px rgba(71,200,255,0.7); transform: scaleY(0); transition: transform 0.3s var(--ease); }
+  .group > li.open::before { transform: none; }
 
-  /* Consignes : 3 repères fixes, repérables d'un coup d'œil */
   .how { display: grid; gap: 18px; }
   .how li { display: grid; grid-template-columns: 20px 1fr; gap: 0 16px; }
   .how .i { margin-top: 1px; color: var(--ink3); }
-  .how b { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .how b { display: block; font-size: 15px; font-weight: 600; }
   .how p { color: var(--ink2); text-wrap: pretty; }
+  .how.steps b { font-size: 16px; }
+  .how.steps .num { font-size: 15px; font-weight: 600; color: var(--ink3); text-align: center; }
 
-  .weight { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; }
-  .weight > button { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); touch-action: none; }
+  .weight { display: grid; grid-template-columns: 68px 1fr 68px; align-items: center; }
+  .weight > button { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); touch-action: none; }
   .weight > button:active { background: var(--s3); }
   .weight label { text-align: center; cursor: text; min-width: 0; }
-  .weight .v { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
-  .weight .v span { font-size: 18px; font-weight: 600; letter-spacing: 0; color: var(--ink2); }
+  .weight .v { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: 42px; font-weight: 660; line-height: 1.1; letter-spacing: -0.034em; }
+  .weight .v span { font-size: 24px; letter-spacing: -0.02em; }
   .weight input { width: 1ch; box-sizing: content-box; border: 0; border-radius: 8px; padding: 0 1px; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: center; caret-color: var(--accent); }
   .weight input:focus { outline: 0; box-shadow: 0 3px 0 -1px var(--accent); }
   .weight input::placeholder { color: var(--ink3); opacity: 1; }
-  .weight small { display: block; margin-top: 2px; font-size: 14px; color: var(--ink2); }
+  .weight small { display: block; margin-top: 4px; font-size: 15px; color: var(--ink2); }
   .fold .weight { margin-top: 24px; }
+  .band { display: inline-block; flex: none; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px rgba(238,241,245,0.45); vertical-align: 0; }
+  .band + .band { margin-left: -9px; }
+  .weight small .band { margin-left: 2px; }
 
-  /* Barre d'action : flotte au-dessus du contenu, qui s'efface dessous */
-  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 36px 20px calc(var(--sb) + 16px); background: linear-gradient(to top, var(--bg) 68%, rgba(11,13,17,0)); pointer-events: none; }
-  .live[data-phase="rest"] .dock, .live[data-phase="hold"] .dock { background: linear-gradient(to top, var(--bg) 82%, rgba(11,13,17,0)); }
-  .dock > div { max-width: 560px; margin: 0 auto; pointer-events: auto; }
-  .main { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 60px; border-radius: 20px; overflow: hidden; background: var(--accent); color: var(--on-accent); font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
-  .main:active { opacity: 0.86; transform: scale(0.975); }
-
-  /* ── Séance ── */
-  .live { position: fixed; inset: 0; z-index: 20; background: var(--bg); transform: translateY(100%); visibility: hidden; transition: transform 0.32s var(--ease), visibility 0s 0.32s; }
-  .live.on { transform: none; visibility: visible; transition: transform 0.42s var(--ease); }
-  .bar { position: absolute; z-index: 2; top: 0; left: 0; right: 0; padding: calc(var(--st) + 12px) 20px 12px; background: var(--bg); }
-  .bar > div { display: grid; grid-template-columns: 44px 1fr 52px; align-items: center; gap: 16px; max-width: 560px; margin: 0 auto; }
-  .bar > div > .num { font-size: 15px; font-weight: 600; text-align: right; color: var(--ink2); }
-  .pos { margin-bottom: 7px; font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--ink2); }
-  .segs { display: flex; gap: 4px; }
-  .segs i { flex: 1; height: 5px; border-radius: 5px; background: var(--s3); overflow: hidden; }
-  .segs i::after { content: ''; display: block; height: 100%; border-radius: 5px; background: var(--ink); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform 0.5s var(--ease); }
-  .page { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding: calc(var(--st) + 84px) 20px calc(var(--sb) + 164px); }
-  .page { scrollbar-width: none; }
-  .page::-webkit-scrollbar { display: none; }
-  .page > div { max-width: 560px; margin: 0 auto; }
-  .page h2 { font-size: 28px; }
-  .sub { margin-top: 6px; color: var(--ink2); }
-  .work { margin: 24px 0 28px; padding: 8px; background: var(--s1); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--edge); }
-  .work .weight { padding: 12px 8px 20px; }
-  .sets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  @media (max-width: 359px) { .sets li { padding-inline: 10px !important; } .sets b { font-size: 15px !important; } .status { font-size: 14px !important; } }
-  .sets li { position: relative; padding: 10px 14px 11px; border-radius: 16px; color: var(--ink2); transition: background-color 0.3s, color 0.3s; }
-  .sets span { display: block; font-size: 13px; font-weight: 500; line-height: 1.4; }
-  .sets b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; }
-  .sets .i { position: absolute; top: 12px; right: 12px; width: 15px; height: 15px; stroke-width: 3; opacity: 0; transform: scale(0.4); transition: opacity 0.2s, transform 0.36s cubic-bezier(0.34, 1.5, 0.64, 1); }
-  .sets .done { background: var(--s2); }
-  .sets .done .i { opacity: 1; transform: none; color: var(--ink); }
-  .sets .now { background: var(--ink); color: #0b0d11; }
-  .swap { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 0 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-  .swap .i { color: var(--ink3); align-self: start; margin-top: 1px; }
-  .swap b { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; }
-  .swap p { color: var(--ink2); line-height: 1.4; }
-  .pill { min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--s2); font-size: 15px; font-weight: 600; white-space: nowrap; }
-  .pill:active { background: var(--s3); }
-
-  /* Le bouton principal devient le chrono de repos : même place, même taille */
-  .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 0; opacity: 0; visibility: hidden; font-size: 15px; font-weight: 500; color: var(--ink2); transition: height 0.36s var(--ease), opacity 0.2s, visibility 0s 0.2s; }
-  .status p { white-space: nowrap; }
-  .status button { min-height: 44px; margin-right: -8px; padding: 0 8px; font-weight: 600; color: var(--ink); white-space: nowrap; }
-  .acts { display: flex; }
-  .acts .more { flex: none; width: 0; height: 60px; margin-right: 0; border-radius: 20px; background: var(--s2); font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; opacity: 0; visibility: hidden; transition: width 0.36s var(--ease), margin 0.36s var(--ease), opacity 0.2s, transform 0.28s var(--ease), visibility 0s 0.36s; }
-  .acts .more:active { background: var(--s3); }
-  .fill { position: absolute; inset: 0; background: var(--accent); opacity: 0; transform-origin: left; }
-  .main > * { position: relative; }
-  .main > .fill { position: absolute; }
-  .main .time { display: none; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
-  .live[data-phase="rest"] .status, .live[data-phase="hold"] .status { height: 48px; opacity: 1; visibility: visible; transition-delay: 0s; }
-  .live[data-phase="rest"] .more { width: 76px; margin-right: 8px; opacity: 1; visibility: visible; transition-delay: 0s; }
-  .live[data-phase="rest"] .main, .live[data-phase="hold"] .main { justify-content: space-between; padding: 0 22px; background: var(--s2); color: var(--ink); }
-  .live[data-phase="rest"] .fill { opacity: 0.3; transition: transform 0.25s linear; }
-  .live[data-phase="hold"] .fill { opacity: 0.55; transition: transform 0.25s linear; }
-  .live[data-phase="rest"] .main .time, .live[data-phase="hold"] .main .time { display: block; }
-  .live[data-phase="rest"] .main .i, .live[data-phase="hold"] .main .i { display: none; }
-  .live[data-phase="end"] .bar { display: none; }
-  .live[data-phase="end"] .page { padding-top: calc(var(--st) + 48px); }
-
-  .sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 600px; margin: 0 auto; padding: 28px 20px calc(var(--sb) + 16px); border: 0; border-radius: 28px 28px 0 0; background: var(--s1); box-shadow: inset 0 1px 0 var(--edge); color: var(--ink); }
-  .sheet[open] { animation: rise 0.36s var(--ease); }
-  .sheet::backdrop { background: rgba(0,0,0,0.6); animation: veil 0.24s ease-out; }
-  @keyframes rise { from { transform: translateY(100%); } }
-  @keyframes veil { from { opacity: 0; } }
-  .sheet:focus { outline: 0; }
-  .sheet h2 { font-size: 22px; }
-  .sheet p { margin: 8px 0 24px; color: var(--ink2); text-wrap: pretty; }
-  .alt { display: block; width: 100%; height: 56px; margin-top: 8px; border-radius: 20px; background: var(--s2); font-size: 17px; font-weight: 600; }
+  /* Bouton principal : même place sur tous les écrans. Entouré par le câble, sinon par un trait fixe */
+  .main { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 64px; border-radius: 32px; background: rgba(71,200,255,0.05); box-shadow: inset 0 0 0 2px #a5e2ff, 0 0 18px rgba(71,200,255,0.32); color: var(--ink); font-size: 17px; font-weight: 660; }
+  .main:active { background: rgba(71,200,255,0.16); transform: scale(0.975); }
+  .main:disabled { opacity: 0.4; }
+  .main[data-cab] { background: none; box-shadow: none; }
+  #go:not([data-cab]), .live:not([data-phase="work"]) #main { background: var(--s2); box-shadow: none; }
+  #go:not([data-cab]):active, .live:not([data-phase="work"]) #main:active { background: var(--s3); }
+  .dock { position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; padding: 36px 26px var(--dk); background: linear-gradient(to top, var(--bg) 74%, rgba(11,13,17,0)); pointer-events: none; }
+  .dock > div { max-width: 548px; margin: 0 auto; pointer-events: auto; }
+  .alt { display: block; width: 100%; height: 56px; margin-top: 10px; border-radius: 28px; background: var(--s2); font-weight: 620; }
   .alt:active { background: var(--s3); }
   .alt.drop { background: none; color: var(--ink2); }
+  .pill { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--s2); font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .pill:active { background: var(--s3); }
 
-  .big { margin-top: 6px; font-size: 48px; font-weight: 700; line-height: 1.1; letter-spacing: -0.035em; }
-  .tip { margin: 32px 0 12px; font-size: 15px; color: var(--ink2); text-wrap: pretty; }
+  /* Onglets */
+  .shade { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; height: calc(var(--dk) + 26px); background: linear-gradient(to top, var(--bg) 72%, rgba(11,13,17,0)); pointer-events: none; }
+  .tabs { position: fixed; z-index: 21; left: 14px; right: 14px; bottom: var(--tb); max-width: 572px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); height: 50px; transition: opacity 0.2s, visibility 0.2s; }
+  .tabs button { font-size: 14px; font-weight: 600; color: var(--ink3); white-space: nowrap; transition: color 0.2s, transform 0.24s var(--ease); }
+  .tabs button:active { transform: scale(0.94); }
+  .tabs [aria-current] { color: var(--ink); }
+  .layer .tabs { opacity: 0; visibility: hidden; }
+  @media (max-width: 359px) { .tabs { left: 8px; right: 8px; } .tabs button { font-size: 13px; } .wrap { padding-inline: 20px; } }
+
+  /* ── Aujourd'hui ── */
+  #tab0 { display: flex; flex-direction: column; min-height: calc(100vh - var(--st) - var(--dk) - 118px); min-height: calc(100dvh - var(--st) - var(--dk) - 118px); }
+  .hi { min-height: 52px; margin-bottom: 12px; }
+  .hi h1::first-letter { text-transform: uppercase; }
+  .it { display: flex; align-items: center; gap: 10px; min-height: 76px; }
+  .it > :first-child { flex: 1; min-width: 0; text-align: left; }
+  .it > button:first-child { min-height: 64px; }
+  .it > button:first-child:active { opacity: 0.6; }
+  .it span, .it small { display: block; font-size: 14px; color: var(--ink2); }
+  .it b { display: block; font-size: 19px; font-weight: 620; line-height: 1.3; letter-spacing: -0.012em; }
+  .it b em { display: inline-block; white-space: nowrap; font-style: normal; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--ink2); }
+  .pour { display: flex; gap: 6px; }
+  .pour .pill { padding: 0 13px; font-size: 14px; }
+  .remind { display: flex; align-items: center; gap: 16px; padding: 12px 0; }
+  .remind p { flex: 1; font-size: 15px; color: var(--ink2); text-wrap: pretty; }
+  #tS { margin-top: auto; padding-top: 28px; text-align: center; }
+  #tS h2 { margin-top: 3px; font-size: 27px; }
+  #tS .facts { justify-content: center; }
+  #tS .fig { height: 120px; margin-bottom: 10px; }
+  .segs { display: flex; gap: 6px; }
+  .segs i { flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--glow) calc(var(--p, 0) * 100%), rgba(238,241,245,0.18) 0); transition: box-shadow 0.4s; }
+  .segs i[style*=": 1"], .segs i[style*=":1"] { box-shadow: 0 0 8px rgba(71,200,255,0.6); }
+  #tS .segs { width: 136px; margin: 18px auto 0; }
+
+  /* ── Séance ── */
+  .top { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+  .top > span { font-size: 15px; color: var(--ink2); }
+  .prog { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 620; }
+  .prog .i { width: 18px; height: 18px; color: var(--ink3); }
+  .prog:active { opacity: 0.6; }
+  #day { touch-action: pan-y; }
+  #list { margin-top: 18px; }
+  .cool { margin-top: 16px; }
+
+  .live { position: fixed; inset: 0; z-index: 20; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity 0.18s, visibility 0s 0.18s; }
+  .live.on { opacity: 1; visibility: visible; transition: opacity 0.24s; }
+  .bar { position: absolute; z-index: 4; top: 0; left: 0; right: 0; padding: calc(var(--st) + 12px) 28px 12px; background: var(--bg); }
+  .bar > div { display: grid; grid-template-columns: 44px 1fr 52px; align-items: center; gap: 16px; max-width: 544px; margin: 0 auto; }
+  .bar > div > .num { font-size: 15px; font-weight: 600; text-align: right; color: var(--ink2); }
+  .bar .round { margin-left: -4px; }
+  .pos { margin-bottom: 8px; font-size: 14px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--ink2); }
+  .page { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding: calc(var(--st) + 88px) 28px calc(var(--dk) + 116px); scrollbar-width: none; }
+  .page::-webkit-scrollbar { display: none; }
+  .page > div { max-width: 544px; margin: 0 auto; }
+  #pageIn > .weight { margin: 40px 0 14px; }
+  .prev { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; font-size: 15px; color: var(--ink2); text-align: center; }
+  #pageIn > .prev { margin-top: 14px; }
+  #pageIn > .how { margin-top: 44px; }
+  .swap { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 0 16px; margin-top: 18px; }
+  .swap .i { color: var(--ink3); align-self: start; margin-top: 1px; }
+  .swap b { display: block; font-size: 15px; font-weight: 600; }
+  .swap p { color: var(--ink2); }
+  #live .page, .restv { transition: opacity 0.2s, visibility 0.2s; }
+  .restv { position: absolute; z-index: 2; inset: calc(var(--st) + 80px) 0 calc(var(--dk) + 72px); display: flex; flex-direction: column; opacity: 0; visibility: hidden; text-align: center; }
+  .restv > :not(.wave) { width: 100%; max-width: 600px; margin-inline: auto; padding-inline: 28px; }
+  .restv h2 { padding-top: 8px; font-size: 27px; text-align: left; }
+  .restv .sub { text-align: left; }
+  .restv .lk { display: flex; justify-content: space-between; min-height: 44px; }
+  .big, .clk { font-weight: 660; line-height: 1; letter-spacing: -0.034em; }
+  .clk { margin-top: auto; font-size: 52px; }
+  .wave { flex: 0 1 170px; min-height: 64px; touch-action: none; cursor: grab; }
+  .reps { min-height: 60px; margin-bottom: auto; }
+  .mini { display: grid; grid-template-columns: 52px minmax(120px, auto) 52px; align-items: center; justify-content: center; text-align: center; }
+  .mini button { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--s2); }
+  .mini button:active { background: var(--s3); }
+  .mini b { font-weight: 620; white-space: nowrap; }
+  .live[data-phase="rest"] .page, .live[data-phase="hold"] .page { opacity: 0; visibility: hidden; }
+  .live[data-phase="rest"] .restv, .live[data-phase="hold"] .restv { opacity: 1; visibility: visible; }
+  .live[data-phase="hold"] .lk, .live[data-phase="hold"] .reps > * { visibility: hidden; }
+  .acts { display: flex; }
+  .acts .more { flex: 1; display: none; height: 64px; margin-right: 12px; border-radius: 32px; background: var(--s2); font-size: 17px; font-weight: 660; }
+  .acts .more:active { background: var(--s3); }
+  .acts #main { flex: 1; }
+  .live[data-phase="rest"] .more { display: block; }
+  .live[data-phase="end"] .bar { display: none; }
+  .live[data-phase="end"] .page { padding-top: calc(var(--st) + 30px); }
+  .sum { margin: 10px 0 0; }
+  .sum li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; }
+  .sum span { text-align: right; color: var(--ink2); }
+  .sum b { font-weight: 580; white-space: nowrap; }
+  .tip { margin: 28px 0 6px; font-size: 15px; color: var(--ink2); text-wrap: pretty; }
   .recap .line { display: flex; gap: 14px; }
-  .recap .line > :first-child { flex: 1; min-width: 0; text-align: left; font-size: 16px; font-weight: 400; color: var(--ink); }
-  .recap > li + li::before { left: 16px; }
   .recap .pill { min-width: 88px; padding: 0 12px; }
   .recap .pill:disabled { background: none; color: var(--accent); }
-  .up { color: var(--accent) !important; }
+  .recap .fix { flex: 1; min-width: 0; min-height: 44px; text-align: left; }
+  .recap .fix:active { opacity: 0.6; }
+  .recap .fix .i { display: inline-block; width: 13px; height: 13px; margin-left: 7px; vertical-align: -1px; color: var(--ink3); }
+  .up { color: #8fd9ff !important; }
 
-  /* ── Onglets ── */
-  .shade { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--sb) + 112px); background: linear-gradient(to top, var(--bg) 30%, rgba(11,13,17,0)); pointer-events: none; }
-  .tabs { position: fixed; z-index: 10; left: 20px; right: 20px; bottom: calc(var(--sb) * 0.6 + 12px); max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); height: 64px; padding: 4px; border-radius: 32px; background: rgba(34,39,48,0.72); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255,255,255,0.08), 0 12px 32px rgba(0,0,0,0.45); }
-  .tabs .thumb { width: calc((100% - 8px) / 4); border-radius: 28px; background: rgba(255,255,255,0.1); }
-  .tabs button { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--ink2); transition: color 0.2s, transform 0.28s var(--ease); }
-  .tabs button:active { transform: scale(0.93); transition-duration: 0.06s; }
-  .tabs .i { width: 22px; height: 22px; }
-  .tabs [aria-current] { color: var(--ink); }
-  .tabs [aria-current] .i { color: var(--accent); }
-  .go { margin-bottom: 24px; }
-  #day { touch-action: pan-y; }
-  .days.d3 { grid-template-columns: repeat(3, 1fr); height: 44px; margin: 16px 0 0; border-radius: 16px; background: var(--s2); }
-  .days.d3 .thumb { width: calc((100% - 8px) / 3); border-radius: 12px; }
-  .days.d3 button { font-size: 14px; }
+  /* ── Figures : le câble les dessine, le texte reste du texte ── */
+  .fig { position: relative; height: 236px; border-radius: 8px; }
+  .fig[data-cur] { touch-action: pan-y; cursor: crosshair; }
+  .fig .ax { position: absolute; font-size: 13px; color: var(--ink3); line-height: 1; }
+  .fig .hi, .fig .lo { right: 0; }
+  .fig .hi { top: 12px; } .fig .lo { bottom: 28px; }
+  .fig .d0 { left: 0; bottom: 0; } .fig .d1 { right: 56px; bottom: 0; }
+  .cap { margin-top: 8px; text-align: center; }
 
-  .panel { padding: 20px; background: var(--s1); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--edge); }
-  .panel + .panel { margin-top: 16px; }
-  .panel h2, .sec { font-size: 20px; line-height: 1.25; }
-  .panel > .segs { margin: 14px 0 12px; }
-  .note { font-size: 15px; color: var(--ink2); text-wrap: pretty; }
-  .sec { margin: 36px 0 0; }
-  .sec + .days { margin: 16px 0; }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .link { min-height: 44px; margin: -11px -8px -11px 0; padding: 0 8px; font-size: 15px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
-  .link:active { color: var(--ink); }
-  h1.tabT { margin: 24px 0; }
+  /* ── Repas ── */
+  .daynav { min-height: 52px; }
+  .daynav > div { display: flex; align-items: center; margin-right: -12px; }
+  .daynav b { min-width: 88px; text-align: center; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .daynav h1 { font-size: 16px; letter-spacing: 0; font-weight: 620; }
+  .ttl { min-height: 62px; }
+  .fan { position: relative; margin: 8px 0 0 36px; }
+  .ln { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; width: 100%; height: 62px; padding-bottom: 11px; border-bottom: 1.5px solid rgba(238,241,245,0.1); font-weight: 580; text-align: left; white-space: nowrap; transition: opacity 0.2s; }
+  .ln span:last-child { font-weight: 500; color: var(--ink2); }
+  .ln b { font-weight: 640; color: var(--ink); }
+  .fan.foc .ln[aria-pressed="false"] { opacity: 0.6; }
+  .det { display: flex; align-items: center; justify-content: flex-end; min-height: 60px; }
+  .meal { margin-top: 18px; }
+  .meal h2 { flex: 1; font-size: 17px; font-weight: 620; letter-spacing: -0.01em; }
+  .meal .head > span { font-size: 15px; color: var(--ink2); }
+  .food { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 0; text-align: left; }
+  .food:active { opacity: 0.6; }
+  .food > span { flex: 1; min-width: 0; }
+  .food b { display: block; font-weight: 580; line-height: 1.3; overflow-wrap: anywhere; }
+  .food small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--ink2); }
+  .food em { font-style: normal; font-size: 15px; color: var(--ink2); white-space: nowrap; }
+  .food .i { color: var(--ink3); }
+  .src { margin: 32px 0 0; font-size: 14px; color: var(--ink3); }
+  .src a { text-underline-offset: 3px; }
+  .read { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; font-size: 15px; color: var(--ink2); }
+  .read b { font-size: 22px; font-weight: 640; letter-spacing: -0.02em; color: var(--ink); }
+  /* 7 jours : un fil vertical par jour, un point de lumière au bout */
+  .bars { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); height: 132px; margin: 8px 0 12px; }
+  .bars button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; height: 100%; font-size: 14px; font-weight: 500; color: var(--ink3); }
+  .bars i { position: relative; width: 2px; border-radius: 2px; background: linear-gradient(to top, rgba(71,200,255,0.25), #a5e2ff); transform-origin: bottom; animation: grow 0.6s var(--ease) backwards; transition: height 0.5s var(--ease); }
+  .bars i::after { content: ''; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 12px 2px rgba(71,200,255,0.55); transition: transform 0.2s; }
+  .bars .low i { opacity: 0.55; }
+  .bars [aria-pressed="true"] { color: var(--ink); }
+  .bars [aria-pressed="true"] i { opacity: 1; }
+  .bars [aria-pressed="true"] i::after { transform: scale(1.5); }
+  @keyframes grow { from { transform: scaleY(0); } }
+  .aim { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed rgba(238,241,245,0.22); pointer-events: none; }
 
-  /* Calendrier */
-  .cal { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .cal .head b { font-weight: 600; }
-  .cal .head b::first-letter { text-transform: uppercase; }
-  .cal .round { background: none; box-shadow: none; }
-  .cal .round:disabled { opacity: 0.25; cursor: default; }
+  .mac { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 20px; font-size: 14px; color: var(--ink2); }
+  .mac b { display: block; margin-top: 1px; font-size: 17px; font-weight: 640; color: var(--ink); white-space: nowrap; }
+
+  /* ── Progrès ── */
   .grid7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
   .grid7 > * { display: grid; place-items: center; width: 40px; max-width: 100%; height: 44px; font-size: 15px; color: var(--ink2); }
   .grid7 > .wd { height: 28px; font-size: 13px; color: var(--ink3); }
   .grid7 i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-style: normal; }
-  .grid7 .today i { box-shadow: inset 0 0 0 1.5px var(--ink3); color: var(--ink); }
-  .grid7 button i { background: var(--accent); color: var(--on-accent); font-weight: 650; }
-  .grid7 .today button i, .grid7 button.today i { box-shadow: 0 0 0 2px var(--s1), 0 0 0 3.5px var(--ink3); color: var(--on-accent); }
-
-  /* Courbes : le chiffre lu s'affiche au-dessus, jamais sous le doigt */
-  .spark { display: block; width: 64px; height: 28px; overflow: visible; fill: none; stroke: var(--ink3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .spark circle { fill: var(--accent); stroke: none; }
-  .chart { position: relative; }
-  .read { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 15px; color: var(--ink2); }
-  .read b { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
-  .chart svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
-  .chart .gl { stroke: var(--line); stroke-width: 1; }
-  .chart text { fill: var(--ink3); font-size: 13px; font-weight: 500; }
-  .chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: draw 0.9s var(--ease) backwards; }
-  .chart .ar { animation: veil 0.9s 0.2s ease-out backwards; }
-  .chart .raw { fill: var(--ink3); }
-  .chart .cx { stroke: var(--ink2); stroke-width: 1; opacity: 0; }
-  .chart .dot { fill: var(--accent); stroke: var(--s1); stroke-width: 2; animation: veil 0.3s 0.6s ease-out backwards; }
-  .chart.on .cx { opacity: 1; }
-  @keyframes draw { from { stroke-dashoffset: 1; } }
-  .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 14px; color: var(--ink2); }
-  .key span { display: inline-flex; align-items: center; gap: 7px; }
-  .key i { width: 14px; height: 2px; border-radius: 2px; background: var(--accent); }
-  .key i.p { width: 6px; height: 6px; border-radius: 50%; background: var(--ink3); }
-  .hist { margin-top: 16px; }
-  .hist li { display: grid; grid-template-columns: 1fr auto 68px; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink2); }
+  .grid7 .today i { box-shadow: inset 0 0 0 1px var(--ink3); color: var(--ink); }
+  .grid7 button i { color: var(--ink); font-weight: 650; box-shadow: inset 0 0 0 1.5px #a5e2ff, 0 0 10px rgba(71,200,255,0.4) !important; }
+  .grid7 .today button i, .grid7 button.today i { background: rgba(71,200,255,0.2); }
+  .cal { margin-top: 28px; }
+  .cal .head b { font-weight: 600; }
+  .cal .head b::first-letter { text-transform: uppercase; }
+  .hist li { display: grid; grid-template-columns: 1fr auto 68px; gap: 12px; padding: 7px 0; font-size: 15px; color: var(--ink2); }
   .hist b { text-align: right; font-weight: 600; color: var(--ink); }
+  #exos.foc > li:not(.open) .line { opacity: 0.6; }
 
-  /* Eau : le panneau est la jauge */
-  .water { position: relative; overflow: hidden; isolation: isolate; }
-  .lvl { position: absolute; z-index: -1; inset: 0; color: rgba(71,200,255,0.17); background: currentColor; transform: translateY(100%); transition: transform 0.9s var(--ease); }
-  .lvl svg { position: absolute; left: 0; bottom: 100%; width: 200%; height: 12px; margin-bottom: -0.5px; fill: currentColor; }
-  .lvl.mv svg { animation: wave 1.4s linear; }
-  @keyframes wave { to { transform: translateX(-50%); } }
-  .amount { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 20px; }
-  .amount b { font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
-  .amount span { font-size: 17px; font-weight: 500; color: var(--ink2); }
-  .pour { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; }
-  .pour .main, .pour .alt { height: 56px; margin: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .pour .sq { display: grid; place-items: center; border-radius: 18px; background: var(--s2); }
-  .pour .sq:active { background: var(--s3); }
-  .pour .sq:disabled { opacity: 0.4; }
-  .bars { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); height: 132px; margin-top: 8px; }
-  .bars button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; height: 100%; font-size: 13px; font-weight: 500; color: var(--ink3); }
-  .bars i { width: 22px; border-radius: 4px 4px 0 0; background: var(--accent); transform-origin: bottom; animation: grow 0.6s var(--ease) backwards; transition: height 0.5s var(--ease), opacity 0.2s; }
-  .bars .low i { opacity: 0.45; }
-  .bars [aria-pressed="true"] { color: var(--ink); }
-  .bars [aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--s1), 0 0 0 3.5px var(--ink); }
-  @keyframes grow { from { transform: scaleY(0); } }
-  .aim { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--ink3); pointer-events: none; }
-
-  /* Reps : comptées au prévu, corrigées en un tap pendant le repos */
-  .mini { display: grid; grid-template-columns: 44px minmax(80px, auto) 44px; align-items: center; text-align: center; }
-  .mini button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--s3); }
-  .mini button:active { background: #3a414d; }
-  .mini b { font-size: 17px; font-weight: 650; white-space: nowrap; }
-  .reps { display: flex; align-items: center; justify-content: space-between; height: 0; margin: 0; padding: 0 6px 0 16px; border-radius: 20px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; opacity: 0; visibility: hidden; transition: height 0.36s var(--ease), margin 0.36s var(--ease), opacity 0.2s, visibility 0s 0.2s; font-size: 15px; font-weight: 600; }
-  .live[data-phase="rest"] .reps:not(:empty) { height: 56px; margin: 4px 0 8px; opacity: 1; visibility: visible; transition-delay: 0s; }
-  .live[data-phase="rest"] .page { padding-bottom: calc(var(--sb) + 232px); }
-  .prev { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; padding: 0 8px 16px; font-size: 14px; color: var(--ink2); text-align: center; }
-  .prev .pill { font-size: 14px; }
-  .work > .prev:first-child { padding-top: 10px; }
-
-  .toast { position: fixed; z-index: 40; top: calc(var(--st) + 8px); left: 0; right: 0; width: max-content; max-width: calc(100% - 32px); margin: 0 auto; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 22px 0 18px; border-radius: 26px; background: var(--ink); color: #0b0d11; font-weight: 650; box-shadow: 0 12px 32px rgba(0,0,0,0.5); transform: translateY(-140px); visibility: hidden; transition: transform 0.5s var(--ease), visibility 0s 0.5s; }
-  .toast.on { transform: none; visibility: visible; transition-delay: 0s; }
-  .bit { position: fixed; z-index: 60; width: 6px; height: 12px; border-radius: 3px; pointer-events: none; }
-  .rec { display: flex; align-items: center; gap: 16px; margin-top: 24px; padding: 16px 20px; }
-  .rec > .i { width: 28px; height: 28px; color: var(--accent); }
-  .rec b { display: block; font-weight: 650; }
-  .rec small { display: block; font-size: 15px; line-height: 1.4; color: var(--ink2); }
-  .recap .fix { flex: 1; min-width: 0; text-align: left; }
-  .recap .fix:active { opacity: 0.6; }
-  .recap .fix .i { display: inline-block; width: 13px; height: 13px; margin-left: 7px; vertical-align: -1px; color: var(--ink3); }
-
-  .sheet { bottom: var(--kb, 0px); max-height: calc(100% - var(--st) - 40px); overflow: hidden auto; scroll-padding: 24px; overscroll-behavior: contain; touch-action: pan-y; }
+  /* ── Fiches ── */
+  .sheet { position: fixed; inset: auto 0 var(--kb, 0px); width: 100%; max-width: 600px; max-height: calc(100% - var(--st) - 40px); margin: 0 auto; padding: 30px 28px calc(var(--sb) + 20px); border: 0; border-radius: 34px 34px 0 0; background: var(--s1); color: var(--ink); overflow: hidden auto; scroll-padding: 24px; overscroll-behavior: contain; touch-action: pan-y; }
   .kb .sheet { max-height: calc(100% - var(--kb) - var(--vt, 0px) - var(--st) - 8px); padding-bottom: 40px; } /* clavier ouvert : la fiche tient dans ce qui reste visible */
-  .sheet::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 5px; background: var(--s3); }
-  .sheet .weight { margin: 24px 0; }
-  .rows { margin: 12px 0 20px; }
-  .rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-top: 1px solid var(--line); }
-  .rows li:first-child { border: 0; }
-  .rows b { font-weight: 600; line-height: 1.3; }
-  .rows small { display: block; font-size: 14px; color: var(--ink2); }
-  .rows .t { font-size: 15px; color: var(--ink2); }
-
-  /* ── Repas ── */
-  .daynav { margin: 24px 0; }
-  .daynav > div { display: flex; align-items: center; margin-right: -10px; }
-  .daynav b { min-width: 88px; text-align: center; font-size: 15px; font-weight: 600; white-space: nowrap; }
-  .daynav .round { background: none; box-shadow: none; }
-  .daynav .round:disabled { opacity: 0.25; cursor: default; }
-  .gauge { height: 8px; border-radius: 8px; background: var(--s3); overflow: hidden; }
-  .gauge i { display: block; height: 100%; border-radius: 8px; background: var(--ink); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform 0.7s var(--ease); }
-  .gauge.k i { background: var(--accent); }
-  #fSum .amount { margin: 0 0 14px; flex-wrap: wrap; }
-  #fSum .head { margin-top: 12px; }
-  .mac { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink2); }
-  .mac b { display: block; margin: 1px 0 8px; font-size: 17px; font-weight: 650; color: var(--ink); white-space: nowrap; }
-  .mac b small { font-size: 14px; font-weight: 500; color: var(--ink2); }
-  .mac .gauge { height: 4px; }
-  .mac.four { grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 20px; }
-  .mac.four b { margin-bottom: 0; }
-  .meal { padding: 14px 14px 14px 20px; }
-  .meal h2 { flex: 1; font-size: 18px; }
-  .meal .head > span { font-size: 15px; font-weight: 600; color: var(--ink2); }
-  .meal .round { background: var(--s2); box-shadow: none; }
-  .meal .round:active { background: var(--s3); }
-  .meal .link { margin: 2px 0 -8px -8px; }
-  .meal ul { margin-top: 6px; }
-  .food { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 9px 0; border-top: 1px solid var(--line); text-align: left; }
-  .food:active { opacity: 0.6; }
-  .food > span { flex: 1; min-width: 0; }
-  .food b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-  .food small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--ink2); }
-  .food em { font-style: normal; font-size: 15px; color: var(--ink2); white-space: nowrap; }
-  .food .i { color: var(--ink3); }
-  .meal .food { padding-right: 6px; }
-  .src { margin: 24px 4px 0; font-size: 14px; color: var(--ink3); }
-  .src a { text-underline-offset: 3px; }
-
-  #add, #rec { z-index: 15; }
-  #add .bar b, #rec .bar b { font-size: 17px; font-weight: 650; text-align: center; }
-  #add .bar .find { display: flex; gap: 10px; height: 52px; margin-top: 12px; padding: 0 16px; border-radius: 18px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--edge); }
-  .find .i { color: var(--ink3); }
-  .find input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; caret-color: var(--accent); -webkit-appearance: none; appearance: none; }
-  .find input:focus { outline: 0; }
-  .find:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
-  .find input::placeholder { color: var(--ink3); opacity: 1; }
-  .find input::-webkit-search-cancel-button { display: none; }
-  #add .page { padding-top: calc(var(--st) + 140px); padding-bottom: calc(var(--sb) + var(--kb, 0px) + 40px); }
-  .lab { margin: 20px 0 6px; font-size: 14px; font-weight: 600; color: var(--ink2); }
-  .lab:first-child { margin-top: 8px; }
-  .lab + .food, .lab + .row { border-top: 0; }
-  .row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
-  .row .food { border-top: 0; }
-  .row .round { margin-right: -4px; }
-  .row .round.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-  .food b .i { width: 14px; height: 14px; margin-left: 6px; vertical-align: -1px; fill: var(--accent); color: var(--accent); }
-  .tick { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--s3); }
-  .pickd[aria-pressed="true"] .tick { background: var(--accent); }
-  .tick .i { width: 18px; height: 18px; color: var(--on-accent); }
-  .pickd[aria-pressed="false"] span { opacity: 0.6; }
-  #cbo .main { margin-top: 20px; }
-  .wait { display: flex; align-items: center; gap: 10px; padding: 12px 0; font-size: 15px; color: var(--ink2); }
-  .wait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--s3); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  #fRes > .alt { margin-top: 20px; }
-
-  .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -8px 0 24px; }
-  .star.on .i { fill: var(--accent); color: var(--accent); }
-  .sheet .round { background: var(--s2); box-shadow: none; }
+  .sheet[open] { animation: rise 0.34s var(--ease); }
+  .sheet::backdrop { background: rgba(4,5,7,0.72); animation: veil 0.24s ease-out; }
+  .sheet::before { content: ''; position: absolute; top: 9px; left: 50%; width: 36px; height: 3px; margin-left: -18px; border-radius: 3px; background: var(--s3); }
+  @keyframes rise { from { transform: translateY(100%); } }
+  @keyframes veil { from { opacity: 0; } }
+  .sheet:focus { outline: 0; }
+  .sheet h2 { font-size: 23px; }
+  .sheet p { margin: 8px 0 24px; color: var(--ink2); text-wrap: pretty; }
+  .sheet .weight { margin: 26px 0; }
+  .sheet .prev { margin: -8px 0 24px; }
+  .sheet .swap p { margin: 0; } .sheet .how p { margin: 0; }
+  .sheet .how + .main, .sheet .swap + .main { margin-top: 28px; }
   .sheet .head { align-items: flex-start; }
   .sheet .head h2 { padding-top: 8px; overflow-wrap: anywhere; }
-  .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 24px; }
-  .fields .w { grid-column: 1 / -1; }
-  .fields span { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 500; color: var(--ink2); }
-  .fields input { width: 100%; height: 52px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--s2); color: var(--ink); font: inherit; font-size: 17px; caret-color: var(--accent); }
-  .fields input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
-  .fields input::placeholder { color: var(--ink3); opacity: 1; }
-  .days.d3.modes { margin: 0 0 20px; }
-  #add .days.d3, .modes { background: var(--s1); }
-  .rform .fields { grid-template-columns: 1fr 1fr; margin: 0; }
-  .rform h2.sec { margin-bottom: 4px; font-size: 20px; }
-  .rform .food:last-of-type { border-bottom: 1px solid var(--line); }
-  .rform .alt { margin-top: 16px; }
-  .rform .panel { margin-bottom: 24px; }
-  .rform .panel .mac { margin-top: 0; padding-top: 0; border-top: 0; margin-bottom: 0; }
-  .rform .fields input { background: var(--s1); box-shadow: inset 0 0 0 1px var(--edge); }
-  @media (max-width: 359px) {
-    .mac { gap: 10px; font-size: 13px; }
-    .mac:not(.four) b small { display: block; font-size: 13px; }
-    .mac.four { gap: 6px; font-size: 12px; }
-    .mac.four b { font-size: 15px; }
-    .rform .panel { padding-inline: 12px; }
-  }
-
-  /* ── Aujourd'hui ── */
-  .hi { margin: 12px 0 24px; }
-  .hi h1 { font-size: 28px; }
-  .hi h1::first-letter { text-transform: uppercase; }
-  .panel .facts { margin: 10px 0 20px; }
-  .panel > .main, .panel > .alt { margin-top: 20px; }
-  .panel > .facts + .main { margin-top: 0; }
-  #tS h2 { margin-top: 4px; font-size: 24px; }
-  #tS .segs { margin: 20px 0 0; }
-  .okline { display: flex; align-items: center; gap: 12px; }
-  .okline > .i { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--accent); color: var(--on-accent); stroke-width: 4; }
-  .okline > div { flex: 1; min-width: 0; }
-  .okline b { display: block; font-weight: 650; line-height: 1.3; }
-  .okline small { display: block; font-size: 15px; color: var(--ink2); }
-  .okline + .nextup { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
-  .tile { display: block; width: 100%; text-align: left; }
-  .tile .amount { margin: 8px 0 14px; }
-  .panel .amount b { font-size: 36px; }
-  #tab0 .pour { grid-template-columns: 56px 1fr 1fr; }
-  #tab0 .pour .alt { background: rgba(255,255,255,0.09); }
-  #tab0 .pour .alt:active { background: rgba(255,255,255,0.16); }
-  #tab0 .pour .sq { background: rgba(255,255,255,0.09); }
-  .remind { display: flex; align-items: center; gap: 16px; }
-  .remind p { flex: 1; font-size: 15px; color: var(--ink2); text-wrap: pretty; }
-  .prog { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 17px; font-weight: 650; }
-  .prog .i { width: 18px; height: 18px; color: var(--ink3); }
-  .prog:active { opacity: 0.6; }
-  .days.d2 { grid-template-columns: 1fr 1fr; height: 44px; border-radius: 16px; }
-  .days.d2 .thumb { width: calc((100% - 8px) / 2); border-radius: 12px; }
-  #views { margin: 0 0 24px; }
-  .cool { margin-top: 16px; }
-  .band { display: inline-block; flex: none; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px rgba(255,255,255,0.45); vertical-align: 0; }
-  .band + .band { margin-left: -9px; }
-  .weight small .band { margin-left: 2px; }
-  .sets { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
-  .how.steps b { font-size: 16px; }
-  .how.steps .num { font-size: 15px; font-weight: 600; color: var(--ink3); text-align: center; }
-
-  .opts { margin: 16px 0 8px; }
-  .opts li + li { border-top: 1px solid var(--line); }
-  .opts li > button, .opts li > a, .opts li > label { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; color: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+  .sheet .src { margin: 16px 0 0; }
+  .sheet .oops { margin: 16px 0; padding: 14px 16px; border-radius: 14px; background: #3a1a1f; color: #ffc9cd; font-weight: 600; }
+  .rows { margin: 12px 0 20px; }
+  .rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
+  .rows b { font-weight: 580; line-height: 1.3; }
+  .rows small { display: block; font-size: 14px; color: var(--ink2); }
+  .rows .t { font-size: 15px; color: var(--ink2); }
+  .opts { margin: 12px 0 8px; }
+  .opts li > button, .opts li > a, .opts li > label { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 8px 0; color: inherit; text-align: left; text-decoration: none; cursor: pointer; }
   .opts li > :active { opacity: 0.6; }
   .opts span { flex: 1; min-width: 0; }
-  .opts b { display: block; font-weight: 600; line-height: 1.3; }
+  .opts b { display: block; font-weight: 580; line-height: 1.3; }
   .opts small { display: block; font-size: 14px; line-height: 1.35; color: var(--ink2); }
   .opts .i { color: var(--ink3); }
   .opts [aria-pressed="true"] .i { color: var(--accent); stroke-width: 3; }
   .opts [aria-pressed="false"] .i { visibility: hidden; }
   .opts input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  .sheet .days { background: var(--s2); }
-  .sheet .src { margin: 16px 0 0; }
-  .sheet .oops { margin: 16px 0; padding: 14px 16px; border-radius: 14px; background: #3a1a1f; color: #ffc9cd; font-weight: 600; }
+  .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -8px 0 24px; }
+  .star.on .i { fill: var(--accent); color: var(--accent); }
+  .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; margin: 0 0 24px; }
+  .fields .w { grid-column: 1 / -1; }
+  .fields span { display: block; margin-bottom: 6px; font-size: 14px; color: var(--ink2); }
+  .fields input { width: 100%; height: 52px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--s2); color: var(--ink); font: inherit; font-size: 17px; caret-color: var(--accent); }
+  .fields input:focus { outline: 2px solid #a5e2ff; outline-offset: 0; }
+  .fields input::placeholder { color: var(--ink3); opacity: 1; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+  .two .alt { margin: 0; padding: 0 8px; font-size: 15px; }
 
-  /* ── Scanner ── */
-  .find button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 4px -10px 4px 0; border-radius: 14px; }
+  /* ── Ajouter un aliment, recettes ── */
+  #add, #rec { z-index: 15; }
+  #add .bar b, #rec .bar b, #scan .bar b { font-weight: 620; text-align: center; }
+  #add .bar .find { display: flex; gap: 10px; height: 56px; margin-top: 12px; padding: 0 18px; border-radius: 28px; }
+  .find .i { color: var(--ink2); }
+  .find input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; caret-color: var(--accent); -webkit-appearance: none; appearance: none; }
+  .find input:focus { outline: 0; }
+  .find input::placeholder { color: var(--ink3); opacity: 1; }
+  .find input::-webkit-search-cancel-button { display: none; }
+  .find button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 6px -10px 6px 0; }
   .find button .i { color: var(--accent); }
+  #add .page { padding-top: calc(var(--st) + 152px); padding-bottom: calc(var(--sb) + var(--kb, 0px) + 40px); }
+  #rec .page { padding-bottom: calc(var(--sb) + var(--kb, 0px) + 40px); }
+  .modes { margin: 0 0 12px; }
+  .lab { margin: 24px 0 4px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+  .lab:first-child { margin-top: 8px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row .round.on { background: rgba(71,200,255,0.2); color: var(--glow); box-shadow: inset 0 0 0 1.5px #a5e2ff; }
+  .food b .i { width: 14px; height: 14px; margin-left: 6px; vertical-align: -1px; fill: var(--accent); color: var(--accent); }
+  .tick { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--s3); }
+  .pickd[aria-pressed="true"] .tick { background: rgba(71,200,255,0.2); box-shadow: inset 0 0 0 1.5px #a5e2ff; }
+  .tick .i { width: 16px; height: 16px; color: var(--glow); }
+  .pickd[aria-pressed="false"] span { opacity: 0.7; }
+  #cbo .main { margin-top: 20px; }
+  .wait { display: flex; align-items: center; gap: 10px; padding: 12px 0; font-size: 15px; color: var(--ink2); }
+  .wait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--s3); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #fRes > .alt { margin-top: 24px; }
+  .rform .fields { grid-template-columns: 1fr 1fr; margin: 0; }
+  .rform h2.sec { margin-bottom: 4px; font-size: 20px; }
+  .rform .alt { margin-top: 16px; }
+  @media (max-width: 359px) {
+    .page, .bar, .sheet { padding-inline: 20px !important; }
+    .restv > :not(.wave) { padding-inline: 20px; }
+    .mac { gap: 6px; font-size: 13px; } .mac b { font-size: 15px; }
+    .fan { margin-left: 26px; } .ln { font-size: 15px; }
+    .pour { gap: 4px; } .pour .pill { padding: 0 9px; }
+    h1, .page h2, .ttl h2, #tS h2, .restv h2 { font-size: 24px; }
+  }
+  @media (max-height: 640px) { .clk { font-size: 40px; } .restv { inset-block: calc(var(--st) + 72px) calc(var(--dk) + 66px); } #pageIn > .weight { margin-top: 24px; } #tS { padding-top: 14px; } .it { min-height: 68px; } }
+
+  /* ── Message, étincelles, scanner ── */
+  .toast { position: fixed; z-index: 40; top: calc(var(--st) + 8px); left: 0; right: 0; width: max-content; max-width: calc(100% - 32px); margin: 0 auto; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px 0 18px; border-radius: 25px; background: var(--s3); color: var(--ink); font-weight: 620; box-shadow: inset 0 0 0 1.5px #a5e2ff, 0 0 22px rgba(71,200,255,0.3), 0 12px 32px rgba(0,0,0,0.5); transform: translateY(-140px); visibility: hidden; transition: transform 0.5s var(--ease), visibility 0s 0.5s; }
+  .toast .i { color: var(--glow); }
+  .toast.on { transform: none; visibility: visible; transition-delay: 0s; }
+  .bit { position: fixed; z-index: 60; width: 2px; height: 14px; border-radius: 2px; pointer-events: none; }
   #scan { z-index: 25; background: #000; }
   #scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #scan .bar { background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0)); padding-bottom: 40px; }
-  #scan .bar b { font-size: 17px; font-weight: 650; text-align: center; }
-  #scan .round { background: rgba(20,23,29,0.7); }
-  #scan .round[aria-pressed="true"] { background: var(--ink); color: #0b0d11; }
-  .aimbox { position: absolute; left: 24px; right: 24px; top: 38%; height: 170px; max-width: 420px; margin: 0 auto; border-radius: 24px; box-shadow: 0 0 0 200vmax rgba(0,0,0,0.5), inset 0 0 0 2px rgba(255,255,255,0.85); transition: box-shadow 0.2s; }
-  #scan.hit .aimbox { box-shadow: 0 0 0 200vmax rgba(0,0,0,0.5), inset 0 0 0 4px var(--accent); }
-  .scanfoot { position: absolute; left: 20px; right: 20px; bottom: calc(var(--sb) + 20px); max-width: 560px; margin: 0 auto; text-align: center; }
-  .scanfoot p { margin-bottom: 16px; color: #fff; text-wrap: balance; }
-  .scanfoot .alt { background: rgba(44,49,59,0.9); }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
-  .two .alt { margin: 0; padding: 0 8px; font-size: 16px; }
+  #scan .round { background: rgba(18,21,26,0.78); }
+  #scan .round[aria-pressed="true"] { background: rgba(71,200,255,0.4); }
+  .aimbox { position: absolute; left: 24px; right: 24px; top: 38%; height: 170px; max-width: 420px; margin: 0 auto; border-radius: 28px; box-shadow: 0 0 0 200vmax rgba(0,0,0,0.5); transition: background-color 0.2s; }
+  #scan.hit .aimbox { background: rgba(71,200,255,0.25); }
+  .scanfoot { position: absolute; left: 28px; right: 28px; bottom: calc(var(--sb) + 20px); max-width: 544px; margin: 0 auto; text-align: center; }
+  .scanfoot p { margin-bottom: 16px; color: var(--ink); text-wrap: balance; }
+  .scanfoot .alt { background: rgba(38,44,52,0.92); }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01s !important; transition-delay: 0s !important; animation: none !important; }
@@ -504,19 +439,15 @@
 </svg>
 
 <div id="home">
-  <main class="wrap">
+  <main class="wrap" id="wrap">
     <section id="tab0">
-      <div class="head hi"><h1 id="tDate"></h1><button type="button" class="round tap" data-act="cfg" aria-label="Réglages"><svg class="i" aria-hidden="true"><use href="#i-cfg"/></svg></button></div>
-      <div class="panel" id="tS"></div>
-      <div class="panel" id="tF"></div>
-      <div class="panel water">
-        <div class="lvl" id="lvl"><svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12V6Q12.5 0 25 6T50 6T75 6T100 6T125 6T150 6T175 6T200 6V12Z"/></svg></div>
-        <div class="head"><h2>Eau</h2><button type="button" class="link" data-act="goal">Changer l'objectif</button></div>
-        <p class="amount num" aria-live="polite"><b id="wNow"></b><span id="wGoal"></span></p>
-        <div class="pour"><button type="button" class="sq tap" id="wLess" data-pour="-25" aria-label="Enlever 25 centilitres"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" class="alt tap num" data-pour="25">+25 cl</button><button type="button" class="alt tap num" data-pour="50">+50 cl</button></div>
-      </div>
-      <div class="panel" id="tW"></div>
-      <div class="panel remind" id="tB" hidden></div>
+      <div class="head hi"><h1 id="tDate"></h1><button type="button" class="round bare tap" data-act="cfg" aria-label="Réglages" style="margin-right:-12px"><svg class="i" aria-hidden="true"><use href="#i-cfg"/></svg></button></div>
+      <div class="it" id="tF"></div>
+      <div class="it"><div><span>Eau</span><b class="num" aria-live="polite"><span id="wNow" style="display:inline;font:inherit;color:inherit"></span> <em id="wGoal"></em></b></div>
+        <div class="pour"><button type="button" class="round tap" id="wLess" data-pour="-25" aria-label="Enlever 25 centilitres"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" class="pill tap num" data-pour="25">+25 cl</button><button type="button" class="pill tap num" data-pour="50">+50 cl</button></div></div>
+      <div class="it" id="tW"></div>
+      <div class="remind" id="tB" hidden></div>
+      <div id="tS"></div>
     </section>
     <section id="tab1" hidden>
       <div class="top"><button type="button" class="prog" data-act="prog"><span id="progName"></span><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></button><span class="num" id="weekNo"></span></div>
@@ -524,63 +455,55 @@
       <div id="day">
         <h1 id="dayTitle"></h1>
         <div id="facts"></div>
-        <button class="main go tap" id="startBtn" type="button"></button>
         <ol class="group" id="list"></ol>
         <p class="note cool" id="cool"></p>
       </div>
     </section>
     <section id="tab2" hidden>
-      <div class="head daynav"><h1>Repas</h1><div><button type="button" class="round tap" data-fday="-1" aria-label="Jour précédent"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><b class="num" id="fDay" aria-live="polite"></b><button type="button" class="round tap" id="fNext" data-fday="1" aria-label="Jour suivant"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
+      <div class="head daynav"><h1>Repas</h1><div><button type="button" class="round bare tap" data-fday="-1" aria-label="Jour précédent"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><b class="num" id="fDay" aria-live="polite"></b><button type="button" class="round bare tap" id="fNext" data-fday="1" aria-label="Jour suivant"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
       <div id="fBody">
-        <div class="panel" id="fSum"></div>
-        <div id="meals" style="margin-top:16px"></div>
+        <div class="ttl num" id="fSum" aria-live="polite"></div>
+        <div class="fan" id="fan" data-cab="fan"></div>
+        <div class="det" id="fDet"></div>
+        <div id="meals"></div>
       </div>
-      <div class="panel" style="margin-top:16px">
-        <h2>7 derniers jours</h2>
-        <p class="read num" id="fbR" style="margin:12px 0 0"></p>
-        <div class="bars" id="fb"></div>
-        <p class="note num" id="fbK" style="margin-top:12px"></p>
-      </div>
+      <h2 class="sec">7 derniers jours</h2>
+      <p class="read num" id="fbR"></p>
+      <div class="bars" id="fb"></div>
+      <p class="note num" id="fbK"></p>
       <p class="src">Valeurs : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">table Ciqual de l'Anses</a>, <a href="https://aliments-nutrition.canada.ca/cnf-fce/?lang=fre" target="_blank" rel="noopener">Santé Canada</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>. Les poids des portions sont des moyennes.</p>
     </section>
     <section id="tab3" hidden>
-      <h1 class="tabT">Progrès</h1>
-      <div class="days d2" id="views" role="group" aria-label="Voir"><i class="thumb"></i><button type="button" data-view="0">Séances</button><button type="button" data-view="1">Corps</button></div>
+      <div class="ttl num" style="padding-top:10px" aria-live="polite"><h2 id="pT"></h2><p class="sub" id="pD"></p></div>
+      <div class="days d3" id="views" role="group" aria-label="Voir"><i class="thumb"></i><button type="button" data-view="0">Force</button><button type="button" data-view="1">Corps</button><button type="button" data-view="2">Régularité</button></div>
       <div id="vw0">
-      <div class="panel">
-        <h2 class="num" id="regT"></h2>
-        <div class="segs" id="regS" aria-hidden="true"></div>
-        <p class="note num" id="regN"></p>
-        <div class="cal">
-          <div class="head"><button type="button" class="round tap" id="calP" data-month="-1" aria-label="Mois précédent"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><b class="num" id="calT" aria-live="polite"></b><button type="button" class="round tap" id="calN" data-month="1" aria-label="Mois suivant"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div>
-          <div class="grid7 num" id="calG"></div>
-        </div>
-      </div>
-      <h2 class="sec">Tes exos</h2>
-      <div class="days" id="days2" role="group" aria-label="Jour"><i class="thumb"></i></div>
-      <ol class="group" id="exos"></ol>
+        <div class="fig num" id="fg0"></div>
+        <div class="days" id="days2" role="group" aria-label="Jour" style="margin-bottom:8px"><i class="thumb"></i></div>
+        <ol class="group" id="exos"></ol>
       </div>
       <div id="vw1" hidden>
-      <div class="panel">
-        <h2>Eau, 7 derniers jours</h2>
-        <p class="read num" id="wbR" style="margin:12px 0 0"></p>
+        <div class="fig num" id="bwC"></div>
+        <div class="days d3" id="ranges" role="group" aria-label="Période"><i class="thumb"></i><button type="button" data-range="0">1 mois</button><button type="button" data-range="1">3 mois</button><button type="button" data-range="2">1 an</button></div>
+        <div class="head sec"><h2>Eau, 7 derniers jours</h2><button type="button" class="link" data-act="goal">Objectif</button></div>
+        <p class="read num" id="wbR"></p>
         <div class="bars" id="wb"></div>
-        <p class="note num" id="wbK" style="margin-top:12px"></p>
+        <p class="note num" id="wbK"></p>
       </div>
-      <div class="panel">
-        <div class="head"><h2>Poids</h2></div>
-        <div id="bwEmpty"><p class="note" style="margin:8px 0 20px">Pèse-toi une ou deux fois par semaine, la tendance compte plus que le chiffre du jour.</p></div>
-        <div id="bwFull"><p class="note num" id="bwN" style="margin:4px 0 16px"></p><div class="chart" id="bwC"></div>
-          <p class="key" id="bwKey"><span><i class="p"></i>Pesées</span><span><i></i>Moyenne sur 7 jours</span></p>
-          <div class="days d3" id="ranges" role="group" aria-label="Période"><i class="thumb"></i><button type="button" data-range="0">1 mois</button><button type="button" data-range="1">3 mois</button><button type="button" data-range="2">1 an</button></div></div>
-        <button type="button" class="alt tap" data-act="bw" style="margin-top:20px">Noter mon poids</button>
-      </div>
+      <div id="vw2" hidden>
+        <div class="fig num" id="fg2"></div>
+        <p class="note cap" id="regN"></p>
+        <div class="cal">
+          <div class="head"><button type="button" class="round bare tap" id="calP" data-month="-1" aria-label="Mois précédent"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><b class="num" id="calT" aria-live="polite"></b><button type="button" class="round bare tap" id="calN" data-month="1" aria-label="Mois suivant"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+          <div class="grid7 num" id="calG"></div>
+        </div>
       </div>
     </section>
   </main>
   <div class="shade"></div>
-  <nav class="tabs" aria-label="Sections"><i class="thumb" id="tabThumb"></i><button type="button" data-tab="0"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Aujourd'hui</button><button type="button" data-tab="1"><svg class="i" aria-hidden="true"><use href="#i-dumbbell"/></svg>Séance</button><button type="button" data-tab="2"><svg class="i" aria-hidden="true"><use href="#i-food"/></svg>Repas</button><button type="button" data-tab="3"><svg class="i" aria-hidden="true"><use href="#i-trend"/></svg>Progrès</button></nav>
+  <div class="dock" id="dockH"><div><button type="button" class="main tap" id="go"></button></div></div>
 </div>
+<nav class="tabs" aria-label="Sections"><button type="button" data-tab="0">Aujourd'hui</button><button type="button" class="num" data-tab="1" id="sea">Séance</button><button type="button" data-tab="2">Repas</button><button type="button" data-tab="3">Progrès</button></nav>
+<canvas id="cable" aria-hidden="true"></canvas>
 
 <div class="live" id="add" role="dialog" aria-modal="true" aria-labelledby="addT" inert>
   <div class="bar"><div><button type="button" class="round tap" data-act="addX" aria-label="Fermer"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button><b id="addT"></b></div>
@@ -601,20 +524,22 @@
 
 <div class="toast" id="toast" role="status"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg><span id="toastTxt"></span></div>
 
-<div class="live" id="live" role="dialog" aria-modal="true" aria-label="Séance en cours" data-phase="work" inert>
+<div class="live" id="live" role="region" aria-label="Séance en cours" data-phase="work" inert>
   <div class="bar"><div><button type="button" class="round tap" data-act="quit" aria-label="Quitter la séance"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button><div><p class="pos num" id="pos"></p><div class="segs" id="segs" aria-hidden="true"></div></div><span class="num" id="clock"></span></div></div>
   <div class="page" id="page"><div id="pageIn"></div></div>
-  <div class="dock"><div>
-    <div class="status"><p id="status" aria-live="polite"></p><button type="button" class="tap" id="undo" data-act="undo">Annuler la série</button></div>
-    <div class="reps" id="reps"></div>
-    <div class="acts"><button type="button" class="more tap" data-act="more" aria-label="Ajouter 15 secondes">+15 s</button>
-      <button type="button" class="main tap" id="main"><i class="fill" id="fill"></i><span class="time num" id="left"></span><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span id="mainTxt"></span></button></div>
-  </div></div>
+  <div class="restv" id="restv">
+    <h2 id="rT"></h2><p class="sub num" id="status" aria-live="polite"></p>
+    <div class="lk"><button type="button" class="link" data-act="prep">Voir l'exo</button><button type="button" class="link" id="undo" data-act="undo">Annuler la série</button></div>
+    <div class="clk num" id="left"></div>
+    <div class="wave" id="wave"></div>
+    <div class="reps num" id="reps"></div>
+  </div>
+  <div class="dock"><div class="acts"><button type="button" class="more tap num" data-act="more" aria-label="Ajouter 15 secondes">+15 s</button><button type="button" class="main tap" id="main"></button></div></div>
 </div>
 
 <dialog class="sheet" id="quitBox" tabindex="-1" aria-labelledby="quitT">
   <h2 id="quitT">Quitter la séance ?</h2>
-  <p>Mets-la en pause pour la reprendre dans les 4 heures. Le chrono continue de tourner.</p>
+  <p>Tu peux aussi aller dans Repas ou Progrès sans la quitter. En pause, tu as 4 heures pour la reprendre.</p>
   <button type="button" class="main tap" data-act="pause">Mettre en pause</button>
   <button type="button" class="alt tap" data-act="stay">Continuer la séance</button>
   <button type="button" class="alt tap drop" data-act="drop">Abandonner</button>
@@ -3878,9 +3803,9 @@ Sushi aux légumes|117|2.2|25.2|0.2
   ];
 
   var PROGS = [
+    { id: 'salle', name: 'Salle', info: 'Basic-Fit, corps entier', days: SALLE },
     { id: 'barre', name: 'Barre et élastiques', info: 'À la maison, haut du corps, bras et gainage', days: BARRE },
-    { id: 'cali', name: 'Callisthénie', info: 'À la maison, sans matériel', days: CALI },
-    { id: 'salle', name: 'Salle', info: 'Basic-Fit, corps entier', days: SALLE }
+    { id: 'cali', name: 'Callisthénie', info: 'À la maison, sans matériel', days: CALI }
   ];
   /* Élastiques officiels. elite : [kg, nombre, nom, couleur] · sp : combinaisons par bras */
   var ELITE = [[25, 2, 'bleu clair', '#7fd4ff'], [20, 2, 'noir', '#050608'], [15, 1, 'bleu foncé', '#2b55c4'], [10, 1, 'vert', '#35b566'], [5, 1, 'gris', '#98a0ad']];
@@ -4144,6 +4069,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   var sel = 0, tab = 0, S = null, END = null, tick = null, changedAt = 0;
 
   function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function icon(n, c) { return '<svg class="i' + (c ? ' ' + c : '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
   function fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function kg(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
@@ -4272,23 +4198,238 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (S) { save(); chips(); } else saveEnd();
   }
 
+  /* ══ LE CÂBLE ══
+     9 fils de lumière. Chaque écran désigne un élément (data-cab ou figure), le câble va s'y poser :
+     ring : fait le tour d'un bouton · wave : repos, se vide · fan : un fil par nutriment · lines : un fil par exo · curve : tressé, une courbe · pics : un pic par série ou par semaine
+     Il s'endort après quelques secondes sans geste : pas de batterie brûlée pour rien. */
+  var CAB = (function() {
+    var Q = 9, M = 240, Z = Q * M, cv = $('cable'), c = cv.getContext('2d');
+    var X = new Float32Array(Z), Y = new Float32Array(Z), FX = new Float32Array(Z), FY = new Float32Array(Z), TX = new Float32Array(Z), TY = new Float32Array(Z), PX = new Float32Array(Z), PY = new Float32Array(Z);
+    var W = 0, H = 0, D = 2, el = null, kind = '', box = null, al = [], pu = [], clk = 0, tm = 0, t0 = -9, until = 0, raf = 0, last = 0, dirty = false, born = false;
+    var tw = 2.1, twv = 0, jolt = 0, jx = 0, lit = 1, pull = { on: 0, x: 0, y: 0, a: 0, v: 0 }, flash = 0, beat = 9;
+    for (var q = 0; q < Q; q++) { al.push(0); pu.push(0); }
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function sm(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+    // Où se poser sur cet écran
+    function find() {
+      var l = $('live');
+      if ($('scan').classList.contains('on')) return document.querySelector('.aimbox');
+      if ($('add').classList.contains('on')) return document.querySelector('#add .find');
+      if ($('rec').classList.contains('on')) return null;
+      if (l.classList.contains('on')) return l.getAttribute('data-phase') === 'end' ? $('peak') : l.getAttribute('data-phase') === 'work' ? $('main') : $('wave');
+      if (tab === 2) return $('fan');
+      if (tab === 3) return view === 0 ? $('fg0') : view === 1 ? $('bwC') : $('fg2');
+      return $('go').hasAttribute('data-cab') && !$('go').hidden ? $('go') : $('fgT');
+    }
+    function kindOf(e) { return !e ? '' : e._k || (e.id === 'wave' ? 'wave' : e.id === 'fan' ? 'fan' : 'ring'); }
+    // Position hors animations : on additionne les décalages de mise en page, pas les transformations
+    function at(e, host) {
+      var x = 0, y = 0, n = e;
+      while (n && n !== host) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+      return { x: x - (host === $('wrap') ? 0 : Math.max(0, Math.round((document.documentElement.clientWidth - 600) / 2))), y: y, w: e.offsetWidth, h: e.offsetHeight };
+    }
+    function ring(b, r) {
+      var x = b.x + 1, y = b.y + 1, w = b.w - 2, h = b.h - 2, a, s, n, i, d, t;
+      r = Math.min(r, h / 2 - 0.1); a = w - 2 * r; s = h - 2 * r; n = Math.PI * r / 2;
+      var L = 2 * a + 2 * s + 4 * n;
+      for (i = 0; i < M; i++) {
+        d = (i / (M - 1) * L + a / 2) % L;
+        if (d < a) { P(i, x + r + d, y); continue; } d -= a;
+        if (d < n) { t = d / r - Math.PI / 2; P(i, x + w - r + Math.cos(t) * r, y + r + Math.sin(t) * r); continue; } d -= n;
+        if (d < s) { P(i, x + w, y + r + d); continue; } d -= s;
+        if (d < n) { t = d / r; P(i, x + w - r + Math.cos(t) * r, y + h - r + Math.sin(t) * r); continue; } d -= n;
+        if (d < a) { P(i, x + w - r - d, y + h); continue; } d -= a;
+        if (d < n) { t = d / r + Math.PI / 2; P(i, x + r + Math.cos(t) * r, y + h - r + Math.sin(t) * r); continue; } d -= n;
+        if (d < s) { P(i, x, y + h - r - d); continue; } d -= s;
+        t = d / r + Math.PI; P(i, x + r + Math.cos(t) * r, y + r + Math.sin(t) * r);
+      }
+    }
+    var K0 = 0;
+    function P(i, x, y) { TX[K0 * M + i] = x; TY[K0 * M + i] = y; }
+    // Ligne brisée [[x, y] 0..1] adoucie entre deux points
+    function along(l, u) {
+      var i = 0, n = l.length;
+      if (n < 2) return l[0] ? l[0][1] : 0.5;
+      while (i < n - 2 && l[i + 1][0] < u) i++;
+      return l[i][1] + (l[i + 1][1] - l[i][1]) * sm((u - l[i][0]) / ((l[i + 1][0] - l[i][0]) || 1));
+    }
+    function target() {
+      var i, k, u, b = box, kk, w, y, x1, lanes, r = kind === 'ring' ? parseFloat(getComputedStyle(el).borderTopLeftRadius) || 20 : 0;
+      if (kind === 'fan') lanes = [].map.call(el.children, function(n) { return { y: b.y + n.offsetTop + n.offsetHeight - 1, p: +n.getAttribute('data-p') }; });
+      for (k = 0; k < Q; k++) {
+        K0 = k;
+        if (kind === 'ring') { ring(b, r); continue; }
+        for (i = 0; i < M; i++) {
+          u = i / (M - 1);
+          if (kind === 'wave') P(i, -8 + (W + 16) * u, b.y + b.h / 2);
+          else if (kind === 'fan') {
+            y = lanes[k % 5].y; x1 = b.x + b.w * lanes[k % 5].p;
+            if (u < 0.3) { w = u / 0.3; P(i, -12 + (b.x + 12) * w, lanes[2].y + (y - lanes[2].y) * sm(w)); } else P(i, b.x + (x1 - b.x) * (u - 0.3) / 0.7, y);
+          } else if (kind === 'pics') {
+            var v = el._v, n = v.length, h = 0, j = Math.min(n - 1, Math.floor(u * n)), z;
+            for (z = Math.max(0, j - 1); z <= Math.min(n - 1, j + 1); z++) { w = u * n - z - 0.5; h = Math.max(h, Math.exp(-w * w * 7) * v[z]); }
+            P(i, b.x + b.w * u, b.y + b.h - 8 - h * (b.h - 24) * (1 - k * 0.085));
+          } else { // lines, curve, flat : zone utile sans les étiquettes
+            var l = kind === 'lines' ? el._l[k % Math.max(1, el._l.length)] : kind === 'curve' ? el._c.line : [[0, 0.55]];
+            P(i, b.x + 3 + (b.w - (kind === 'flat' ? 6 : 60)) * u, b.y + 18 + (b.h - 56) * along(l, u));
+          }
+        }
+      }
+    }
+    function size() {
+      var w = Math.min(document.documentElement.clientWidth, 600), h = Math.max(innerHeight, box && cv.parentNode !== document.body ? Math.ceil(box.y + box.h + 40) : 0), d = clamp(window.devicePixelRatio || 1, 2, 2.5);
+      if (w === W && h === H && d === D && born) return;
+      W = w; H = h; D = d; cv.width = Math.round(W * D); cv.height = Math.round(H * D); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    }
+    function aim() {
+      dirty = false;
+      var e = find(), k = kindOf(e), host, z, a, b, i, far = 0, moved, was = kind;
+      if (e && !e.offsetWidth) { e = null; k = ''; }
+      if (!e) { el = null; kind = ''; return; }
+      host = $('wrap').contains(e) ? $('wrap') : $('page').contains(e) ? $('page') : document.body;
+      z = host !== document.body ? '' : $('scan').contains(e) ? 26 : $('add').contains(e) ? 16 : $('live').contains(e) ? 20 : 7;
+      a = cv.getBoundingClientRect();
+      if (cv.parentNode !== host) host.appendChild(cv);
+      cv.style.zIndex = z;
+      el = e; kind = k; box = at(e, host === document.body ? null : host); size(); target();
+      b = cv.getBoundingClientRect(); moved = a.left !== b.left || a.top !== b.top;
+      if (moved) for (i = 0; i < Z; i++) { X[i] += a.left - b.left; Y[i] += a.top - b.top; }
+      for (i = 0; i < Z; i += 7) far = Math.max(far, Math.abs(X[i] - TX[i]) + Math.abs(Y[i] - TY[i]));
+      if (!born || calm() || was === '' ) { X.set(TX); Y.set(TY); born = true; t0 = clk - 9; if (was === '') al = al.map(function() { return 0; }); }
+      if (far > 0.6 && !calm() && was !== '') {
+        if (clk - t0 < 0.62 && was === kind && !moved) { /* déjà en route : on change juste la destination */ }
+        else { FX.set(X); FY.set(Y); t0 = clk; }
+      } else if (far <= 0.6 || calm()) { FX.set(TX); FY.set(TY); }
+    }
+    function closed() { return kind === 'ring'; }
+    function resting() { return kind === 'wave' && !!S && S.end > Date.now(); }
+    function draw(dt) {
+      var k, i, o, u, e, idle = calm() ? 0 : resting() ? 1 : clamp((until - performance.now()) / 900, 0, 1);
+      clk += dt; tm += dt * idle;
+      var left = resting() ? Math.max(0, (S.end - Date.now()) / 1000) : 0, fr = kind === 'wave' ? (S && S.dur ? clamp(left / S.dur, 0, 1) : 0) : 1, hold = !!S && S.phase === 'hold';
+      lit += (fr - lit) * (calm() ? 1 : Math.min(1, dt * 7));
+      jolt *= Math.exp(-dt * 4.6); flash *= Math.exp(-dt * 4);
+      var sep = kind === 'fan' || kind === 'lines', want = sep || kind === 'pics' || kind === '' || calm() ? 0 : kind === 'curve' ? 1.5 : 2;
+      twv += (-150 * (tw - want) - 11 * twv) * dt; tw += twv * dt;
+      if (!pull.on) { pull.v += (-620 * pull.a - 5.5 * pull.v) * dt; pull.a += pull.v * dt; }
+      var br = tm % 10, am = br < 4 ? 0.5 - 0.5 * Math.cos(Math.PI * br / 4) : 0.5 + 0.5 * Math.cos(Math.PI * (br - 4) / 6);
+      var bt = resting() && left < 3.05 && !calm() ? Math.exp(-(3.05 - left) % 1 * 5) : 0, go = calm() ? 1 : clamp((clk - t0) / 0.8, 0, 1), fl = calm() ? 0 : Math.max(0, Math.sin(go * Math.PI));
+      for (k = 0; k < Q; k++) {
+        o = k * M;
+        for (i = 0; i < M; i++) {
+          u = i / (M - 1);
+          e = calm() ? 1 : clamp((clk - t0 - k * 0.012 - (closed() ? 1 - u : u) * 0.16) / 0.62, 0, 1); e = 1 - Math.pow(1 - e, 4);
+          X[o + i] = FX[o + i] + (TX[o + i] - FX[o + i]) * e; Y[o + i] = FY[o + i] + (TY[o + i] - FY[o + i]) * e;
+        }
+        for (i = 0; i < M; i++) {
+          u = i / (M - 1);
+          var a = i ? i - 1 : closed() ? M - 2 : 0, b = i < M - 1 ? i + 1 : closed() ? 1 : M - 1, x = X[o + i], y = Y[o + i], dx = X[o + b] - X[o + a], dy = Y[o + b] - Y[o + a], l = Math.sqrt(dx * dx + dy * dy) || 1;
+          var z = Math.sin(k * 6.2832 / Q + u * (closed() ? 25.1327 : 18) - tm * 0.9) * (Math.abs(tw) + fl * 5 + jolt * 5 * Math.exp(-Math.abs(x - jx) * 0.012) + bt * 5);
+          x -= dy / l * z; y += dx / l * z;
+          if (kind === 'wave') {
+            var bell = Math.sin(u * Math.PI), h2 = Math.min(1, box.h / 170);
+            y += sm((clk - t0 - 0.2) / 0.8) * bell * (hold ? 2.2 * Math.sin(u * 70 - tm * 30 + k) : h2 * (9 + 28 * am) * Math.sin(u * 9.2 - tm * 1.05 + k * 0.035 * (1 + am * 4))) - bt * 14 * bell + pull.a * bell * Math.exp(-Math.pow((x - pull.x) / 70, 2));
+          } else if (closed() && jolt > 0.01) y += (Y[o + i] < box.y + box.h / 2 ? -1 : 1) * jolt * 6 * Math.cos(Math.abs(x - jx) * 0.1 - clk * 24) * Math.exp(-Math.abs(x - jx) * 0.014);
+          PX[o + i] = x; PY[o + i] = y;
+        }
+      }
+      c.setTransform(D, 0, 0, D, 0, 0); c.clearRect(0, 0, W, H);
+      c.lineCap = c.lineJoin = 'round';
+      function path(k, a, b) { c.beginPath(); for (var j = a; j <= b; j++) c[j === a ? 'moveTo' : 'lineTo'](PX[k * M + j], PY[k * M + j]); }
+      function light(k, a, b, s) { path(k, a, b); [[26, 0.028], [17, 0.05], [10, 0.09], [5, 0.15]].forEach(function(g) { c.lineWidth = g[0]; c.strokeStyle = 'rgba(71,200,255,' + g[1] * s + ')'; c.stroke(); }); }
+      function dot(x, y, s, p) { [[17, 0.10], [12, 0.18], [8, 0.3]].forEach(function(g) { c.fillStyle = 'rgba(90,205,255,' + g[1] * s + ')'; c.beginPath(); c.arc(x, y, g[0] + p * 12, 0, 7); c.fill(); }); c.fillStyle = 'rgba(238,248,255,' + s + ')'; c.beginPath(); c.arc(x, y, 4.2 + p * 2.5, 0, 7); c.fill(); }
+      c.globalCompositeOperation = 'lighter';
+      if (el && el.id !== 'scan' && closed() && (el.id === 'go' || el.id === 'main') && jolt > 0.02) {
+        path(0, 0, M - 1); var gr = c.createRadialGradient(jx, box.y + box.h / 2, 0, jx, box.y + box.h / 2, 220);
+        gr.addColorStop(0, 'rgba(140,215,255,' + 0.34 * jolt + ')'); gr.addColorStop(1, 'rgba(71,200,255,' + 0.07 * jolt + ')'); c.fillStyle = gr; c.fill();
+      }
+      // Portions allumées : séries faites, repos restant
+      var seg = [[0, M - 1, 1]], n, m;
+      if (el && el.id === 'main' && S && cur().sets > 1) {
+        n = cur().sets; seg = [];
+        for (i = 0; i < n; i++) seg.push([Math.round(i * (M - 1) / n) + 2, Math.round((i + 1) * (M - 1) / n) - 2, i < S.set - 1 ? 1 : i === S.set - 1 ? 0.5 + 0.1 * Math.sin(tm * 3.2) : 0.16]);
+      } else if (kind === 'wave') { m = Math.max(1, Math.round(lit * (M - 1))); seg = [[0, m, 1], [m, M - 1, 0.13]]; }
+      var foc = kind === 'fan' ? lane : -1, used = kind === 'fan' ? 5 : kind === 'lines' ? el._l.length : Q;
+      for (k = 0; k < Q; k++) {
+        var to = !kind ? 0 : k >= used ? 0 : kind === 'fan' && foc >= 0 && foc !== k ? 0.25 : kind === 'pics' ? 1 - k * 0.07 : 1;
+        al[k] += (to - al[k]) * (calm() ? 1 : Math.min(1, dt * 8)); pu[k] *= Math.exp(-dt * 4);
+        for (i = 0; i < seg.length; i++) {
+          var s = al[k] * seg[i][2]; if (s < 0.02) continue;
+          if (sep || (kind === 'pics' ? k % 4 === 0 : k === 4)) light(k, seg[i][0], seg[i][1], s * (sep ? 0.85 : kind === 'pics' ? 0.4 : 1.25) * (1 + jolt * 0.8 + flash + bt * 0.8));
+          path(k, seg[i][0], seg[i][1]); c.lineWidth = sep ? 2.2 : 1.15; c.strokeStyle = 'rgba(176,230,255,' + (sep ? 0.9 : kind === 'curve' ? 0.36 : 0.42) * s + ')'; c.stroke();
+        }
+        if (sep && al[k] > 0.05 && k < used) dot(PX[k * M + M - 1], PY[k * M + M - 1], al[k], pu[k]);
+      }
+      if (kind === 'wave' && lit > 0.004) { m = seg[0][1]; for (y = 0, k = 0; k < Q; k++) y += PY[k * M + m] / Q; if (PX[4 * M + m] < W + 4) dot(PX[4 * M + m], y, 1, bt); }
+      if (kind === 'curve' && go === 1) {
+        var C = el._c, X0 = box.x + 3, XW = box.w - 60, Y0 = box.y + 18, YH = box.h - 56;
+        if (C.raw) C.raw.forEach(function(p) { c.fillStyle = 'rgba(163,171,183,0.55)'; c.beginPath(); c.arc(X0 + XW * p[0], Y0 + YH * p[1], 2.3, 0, 7); c.fill(); });
+        y = C.line[C.i]; if (y) dot(X0 + XW * y[0], Y0 + YH * y[1], 1, C.on ? 0.3 : 0);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+    function frame() {
+      raf = 0;
+      var n = performance.now(), dt = Math.min(0.034, Math.max(0.001, (n - last) / 1000)); last = n;
+      if (dirty) aim();
+      draw(dt);
+      if (S && S.phase === 'rest' && kind === 'wave') { var l = Math.ceil((S.end - Date.now()) / 1000); if (l <= 3 && l > 0 && l !== beat) haptic(); beat = l; }
+      if (calm() ? false : n < until || resting()) raf = requestAnimationFrame(frame);
+    }
+    function wake(ms) { until = Math.max(until, performance.now() + (ms || 1500)); if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+    document.addEventListener('pointerdown', function(ev) {
+      var t = ev.target.closest && ev.target.closest('#go[data-cab], #main[data-cab]');
+      if (t) { jx = ev.clientX - cv.getBoundingClientRect().left; jolt = 1; wake(2500); }
+    });
+    // Tirer le câble pendant le repos : il vibre comme une corde
+    $('wave').addEventListener('pointerdown', function(ev) { pull.on = 1; pull.x = ev.clientX - cv.getBoundingClientRect().left; pull.y = ev.clientY; try { $('wave').setPointerCapture(ev.pointerId); } catch(e) {} });
+    $('wave').addEventListener('pointermove', function(ev) { if (pull.on) { pull.a = clamp(ev.clientY - pull.y, -80, 80); pull.v = 0; } });
+    ['pointerup', 'pointercancel'].forEach(function(n) { $('wave').addEventListener(n, function() { if (pull.on) { pull.on = 0; if (Math.abs(pull.a) > 12) haptic(); } }); });
+    if (window.ResizeObserver) new ResizeObserver(function() { dirty = true; wake(300); }).observe($('wrap'));
+    addEventListener('resize', function() { dirty = true; wake(600); });
+    return {
+      go: function() { dirty = true; wake(6000); }, wake: wake,
+      hit: function(v) { twv += v || 60; flash = 1; wake(3000); },
+      pulse: function() { for (var k = 0; k < Q; k++) pu[k] = 1; wake(2500); },
+      state: function() { return { kind: kind, el: el && el.id, on: !!raf, pull: pull.a, x: TX[0], y: TY[0], w: W, h: H, host: cv.parentNode.id || 'body', box: box, lit: lit }; }
+    };
+  })();
+  document.addEventListener('click', function() { setTimeout(CAB.go, 0); });
+
   /* ══ ONGLETS ══ */
   var RENDER = [renderToday, renderHome, renderFood, renderProg], scrolls = [0, 0, 0, 0];
   function goTab(n) {
-    if (n === tab) { window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
+    var busy = n === 1 && !!(S || END);
+    if (n === tab) { if (!busy) window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
     scrolls[tab] = window.scrollY;
     var dir = n > tab ? 24 : -24;
-    tab = n;
+    tab = n; lane = -1;
     paintTabs(); RENDER[tab]();
     window.scrollTo(0, scrolls[tab]);
-    slide($('tab' + tab), dir, 0);
+    showLive(busy); // la séance vit dans son onglet : on peut en sortir, le chrono continue
+    if (!busy) slide($('tab' + tab), dir, 0);
+    CAB.go();
+  }
+  // Bouton principal : un seul, toujours au même endroit
+  function mainBtn(label, act, i, ring) {
+    var b = $('go');
+    $('dockH').hidden = b.hidden = !label;
+    document.body.classList.toggle('godock', !!label);
+    if (!label) { b.removeAttribute('data-cab'); return; }
+    b.textContent = label; b.setAttribute('data-act', act);
+    if (i === null) b.removeAttribute('data-i'); else b.setAttribute('data-i', i);
+    if (ring) b.setAttribute('data-cab', 'ring'); else b.removeAttribute('data-cab');
+  }
+  function paintSea() {
+    var t = END ? 'Terminée' : !S ? 'Séance' : S.phase === 'work' ? 'En cours' : fmt(Math.ceil((S.end - Date.now()) / 1000));
+    if ($('sea').textContent !== t) $('sea').textContent = t;
   }
   function paintTabs() {
-    $('tabThumb').style.transform = 'translateX(' + tab * 100 + '%)';
     document.querySelectorAll('[data-tab]').forEach(function(b, i) {
       if (i === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       $('tab' + i).hidden = i !== tab;
     });
+    paintSea();
   }
   function segmented(el, attr, on) {
     el.querySelector('.thumb').style.transform = 'translateX(' + on * 100 + '%)';
@@ -4318,28 +4459,27 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('tDate').textContent = nice(t, { weekday: 'long', day: 'numeric', month: 'long' });
     // Séance
     if (lv) {
-      var lp = progById(lv.p);
-      h = '<p class="note">Séance en pause</p><h2>' + lp.days[lv.day].title + '</h2><button type="button" class="main tap" data-act="start">Reprendre la séance</button>';
+      h = '<p class="note">' + (S ? 'Séance en cours' : 'Séance en pause') + '</p><h2>' + progById(lv.p).days[lv.day].title + '</h2>';
+      mainBtn('Reprendre la séance', 'start', null, true);
     } else {
       mine.slice(-1).forEach(function(l) {
-        h += '<div class="okline">' + icon('check') + '<div><b>Séance faite</b><small class="num">' + dayOf(l).title + ', ' + Math.max(1, Math.round(l.total / 60)) + ' min</small></div><button type="button" class="pill tap" data-log="' + t + '">Voir</button></div>';
+        h += '<div class="fig" id="fgT" role="img" aria-label="Un pic par série"></div><p class="note">Séance faite</p><h2>' + dayOf(l).title + '</h2><p class="sub num">' + Math.max(1, Math.round(l.total / 60)) + ' min</p><button type="button" class="link" data-log="' + t + '">Voir le détail</button>';
       });
-      if (nx < 0) h += '<div class="nextup"><h2>Semaine bouclée</h2><p class="note" style="margin-top:6px">Tes ' + DAYS.length + ' séances sont faites. Repos, tu reprends lundi.</p></div>';
-      else if (mine.length) h += '<div class="nextup"><p class="note">Prochaine séance</p><b>' + DAYS[nx].title + '</b></div>';
-      else h += '<p class="note">' + P.name + ', séance ' + (nx + 1) + ' sur ' + DAYS.length + '</p><h2>' + DAYS[nx].title + '</h2>' + facts(P, nx) + '<button type="button" class="main tap" data-act="start" data-i="' + nx + '">Commencer la séance</button>';
+      if (nx < 0) h += '<p class="note">Semaine bouclée, repos. Tu reprends lundi.</p>';
+      else if (mine.length) h += '<p class="note">Prochaine séance : ' + DAYS[nx].title + '</p>';
+      else h += '<p class="note">' + P.name + ', séance ' + (nx + 1) + ' sur ' + DAYS.length + '</p><h2>' + DAYS[nx].title + '</h2>' + facts(P, nx);
+      if (nx < 0 || mine.length) mainBtn(''); else mainBtn('Commencer la séance', 'start', nx, true);
     }
     $('tS').innerHTML = h + '<div class="segs" role="img" aria-label="' + n + ' sur ' + DAYS.length + ' cette semaine">' + DAYS.map(function(d, i) { return '<i style="--p:' + (i < n ? 1 : 0) + '"></i>'; }).join('') + '</div>';
+    if ($('fgT')) { var l0 = mine[mine.length - 1]; pics($('fgT'), heights(l0, log.filter(function(x) { return x !== l0; }))); }
     // Repas
     var g = get(K.fgoal, null), f = eaten(get(K.food, {})[t] || []), left = g ? g.k - Math.round(f.k) : 0;
-    $('tF').innerHTML = '<div class="head"><h2>Repas</h2><button type="button" class="pill tap" data-act="eat">Ajouter</button></div><button type="button" class="tile" data-act="food" aria-label="Voir les repas du jour"><span class="amount num"><b>' + N(g ? Math.abs(left) : f.k) + '</b><span>' + (!g ? 'kcal aujourd\'hui' : left >= 0 ? 'kcal restantes' : 'kcal au-dessus') + '</span></span>' +
-      (g ? '<span class="gauge k" style="display:block"><i style="--p:' + Math.min(1, f.k / g.k) + '"></i></span>' : '') + '</button>' +
-      (g ? (g.p ? '<p class="note num" style="margin-top:12px">Protéines : ' + N(f.p) + ' sur ' + N(g.p) + ' g</p>' : '') : '<button type="button" class="alt tap" data-act="fgoal" style="margin-top:0">Fixer mon objectif du jour</button>');
+    $('tF').innerHTML = '<button type="button" data-act="food"><span>Repas</span><b class="num">' + N(g ? Math.abs(left) : f.k) + (!g ? ' kcal aujourd\'hui' : left >= 0 ? ' kcal restantes' : ' kcal au-dessus') + '</b>' + (g && g.p ? '<small class="num">Protéines : ' + N(f.p) + ' sur ' + N(g.p) + ' g</small>' : '') + '</button>' +
+      (g ? '' : '<button type="button" class="pill tap" data-act="fgoal">Fixer mon objectif</button>') + '<button type="button" class="round tap" data-act="eat" aria-label="Ajouter ' + INTO[mealNow()] + '">' + icon('plus') + '</button>';
     renderWater(false);
     // Poids
     var bw = get(K.body, []), l = bw[bw.length - 1], old = l && bw.filter(function(x) { return x.d >= iso(ago(30)); })[0], dl = old && l.v - old.v;
-    $('tW').innerHTML = '<div class="head"><h2>Poids</h2><button type="button" class="pill tap" data-act="bw">Noter</button></div>' +
-      (l ? '<p class="amount num" style="margin:8px 0 0"><b>' + kg(l.v) + '</b><span>kg</span></p><p class="note num">' + (old && old !== l ? (Math.abs(dl) < 0.05 ? 'Stable' : (dl > 0 ? '+' : '−') + kg(Math.abs(dl)) + ' kg') + ' depuis le ' + nice(old.d, { day: 'numeric', month: 'long' }) : 'Pesé le ' + nice(l.d, { day: 'numeric', month: 'long' })) + '</p>' :
-        '<p class="note" style="margin-top:8px">Une ou deux pesées par semaine suffisent, au réveil.</p>');
+    $('tW').innerHTML = '<div><span>Poids</span>' + (l ? '<b class="num">' + kg(l.v) + ' kg</b><small class="num">' + (old && old !== l ? (Math.abs(dl) < 0.05 ? 'Stable' : (dl > 0 ? '+' : '−') + kg(Math.abs(dl)) + ' kg') + ' depuis le ' + nice(old.d, { day: 'numeric', month: 'long' }) : 'Pesé le ' + nice(l.d, { day: 'numeric', month: 'long' })) + '</small>' : '<b>Pas encore pesé</b>') + '</div><button type="button" class="round tap" data-act="bw" aria-label="Noter mon poids">' + icon('plus') + '</button>';
     remind();
   }
   // Rappel de sauvegarde : seulement quand il y a de quoi perdre
@@ -4408,6 +4548,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
       } catch(e) { sheet('<h2>Fichier non reconnu</h2><p>Choisis un fichier dont le nom commence par « sport- », créé avec « Enregistrer un fichier ».</p><button type="button" class="main tap" data-act="cfg">Retour aux réglages</button>'); }
   }
   function restore() {
+    if (S) stopLive();
     if (cloudNew) set(K.cloud, cloudNew);
     SAVED.concat('live', 'rdraft').forEach(function(k) { del(K[k]); });
     SAVED.forEach(function(k) { if (k in incoming) set(K[k], incoming[k]); });
@@ -4534,20 +4675,20 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('dayTitle').textContent = d.title;
     $('facts').innerHTML = facts(P, sel);
     $('cool').textContent = d.cool ? 'Pour finir : ' + d.cool.charAt(0).toLowerCase() + d.cool.slice(1) : '';
-    $('startBtn').textContent = lv ? 'Reprendre la séance de ' + progById(lv.p).days[lv.day].day.toLowerCase() : (done.indexOf(sel) >= 0 ? 'Refaire la séance' : 'Commencer la séance');
-    $('list').innerHTML = '<li><div class="line">' + icon('flame') + '<div><b>Échauffement</b><small>' + d.warm + '</small></div></div></li>' + exOf(d).map(function(e, i) {
-      return '<li><button type="button" class="line" data-ex aria-expanded="false"><span class="num">' + (i + 1) + '</span><span><b>' + e.name + '</b><small>' + e.mus + '</small></span>' +
+    mainBtn(lv ? 'Reprendre la séance de ' + progById(lv.p).days[lv.day].day.toLowerCase() : done.indexOf(sel) >= 0 ? 'Refaire la séance' : 'Commencer la séance', 'start', sel, true);
+    $('list').innerHTML = '<li><div class="line"><div><b>Échauffement</b><small>' + d.warm + '</small></div></div></li>' + exOf(d).map(function(e) {
+      return '<li><button type="button" class="line" data-ex aria-expanded="false"><span><b>' + e.name + '</b><small>' + e.mus + '</small></span>' +
         '<span class="r num"><b>' + (e.steps ? e.sets + ' tours' : e.sets + ' × ' + (e.hold ? e.hold + ' s' : aim(e))) + '</b><small data-wt="' + e.id + '">' + wText(e) + '</small></span></button>' +
         '<div class="fold"><div><div>' + howBox(e) + weightBox(e.id) + '</div></div></div></li>';
     }).join('');
   }
   function toggleEx(b) {
-    var li = b.parentNode, was = li.classList.contains('open'), old = li.parentNode.querySelector('.open'), c;
+    var li = b.parentNode, was = li.classList.contains('open'), old = li.parentNode.querySelector('.open');
     if (old) { old.classList.remove('open'); old.firstChild.setAttribute('aria-expanded', 'false'); }
     if (!was) {
       li.classList.add('open'); b.setAttribute('aria-expanded', 'true');
-      if ((c = li.querySelector('.chart'))) drawEx(c);
     }
+    if (li.parentNode === $('exos')) { exo = was ? null : b.getAttribute('data-id'); forceFig(logs()); }
   }
   function goDay(to) {
     var dir = to - sel;
@@ -4586,66 +4727,55 @@ Sushi aux légumes|117|2.2|25.2|0.2
   DAYEL.addEventListener('touchend', endSwipe);
   DAYEL.addEventListener('touchcancel', endSwipe);
 
-  /* ══ COURBES ══
-     pts : [{ d, v }] · f : valeur → texte · avg : ligne = moyenne sur 7 jours, points = valeurs brutes */
-  function chart(el, pts, f, avg) {
-    var W = el.clientWidth, H = 172, L = 7, R = 42, T = 10, B = 28, n = pts.length;
-    if (!W || !n) return;
-    var t = pts.map(function(p) { return +date(p.d); }), v = pts.map(function(p) { return p.v; });
+  /* ══ COURBES ══ Les figures ne portent que des données et des étiquettes : c'est le câble qui trace.
+     pts : [{ d, v }] · f : valeur → texte · avg : ligne = moyenne sur 7 jours, points = valeurs brutes · say(point) : lit un point dans le titre, ou le titre normal si vide */
+  function curve(el, pts, f, avg, say) {
+    var n = pts.length, t = pts.map(function(p) { return +date(p.d); }), v = pts.map(function(p) { return p.v; });
     var line = avg ? t.map(function(x, i) { var s = 0, c = 0; for (var j = i; j >= 0 && x - t[j] < 7 * DAY; j--) { s += v[j]; c++; } return s / c; }) : v;
-    var lo = Math.min.apply(0, v), hi = Math.max.apply(0, v), st = [0.5, 1, 2, 5, 10, 20, 50, 100].filter(function(s) { return (hi - lo) / s <= 3; })[0] || 200;
-    lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
-    if (hi === lo) { hi += st; lo = Math.max(0, lo - st); }
-    function X(x) { return n < 2 ? (W - R + L) / 2 : L + (x - t[0]) / (t[n - 1] - t[0]) * (W - L - R); }
-    function Y(y) { return T + (hi - y) / (hi - lo) * (H - T - B); }
-    var g = '', xs = t.map(X), ys = v.map(Y), ly = line.map(Y), k, id = 'g' + Math.random().toString(36).slice(2);
-    for (k = lo; k <= hi + 1e-9; k += st) g += '<line class="gl" x1="0" x2="' + (W - R + 6) + '" y1="' + Y(k) + '" y2="' + Y(k) + '"/><text x="' + W + '" y="' + (Y(k) + 4) + '" text-anchor="end">' + kg(k) + '</text>';
-    var path = 'M' + xs.map(function(x, i) { return x.toFixed(1) + ' ' + ly[i].toFixed(1); }).join('L');
-    if (n > 1) {
-      g += '<linearGradient id="' + id + '" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#47c8ff" stop-opacity="0.16"/><stop offset="1" stop-color="#47c8ff" stop-opacity="0"/></linearGradient>' +
-        '<path class="ar" fill="url(#' + id + ')" d="' + path + 'L' + xs[n - 1] + ' ' + (H - B) + 'L' + xs[0] + ' ' + (H - B) + 'Z"/>';
-      if (avg) g += xs.map(function(x, i) { return '<circle class="raw" cx="' + x + '" cy="' + ys[i] + '" r="2.5"/>'; }).join('');
-      g += '<path class="ln" pathLength="1" d="' + path + '"/><text x="0" y="' + (H - 6) + '">' + nice(pts[0].d) + '</text>';
-    }
-    g += '<text x="' + (n > 1 ? W - R + 6 : (W - R + L) / 2) + '" y="' + (H - 6) + '" text-anchor="' + (n > 1 ? 'end' : 'middle') + '">' + nice(pts[n - 1].d) + '</text>';
-    el.innerHTML = '<p class="read num"><b></b><span></span></p><svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" tabindex="0" role="img" aria-label="Courbe, ' + plural(n, 'point') + ', de ' + f(v[0]) + ' à ' + f(v[n - 1]) + '">' + g +
-      '<line class="cx" y1="' + T + '" y2="' + (H - B) + '"/><circle class="dot" r="5"/></svg>';
-    el._c = { pts: pts, xs: xs, ys: avg ? ly : ys, raw: ys, f: f, i: n - 1 };
-    point(el, n - 1, false);
+    var lo = Math.min.apply(0, v), hi = Math.max.apply(0, v), one = hi === lo;
+    function X(i) { return n < 2 ? 0.5 : (t[i] - t[0]) / (t[n - 1] - t[0]); }
+    function Y(y) { return one ? 0.5 : (hi - y) / (hi - lo); }
+    el._k = 'curve'; el._c = { pts: pts, f: f, i: n - 1, on: false, say: say, line: line.map(function(y, i) { return [X(i), Y(y)]; }), raw: avg && n > 1 ? v.map(function(y, i) { return [X(i), Y(y)]; }) : null };
+    if (n < 2) el._k = 'flat';
+    el.innerHTML = (one ? '' : '<span class="ax hi">' + kg(hi) + '</span><span class="ax lo">' + kg(lo) + '</span>') + '<span class="ax d0">' + nice(pts[0].d) + '</span>' + (n > 1 ? '<span class="ax d1">' + nice(pts[n - 1].d) + '</span>' : '');
+    live4(el, 'Courbe, ' + plural(n, 'point') + ', de ' + f(v[0]) + ' à ' + f(v[n - 1]), n > 1);
+    say(null); CAB.go();
   }
-  function point(el, i, on) {
-    var c = el._c, p = c.pts[i];
-    c.i = i;
-    el.classList.toggle('on', on);
-    el.querySelector('.read b').textContent = c.f(p.v);
-    el.querySelector('.read span').textContent = p.d === iso(new Date()) ? 'Aujourd\'hui' : nice(p.d, { weekday: 'short', day: 'numeric', month: 'long' });
-    var l = el.querySelector('.cx'), o = el.querySelector('.dot');
-    l.setAttribute('x1', c.xs[i]); l.setAttribute('x2', c.xs[i]);
-    o.setAttribute('cx', c.xs[i]); o.setAttribute('cy', on ? c.raw[i] : c.ys[i]);
+  function live4(el, label, cur) {
+    el.setAttribute('role', 'img'); el.setAttribute('aria-label', label);
+    if (cur) { el.setAttribute('data-cur', ''); el.tabIndex = 0; } else { el.removeAttribute('data-cur'); el.removeAttribute('tabindex'); }
   }
+  function flat(el, label) { el._k = 'flat'; el.innerHTML = ''; live4(el, label, false); CAB.go(); }
+  function pics(el, v) { el._k = v.length ? 'pics' : 'flat'; el._v = v; CAB.go(); }
+  // Hauteur de chaque série par rapport à ton record sur l'exo : tout en haut = record
+  function score(s) { return s[1] ? s[1] * (1 + s[0] / 30) : s[0]; }
+  function heights(l, before) {
+    var out = [];
+    Object.keys(l.s || {}).forEach(function(id) {
+      var b = best(id, before), kgs = l.s[id].some(function(s) { return s[1]; }), f = kgs ? score : function(s) { return s[0]; }; // poids pas noté : on compare les reps
+      var m = Math.max.apply(0, l.s[id].map(f).concat(b ? f(b) : 0)) || 1;
+      l.s[id].forEach(function(s) { out.push(Math.max(0.12, Math.pow(f(s) / m, 1.6))); });
+    });
+    return out;
+  }
+  function point(el, i, on) { var c = el._c; c.i = i; c.on = on; c.say(on ? c.pts[i] : null); CAB.wake(400); }
+  function figOf(ev) { return ev.target.closest && ev.target.closest('.fig[data-cur]'); }
   function scrub(ev) {
-    var s = ev.target.closest && ev.target.closest('.chart svg');
-    if (!s) return;
-    var el = s.parentNode, x = ev.clientX - s.getBoundingClientRect().left, b = 0;
-    el._c.xs.forEach(function(v, i) { if (Math.abs(v - x) < Math.abs(el._c.xs[b] - x)) b = i; });
+    var el = figOf(ev), b = 0;
+    if (!el) return;
+    var x = (ev.clientX - el.getBoundingClientRect().left - 3) / (el.offsetWidth - 60);
+    el._c.line.forEach(function(p, i) { if (Math.abs(p[0] - x) < Math.abs(el._c.line[b][0] - x)) b = i; });
     if (b !== el._c.i && ev.pointerType === 'touch') haptic();
     point(el, b, true);
   }
-  function unscrub() { document.querySelectorAll('.chart.on').forEach(function(el) { point(el, el._c.pts.length - 1, false); }); }
+  function unscrub() { document.querySelectorAll('.fig[data-cur]').forEach(function(el) { if (el._c.on) point(el, el._c.pts.length - 1, false); }); }
   document.addEventListener('pointerdown', scrub);
-  document.addEventListener('pointermove', function(ev) { if (ev.target.closest && ev.target.closest('.chart svg')) scrub(ev); else if (ev.pointerType === 'mouse') unscrub(); });
+  document.addEventListener('pointermove', function(ev) { if (figOf(ev)) scrub(ev); else if (ev.pointerType === 'mouse') unscrub(); });
   document.addEventListener('pointerup', function(ev) { if (ev.pointerType !== 'mouse') unscrub(); });
   document.addEventListener('pointercancel', unscrub);
-  function spark(pts) {
-    if (!pts.length) return '';
-    pts = pts.slice(-12);
-    var v = pts.map(function(p) { return p.v; }), lo = Math.min.apply(0, v), hi = Math.max.apply(0, v), n = v.length;
-    var q = v.map(function(y, i) { return [n < 2 ? 60 : 3 + i / (n - 1) * 57, hi === lo ? 14 : 24 - (y - lo) / (hi - lo) * 20]; });
-    return '<svg class="spark" viewBox="0 0 64 28" aria-hidden="true">' + (n > 1 ? '<path d="M' + q.map(function(p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L') + '"/>' : '') + '<circle cx="' + q[n - 1][0] + '" cy="' + q[n - 1][1] + '" r="4"/></svg>';
-  }
 
   /* ══ ONGLET PROGRÈS ══ */
-  var sel2 = 0, month = 0;
+  var sel2 = 0, month = 0, exo = null;
   function streak(log) {
     var by = {}, n = 0, m = monday(new Date());
     log.forEach(function(l) { var w = iso(monday(date(l.d))); by[w] = (by[w] || 0) + 1; });
@@ -4654,15 +4784,26 @@ Sushi aux légumes|117|2.2|25.2|0.2
     return n;
   }
   var view = 0;
+  function title(t, d) { $('pT').textContent = t; $('pD').textContent = d; }
+  function since(d) { return 'depuis le ' + nice(d, { day: 'numeric', month: 'long' }); }
   function renderProg() {
+    var log = logs(), i;
     segmented($('views'), 'data-view', view);
-    $('vw0').hidden = view !== 0; $('vw1').hidden = view !== 1;
-    if (view) { renderWater(false); renderBw(); return; }
-    var log = logs(), mo = iso(monday(new Date())), done = log.filter(function(l) { return l.d >= mo; }).length, st = streak(log);
-    $('regT').textContent = plural(done, 'séance') + (done > DAYS.length ? '' : ' sur ' + DAYS.length) + ' cette semaine';
-    $('regS').innerHTML = DAYS.map(function(d, i) { return '<i style="--p:' + (i < done ? 1 : 0) + '"></i>'; }).join('');
-    $('regN').textContent = !log.length ? 'Ta première séance apparaîtra ici.' : st ? plural(st, 'semaine') + ' d\'affilée à ' + HELD + ' séances ou plus. ' + plural(log.length, 'séance') + ' en tout.' : plural(log.length, 'séance') + ' en tout. Une semaine compte à partir de ' + HELD + ' séances.';
-    renderCal(log); renderExos(log);
+    for (i = 0; i < 3; i++) $('vw' + i).hidden = view !== i;
+    if (view === 1) mainBtn('Noter mon poids', 'bw', null, false); else mainBtn('');
+    if (view === 0) renderExos(log);
+    else if (view === 1) { renderWater(false); renderBw(); }
+    else renderReg(log);
+    CAB.go();
+  }
+  function renderReg(log) {
+    var mo = iso(monday(new Date())), done = log.filter(function(l) { return l.d >= mo; }).length, st = streak(log), by = {}, w = [], m = monday(new Date()), i;
+    title(plural(done, 'séance') + (done > DAYS.length ? '' : ' sur ' + DAYS.length), 'cette semaine');
+    log.forEach(function(l) { var k = iso(monday(date(l.d))); by[k] = (by[k] || 0) + 1; });
+    for (i = 11; i >= 0; i--) { var x = new Date(m); x.setDate(x.getDate() - i * 7); w.push(Math.min(1, (by[iso(x)] || 0) / DAYS.length)); }
+    if (log.length) { pics($('fg2'), w); live4($('fg2'), 'Séances par semaine, sur 12 semaines', false); } else flat($('fg2'), 'Pas encore de séance');
+    $('regN').textContent = !log.length ? 'Ta première séance apparaîtra ici.' : 'Un pic par semaine, sur 12 semaines. ' + (st ? plural(st, 'semaine') + ' d\'affilée à ' + HELD + ' séances ou plus, ' : 'Une semaine compte à partir de ' + HELD + ' séances, ') + plural(log.length, 'séance') + ' en tout.';
+    renderCal(log);
   }
   function renderCal(log) {
     var now = new Date(), f = new Date(now.getFullYear(), now.getMonth() + month, 1), n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(), has = {}, h = '', i, k, today = iso(now);
@@ -4679,19 +4820,37 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('calP').disabled = !log.length || iso(f) <= log[0].d.slice(0, 8) + '01';
   }
   function renderExos(log) {
-    segmented($('days2'), 'data-day2', sel2);
-    $('exos').innerHTML = exOf(DAYS[sel2]).map(function(e, i) {
-      var p = points(e, log), b = best(e.id, log);
-      var txt = !p.length ? 'Pas encore de mesure' : 'Record : ' + (e.step ? kg(b[1]) + ' kg' : val(e, b[0]));
-      var inner = '<span class="num">' + (i + 1) + '</span><span><b>' + e.name + '</b><small class="num">' + txt + '</small></span>' + spark(p);
-      return p.length ? '<li><button type="button" class="line" data-ex aria-expanded="false">' + inner + '</button><div class="fold"><div><div><div class="chart" data-c="' + e.id + '"></div><ul class="hist num">' +
+    segmented($('days2'), 'data-day2', sel2); exo = null;
+    $('exos').innerHTML = exOf(DAYS[sel2]).map(function(e) {
+      var p = points(e, log), b = best(e.id, log), up = p.length > 1 ? p[p.length - 1].v - p[0].v : 0, u = e.hold ? ' s' : e.step ? ' kg' : /\D/.test(e.reps) ? '' : ' reps';
+      var inner = '<span><b>' + e.name + '</b><small class="num">' + (!p.length ? 'Pas encore de mesure' : 'Record : ' + (e.step ? kg(b[1]) + ' kg' : val(e, b[0]))) + '</small></span><span class="r num">' + (up ? '<span' + (up > 0 ? ' class="up"' : '') + '>' + (up > 0 ? '+' : '−') + kg(Math.abs(up)) + u + '</span>' : '') + '</span>';
+      return p.length ? '<li><button type="button" class="line" data-ex data-id="' + e.id + '" aria-expanded="false">' + inner + '</button><div class="fold"><div><div><ul class="hist num">' +
         p.slice(-5).reverse().map(function(x) { return '<li><span>' + nice(x.d) + '</span><span>' + x.s.map(function(s) { return s[0]; }).join(', ') + (e.hold ? ' s' : ' reps') + '</span><b>' + (e.step ? kg(x.v) + ' kg' : '') + '</b></li>'; }).join('') +
         '</ul></div></div></div></li>' : '<li><div class="line">' + inner + '</div></li>';
     }).join('');
+    forceFig(log);
   }
-  function drawEx(c) {
-    var e = EX[c.getAttribute('data-c')];
-    chart(c, points(e, logs()), function(v) { return e.step ? kg(v) + ' kg' : val(e, v); });
+  // Tous les exos du jour : un fil chacun, en % de progrès depuis le départ. Un exo choisi : les fils se tressent en une seule courbe.
+  function forceFig(log) {
+    var el = $('fg0'), p, e = exo && EX[exo];
+    $('exos').classList.toggle('foc', !!e);
+    if (e) {
+      p = points(e, log);
+      var f = function(v) { return e.step ? kg(v) + ' kg' : val(e, v); };
+      curve(el, p, f, false, function(x) {
+        var z = p[p.length - 1], d = z.v - p[0].v;
+        title(x ? f(x.v) : e.name, x ? nice(x.d, { weekday: 'long', day: 'numeric', month: 'long' }) : f(z.v) + (p.length < 2 ? ', le ' + nice(z.d, { day: 'numeric', month: 'long' }) : ', ' + (d ? (d > 0 ? '+' : '−') + kg(Math.abs(d)) + (e.step ? ' kg ' : ' ') : 'stable ') + since(p[0].d)));
+      });
+      return;
+    }
+    var all = exOf(DAYS[sel2]).map(function(x) { return points(x, log); }).filter(function(x) { return x.length; }), t0 = '9', t1 = '', hi = 0.05, lo = 0, up = 0;
+    if (!all.length) { title('Force', 'Tes courbes se dessinent dès ta première séance'); flat(el, 'Pas encore de mesure'); return; }
+    all.forEach(function(x) { if (x[0].d < t0) t0 = x[0].d; if (x[x.length - 1].d > t1) t1 = x[x.length - 1].d; x.forEach(function(y) { y.r = y.v / x[0].v - 1; hi = Math.max(hi, y.r); lo = Math.min(lo, y.r); }); if (x[x.length - 1].v > x[0].v) up++; });
+    var T = date(t1) - date(t0) || 1;
+    el._k = 'lines'; el._l = all.map(function(x) { var q = x.map(function(y) { return [(date(y.d) - date(t0)) / T, (hi - y.r) / (hi - lo)]; }); q.unshift([-0.001, q[0][1]]); q.push([1.001, q[q.length - 1][1]]); return q; });
+    el.innerHTML = '<span class="ax hi">+' + Math.round(hi * 100) + ' %</span><span class="ax lo">' + (lo < 0 ? '−' + Math.round(-lo * 100) : 0) + ' %</span><span class="ax d0">' + nice(t0) + '</span>' + (t1 !== t0 ? '<span class="ax d1">' + nice(t1) + '</span>' : '');
+    title(up && up === all.length && up > 1 ? 'Tu progresses partout' : up ? plural(up, 'exo') + ' en progrès sur ' + all.length : 'C\'est parti', 'Un fil par exo, ' + since(t0));
+    live4(el, up + ' exos en progrès sur ' + all.length, false); CAB.go();
   }
 
   /* ══ ONGLET REPAS ══
@@ -4701,9 +4860,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
      fgoal : { k, p, c, f } par jour, saisi à la main */
   var MEALS = ['Petit-déjeuner', 'Déjeuner', 'Dîner', 'Collations'], INTO = ['au petit-déjeuner', 'au déjeuner', 'au dîner', 'aux collations'];
   var MAC = [['p', 'Protéines'], ['c', 'Glucides'], ['f', 'Lipides']];
-  var fday = 0, meal = 0, mode = 0, R = null, forR = false, pick = null, found = [], net = { q: '', state: '', list: [] }, netT = null, netA = null, cache = {}, more = {}, moreQ = null;
+  var lane = -1, fday = 0, meal = 0, mode = 0, R = null, forR = false, pick = null, found = [], net = { q: '', state: '', list: [] }, netT = null, netA = null, cache = {}, more = {}, moreQ = null;
   BASE = BASE.map(function(a) { return { n: a[0], b: '', k: a[1], p: a[2], c: a[3], f: a[4], s: [a[5], a[6]], u: a[7] ? 'ml' : '' }; });
-  function esc(s) { return String(s).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function norm(s) { return String(s).toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function N(v) { return Math.round(v).toLocaleString('fr-FR'); }
   function toNum(s) { var v = parseFloat(String(s).replace(',', '.')); return v >= 0 && isFinite(v) ? v : null; }
@@ -4743,13 +4901,21 @@ Sushi aux légumes|117|2.2|25.2|0.2
     var all = get(K.food, {}), d = fdate(), list = all[d] || [], was = all[fdate(-1)] || [], g = get(K.fgoal, null), t = eaten(list), left = g ? g.k - Math.round(t.k) : 0;
     $('fDay').textContent = fday === 0 ? 'Aujourd\'hui' : fday === -1 ? 'Hier' : nice(d, { weekday: 'short', day: 'numeric', month: 'short' });
     $('fNext').disabled = fday >= 0;
-    $('fSum').innerHTML = '<p class="amount num"><b>' + N(g ? Math.abs(left) : t.k) + '</b><span>' + (!g ? 'kcal' : left >= 0 ? 'kcal restantes' : 'kcal au-dessus') + '</span></p>' +
-      (g ? '<div class="gauge k"><i style="--p:' + Math.min(1, t.k / g.k) + '"></i></div><div class="head"><p class="note num">' + N(t.k) + ' sur ' + N(g.k) + ' kcal</p><button type="button" class="link" data-act="fgoal">Changer l\'objectif</button></div>' :
-        '<button type="button" class="alt tap" data-act="fgoal">Fixer mon objectif du jour</button>') +
-      '<div class="mac num">' + MAC.map(function(m) { var a = g && g[m[0]]; return '<div>' + m[1] + '<b>' + N(t[m[0]]) + (a ? ' <small>/ ' + N(a) + ' g</small>' : ' g') + '</b>' + (a ? '<div class="gauge"><i style="--p:' + Math.min(1, t[m[0]] / a) + '"></i></div>' : '') + '</div>'; }).join('') + '</div>';
+    var w0 = get(K.water, {})[d] || 0, gl = goalCl() / 100, L5 = [['k', 'Calories', ' kcal']].concat(MAC.map(function(m) { return [m[0], m[1], ' g']; }), [['w', 'Eau', ' L']]);
+    var foc = L5[lane], tx = foc && (foc[0] === 'w' ? kg(w0 / 100) : N(t[foc[0]])), by = foc && foc[0] !== 'w' ? MEALS.map(function(n, m) { var v = eaten(list.filter(function(x) { return x.m === m; }))[foc[0]]; return v >= 0.5 ? n + ' ' + N(v) : ''; }).filter(Boolean).join(', ') : '';
+    $('fSum').innerHTML = foc ? '<h2>' + foc[1] + ', ' + tx + foc[2] + '</h2><p class="sub">' + (foc[0] === 'w' ? (w0 / 100 >= gl ? 'Objectif atteint' : 'Encore ' + kg(Math.round((gl - w0 / 100) * 100) / 100) + ' L à boire') : by || 'Rien pour l\'instant') + '</p>' :
+      '<h2>' + N(g ? Math.abs(left) : t.k) + (!g ? ' kcal' : left >= 0 ? ' kcal restantes' : ' kcal au-dessus') + '</h2><p class="sub">Touche un fil pour le détail</p>';
+    $('fan').classList.toggle('foc', !!foc);
+    $('fan').innerHTML = L5.map(function(x, i) {
+      var v = x[0] === 'w' ? w0 / 100 : t[x[0]], a = x[0] === 'w' ? gl : g && g[x[0]], f = x[0] === 'w' ? kg : N;
+      return '<button type="button" class="ln num" data-lane="' + i + '" data-p="' + (a ? Math.min(1, v / a).toFixed(4) : 0) + '" aria-pressed="' + (i === lane) + '"><span>' + x[1] + '</span><span><b>' + f(v) + '</b>' + (a ? ' / ' + f(a) : '') + x[2] + '</span></button>';
+    }).join('');
+    $('fDet').innerHTML = foc && foc[0] === 'w' ? (fday ? '' : '<div class="pour"><button type="button" class="round tap" data-pour="-25" aria-label="Enlever 25 centilitres"' + (w0 ? '' : ' disabled') + '>' + icon('minus') + '</button><button type="button" class="pill tap" data-pour="25">+25 cl</button><button type="button" class="pill tap" data-pour="50">+50 cl</button></div>') :
+      '<button type="button" class="' + (g ? 'link' : 'pill tap') + '" data-act="fgoal">' + (g ? 'Changer l\'objectif' : 'Fixer mon objectif du jour') + '</button>';
+    mainBtn('Ajouter ' + INTO[mealNow()], 'eat', null, false);
     $('meals').innerHTML = MEALS.map(function(name, m) {
       var mine = list.filter(function(x) { return x.m === m; });
-      return '<div class="panel meal"><div class="head"><h2>' + name + '</h2><span class="num">' + (mine.length ? N(eaten(mine).k) + ' kcal' : '') + '</span><button type="button" class="round tap" data-meal="' + m + '" aria-label="Ajouter ' + INTO[m] + '">' + icon('plus') + '</button></div>' +
+      return '<div class="meal"><div class="head"><h2>' + name + '</h2><span class="num">' + (mine.length ? N(eaten(mine).k) + ' kcal' : '') + '</span><button type="button" class="round tap" data-meal="' + m + '" aria-label="Ajouter ' + INTO[m] + '">' + icon('plus') + '</button></div>' +
         (mine.length ? '<ul>' + list.map(function(x, i) { return x.m === m ? '<li><button type="button" class="food" data-item="' + i + '"><span><b>' + esc(x.n) + '</b><small class="num">' + qty(x) + (x.b ? ', ' + esc(x.b) : '') + '</small></span><em class="num">' + N(x.k * x.q / 100) + ' kcal</em></button></li>' : ''; }).join('') + '</ul>' :
           was.some(function(x) { return x.m === m; }) ? '<button type="button" class="link" data-copy="' + m + '">Reprendre celui de la veille</button>' : '') + '</div>';
     }).join('');
@@ -4758,12 +4924,13 @@ Sushi aux légumes|117|2.2|25.2|0.2
     week('fb', w, g && g.k, function(v) { return N(v) + ' kcal'; }, false);
     var on = w.filter(function(x) { return x.v; });
     if (on.length > 1) $('fbK').textContent = 'Moyenne de ' + N(on.reduce(function(a, x) { return a + x.v; }, 0) / on.length) + ' kcal sur ' + on.length + ' jours notés.' + (g ? ' Pointillés : ton objectif.' : '');
+    CAB.go();
   }
 
   /* Ajout : aliments déjà pris, liste intégrée, puis Open Food Facts */
   function layer(id) { // 'add', 'rec' ou rien : un seul panneau à la fois
     ['add', 'rec'].forEach(function(x) { $(x).classList.toggle('on', x === id); $(x).inert = x !== id; });
-    $('home').inert = !!id; document.body.classList.toggle('lock', !!id);
+    $('home').inert = !!id; $('sea').parentNode.inert = !!id; document.body.classList.toggle('lock', !!id); document.body.classList.toggle('layer', !!id); CAB.go();
   }
   function openAdd(m, md) {
     if (m !== null) meal = m;
@@ -4887,6 +5054,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   // Ajout en un geste ; un deuxième appui sur la coche annule
   function dose(f) { return f.q || (f.s && (f.oid || f.rid || !f.code) ? f.s[1] : 0); }
   function putFood(id, items) {
+    CAB.pulse();
     var d = fdate(), list = (get(K.food, {})[d] || []).slice(), on = !just[id];
     if (on) {
       just[id] = items.map(function(f) { var x = clean(f); x.q = dose(f); x.m = meal; list.push(x); remember(x, x.q); return x; });
@@ -5019,7 +5187,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (f.s) { c.push([f.s[0], f.s[1]]); if (/^1 /.test(f.s[0]) && f.s[1] <= 60) c.push(['× 2', f.s[1] * 2], ['× 3', f.s[1] * 3]); }
     [50, 100, 150, 200].forEach(function(v) { if (c.length < 4) c.push([v + ' ' + u, v]); });
     sheet('<div class="head"><h2>' + esc(f.n) + '</h2><button type="button" class="round tap star' + (old && old.fav ? ' on' : '') + '" data-act="fav" aria-pressed="' + !!(old && old.fav) + '" aria-label="Favori">' + icon('star') + '</button></div><p style="margin-bottom:0">' + (f.b ? esc(f.b) + ', ' : '') + N(f.k) + ' kcal pour 100 ' + u + (f.x === 2 ? '. Chiffres douteux dans la base, compare avec l\'étiquette.' : f.x ? '. Protéines, glucides ou lipides non renseignés dans la base.' : '') + '</p>' +
-      weightBox('@q') + '<div class="picks">' + c.map(function(x) { return '<button type="button" class="pill tap num" data-q="' + x[1] + '">' + esc(x[0]) + '</button>'; }).join('') + '</div><div class="mac four num" id="qSum"></div>' +
+      weightBox('@q') + '<div class="picks">' + c.map(function(x) { return '<button type="button" class="pill tap num" data-q="' + x[1] + '">' + esc(x[0]) + '</button>'; }).join('') + '</div><div class="mac num" id="qSum"></div>' +
       '<button type="button" class="main tap" data-act="fadd">' + (ed ? 'Enregistrer' : 'Ajouter ' + (forR ? 'à la recette' : INTO[meal])) + '</button>' + (ed ? '<button type="button" class="alt tap drop" data-act="fdel">' + (pick.i !== null ? 'Supprimer' : 'Enlever de la recette') + '</button>' : !forR && f.rid ? '<button type="button" class="alt tap" data-act="redit">Modifier la recette</button>' : f.oid ? '<button type="button" class="alt tap" data-act="oedit">Modifier l\'aliment</button>' : ''));
     paintQ();
   }
@@ -5089,7 +5257,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('recT').textContent = R.rid ? 'Modifier la recette' : 'Nouvelle recette';
     $('recIn').innerHTML = '<div class="fields">' + field('rN', 'Recette', 1, 'Ex. : chili maison', R.n) + field('rP', 'Nombre de parts', 0, '1', R.parts || '') + field('rW', 'Poids cuit (g)', 0, 'Facultatif', R.w || '') + '</div>' +
       '<h2 class="sec">Ingrédients</h2>' + (R.items.length ? R.items.map(function(x, i) { return '<button type="button" class="food" data-ing="' + i + '"><span><b>' + esc(x.n) + '</b><small class="num">' + qty(x) + (x.b ? ', ' + esc(x.b) : '') + '</small></span><em class="num">' + N(x.k * x.q / 100) + ' kcal</em></button>'; }).join('') : '<p class="wait">Choisis « cru » ou « cuit » selon le moment où tu pèses.</p>') +
-      '<button type="button" class="alt tap" data-act="radd">Ajouter un ingrédient</button><h2 class="sec" style="margin-bottom:12px">Pour une part</h2><div class="panel"><div class="mac four num" id="rSum"></div></div>' +
+      '<button type="button" class="alt tap" data-act="radd">Ajouter un ingrédient</button><h2 class="sec" style="margin-bottom:12px">Pour une part</h2><div class="mac num" id="rSum"></div>' +
       '<button type="button" class="main tap" data-act="rsave">Enregistrer la recette</button><button type="button" class="alt tap drop" data-act="rdel">' + (R.rid ? 'Supprimer la recette' : 'Effacer le brouillon') + '</button>';
     paintRec();
   }
@@ -5144,7 +5312,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     else if (act === 'scanType') { closeScan(); $('fq').focus(); }
     else if (act === 'torch') { n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', n); if (cam && cam.st) cam.st.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: n }] }).catch(function() {}); }
     else if (act === 'food') { fday = 0; goTab(2); }
-    else if (act === 'eat') { fday = 0; openAdd(mealNow()); }
+    else if (act === 'eat') { if (tab !== 2) fday = 0; openAdd(mealNow()); }
     else if (act === 'retry') ask();
     else if (act === 'fnew') newSheet();
     else if (act === 'fmake') makeFood();
@@ -5260,7 +5428,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   function scanMsg(t) { $('scanP').textContent = t; }
   function showScan(on) {
-    $('scan').classList.toggle('on', on); $('scan').inert = !on; $('add').inert = on;
+    $('scan').classList.toggle('on', on); CAB.go(); $('scan').inert = !on; $('add').inert = on;
     $('scan').classList.remove('hit'); $('torch').style.visibility = 'hidden'; $('torch').setAttribute('aria-pressed', false);
   }
   function closeScan() {
@@ -5313,12 +5481,10 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function L(cl) { return kg(Math.round(cl / 5) * 5 / 100) + ' L'; }
   function goalCl() { return get(K.goal, 200); }
   function renderWater(moved, from) {
-    var w = get(K.water, {}), g = goalCl(), v = w[iso(new Date())] || 0, lv = $('lvl');
+    var w = get(K.water, {}), g = goalCl(), v = w[iso(new Date())] || 0;
     count($('wNow'), from === undefined ? v : from, v, L);
     $('wGoal').textContent = v >= g ? 'Objectif atteint' : 'sur ' + L(g);
-    lv.style.transform = 'translateY(' + (100 - Math.min(1, v / g) * 100) + '%)';
-    lv.style.opacity = v ? 1 : 0;
-    if (moved) { lv.classList.remove('mv'); void lv.offsetWidth; lv.classList.add('mv'); }
+    if (moved) CAB.hit(50);
     $('wLess').disabled = !v;
     var d = [], i;
     for (i = 6; i >= 0; i--) { var k = iso(ago(i)); d.push({ d: k, v: w[k] || 0 }); }
@@ -5348,18 +5514,18 @@ Sushi aux légumes|117|2.2|25.2|0.2
     Object.keys(w).forEach(function(x) { if (x < keep) delete w[x]; });
     set(K.water, w); barSel.wb = 6;
     renderWater(true, old);
+    if (tab === 2) renderFood();
   }
   function renderBw() {
     var all = get(K.body, []), cut = iso(ago(RANGES[range])), p = all.filter(function(x) { return x.d >= cut; });
     if (all.length && !p.length) p = all.slice(-1);
-    $('bwEmpty').hidden = !!all.length; $('bwFull').hidden = !all.length;
-    if (!all.length) return;
-    var ranged = all[0].d < iso(ago(30));
-    $('ranges').hidden = !ranged; $('bwKey').hidden = p.length < 2;
+    $('ranges').hidden = !all.length || all[0].d >= iso(ago(30));
     segmented($('ranges'), 'data-range', range);
-    chart($('bwC'), p, function(v) { return kg(v) + ' kg'; }, true);
-    var d = p[p.length - 1].v - p[0].v;
-    $('bwN').textContent = p.length < 2 ? 'Encore une pesée et la courbe apparaît.' : (Math.abs(d) < 0.05 ? 'Stable' : (d > 0 ? '+' : '−') + kg(Math.abs(d)) + ' kg') + ' depuis le ' + nice(p[0].d, { day: 'numeric', month: 'long' }) + '.';
+    if (!p.length) { title('Poids', 'Une ou deux pesées par semaine suffisent, au réveil'); flat($('bwC'), 'Pas encore de pesée'); return; }
+    var z = p[p.length - 1], d = z.v - p[0].v;
+    curve($('bwC'), p, function(v) { return kg(v) + ' kg'; }, true, function(x) {
+      title(kg((x || z).v) + ' kg', x ? nice(x.d, { weekday: 'long', day: 'numeric', month: 'long' }) : p.length < 2 ? 'Encore une pesée et la courbe apparaît' : (Math.abs(d) < 0.05 ? 'Stable ' : (d > 0 ? '+' : '−') + kg(Math.abs(d)) + ' kg ') + since(p[0].d));
+    });
   }
 
   /* ══ FEUILLES ══ */
@@ -5475,7 +5641,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     for (i = 0; i < 18; i++) (function() {
       var b = document.createElement('i'), a = i / 18 * 6.283 + Math.random() * 0.3, d = 50 + Math.random() * 70;
       b.className = 'bit';
-      b.style.cssText = 'left:' + (r.left + r.width / 2 - 3) + 'px;top:' + (r.top + r.height / 2 - 6) + 'px;background:' + (i % 3 ? '#47c8ff' : '#f5f7fa');
+      b.style.cssText = 'left:' + (r.left + r.width / 2 - 3) + 'px;top:' + (r.top + r.height / 2 - 6) + 'px;background:' + (i % 3 ? '#47c8ff' : '#c9efff');
       document.body.appendChild(b);
       b.animate([{ transform: 'rotate(' + (a * 57.3 + 90) + 'deg) scale(0.4)', opacity: 1 }, { transform: 'translate(' + Math.cos(a) * d + 'px,' + (Math.sin(a) * d + 30) + 'px) rotate(' + (a * 57.3 + 90) + 'deg) scale(1)', opacity: 0 }], { duration: 700 + Math.random() * 300, easing: 'cubic-bezier(0.15,0.7,0.3,1)', fill: 'forwards' });
       setTimeout(function() { b.remove(); }, 1050);
@@ -5490,10 +5656,11 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function cur() { return EX[S.queue[S.i]]; }
   function showLive(on) {
     $('live').classList.toggle('on', on); $('live').inert = !on; $('home').inert = on;
-    document.body.classList.toggle('lock', on);
+    document.body.classList.toggle('lock', on); CAB.go();
   }
   function startSession() {
     unlockAudio();
+    if (S) { goTab(1); return; }
     END = null;
     S = get(K.live, null) || { p: P.id, day: sel, queue: exOf(DAYS[sel]).map(function(e) { return e.id; }), i: 0, set: 1, phase: 'work', end: 0, dur: 0, t0: Date.now(), ex0: Date.now(), times: {}, sets: {}, rec: {} };
     S.sets = S.sets || {}; S.rec = S.rec || {};
@@ -5501,6 +5668,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     sel = S.day;
     save();
     $('segs').innerHTML = S.queue.map(function() { return '<i></i>'; }).join('');
+    if (tab !== 1) { scrolls[tab] = window.scrollY; tab = 1; paintTabs(); renderHome(); }
     showLive(true);
     keepAwake();
     clearInterval(tick);
@@ -5514,7 +5682,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     (S.sets[e.id] = S.sets[e.id] || [])[S.set - 1] = [n, w];
     var old = w && !S.rec[e.id] && best(e.id, logs());
     if (old && old[1] && w > old[1]) { S.rec[e.id] = 1; toast('Record battu : ' + kg(w) + ' kg'); }
-    haptic();
+    haptic(); CAB.hit(70);
     if (last) {
       S.times[e.id] = Math.max(1, Math.round((Date.now() - S.ex0) / 1000));
       if (S.i === S.queue.length - 1) { finish(); return; }
@@ -5529,7 +5697,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (S.set === 1) S.ex0 = Date.now();
     S.phase = 'work'; S.end = 0;
     save(); renderDock();
-    if (sound && $('main').animate) $('main').animate([{ boxShadow: '0 0 0 0 rgba(71,200,255,0.7)' }, { boxShadow: '0 0 0 18px rgba(71,200,255,0)' }], { duration: 700, iterations: 3, easing: 'ease-out' });
+    if (sound) CAB.hit(90);
   }
   function undoSet() {
     var b = S.back, moved = b.i !== S.i;
@@ -5546,26 +5714,21 @@ Sushi aux légumes|117|2.2|25.2|0.2
     S.queue.push(S.queue.splice(S.i, 1)[0]);
     S.back = null;
     S.ex0 = Date.now();
+    if ($('box').open) shut($('box'));
     save(); renderExo(true); renderDock();
   }
   function onTick() {
     if (!S) return;
     $('clock').textContent = fmt((Date.now() - S.t0) / 1000);
-    if (S.phase === 'work') return;
+    if (S.phase === 'work') { paintSea(); return; }
     var left = (S.end - Date.now()) / 1000;
     if (left <= 0) { if (S.phase === 'hold') { ding(); endSet(); } else endRest(true); return; }
     $('left').textContent = fmt(Math.ceil(left));
-    $('fill').style.transform = 'scaleX(' + Math.min(1, left / S.dur) + ')';
+    paintSea();
+    if (calm()) CAB.wake();
   }
 
-  function chips() {
-    var e = cur(), got = S.sets[e.id] || [];
-    for (var i = 0; i < e.sets; i++) {
-      var c = $('sets').children[i];
-      c.className = i < S.set - 1 ? 'done' : i === S.set - 1 ? 'now' : '';
-      c.querySelector('b').textContent = val(e, i < S.set - 1 && got[i] ? got[i][0] : aim(e));
-    }
-  }
+  function chips() { var e = cur(); $('sets').textContent = (e.steps ? 'Tour ' : 'Série ') + S.set + ' sur ' + e.sets + ', ' + (e.steps ? plural(e.steps.length, 'exo') + ' à la suite' : e.hold ? e.hold + ' s' : /\D/.test(e.reps) ? e.reps.replace(' / ', ' par ') : e.reps + ' reps'); }
   function prevBox(e) {
     var l = lastSets(e.id), n = next(e);
     return l ? '<div class="prev num"><span>Dernière fois : ' + setsText(e, l) + '</span>' + (n ? '<button type="button" class="pill tap" data-act="try" data-id="' + e.id + '" data-v="' + n + '">Passe à ' + kg(n) + ' kg</button>' : '') + '</div>' : '';
@@ -5575,32 +5738,34 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('pos').textContent = 'Exo ' + (S.i + 1) + ' sur ' + S.queue.length;
     for (i = 0; i < S.queue.length; i++) $('segs').children[i].style.setProperty('--p', i < S.i ? 1 : i === S.i ? (S.set - 1) / e.sets : 0);
     if (fresh) {
-      var sets = '';
-      for (i = 1; i <= e.sets; i++) sets += '<li><span>' + (e.steps ? 'Tour ' : 'Série ') + i + '</span><b></b>' + icon('check') + '</li>';
-      $('pageIn').innerHTML = '<h2>' + e.name + '</h2><p class="sub">' + e.mus + '</p><div class="work">' + weightBox(e.id) + prevBox(e) + '<ol class="sets num" id="sets" style="--n:' + e.sets + '">' + sets + '</ol></div>' + howBox(e) + swapBox(e);
+      $('pageIn').innerHTML = '<h2>' + e.name + '</h2><p class="sub num" id="sets"></p>' + weightBox(e.id) + prevBox(e) + howBox(e) + swapBox(e, 1);
       $('page').scrollTop = 0;
       slide($('pageIn'), 24, 0);
     } else if (S.set > 1 && $('later')) $('later').remove();
-    chips(); // même exo : seules les pastilles de série changent, le reste ne bouge pas
+    chips(); // même exo : seul le numéro de série change, le reste ne bouge pas
   }
-  function swapBox(e) {
+  function swapBox(e, page) {
     var can = S.set === 1 && S.i < S.queue.length - 1;
     if (!e.alt && !can) return '';
     return '<div class="swap">' + icon('swap') + '<div><b>' + (e.alt ? 'Machine prise ou absente' : 'Pas maintenant') + '</b><p>' + (e.alt ? e.alt.charAt(0).toUpperCase() + e.alt.slice(1) : 'Passe à l\'exo suivant et reviens-y à la fin') + '</p></div>' +
-      (can ? '<button type="button" class="pill tap" id="later" data-act="later">Plus tard</button>' : '') + '</div>';
+      (can ? '<button type="button" class="pill tap"' + (page ? ' id="later"' : '') + ' data-act="later">Plus tard</button>' : '') + '</div>';
   }
+  // Pendant le repos : préparer l'exo qui arrive (poids, réglages) sans perdre le chrono de vue longtemps
+  function prepSheet() { var e = cur(); sheet('<h2>' + e.name + '</h2><p style="margin-bottom:0">' + e.mus + '</p>' + weightBox(e.id) + prevBox(e) + (e.step ? '' : '<div style="height:24px"></div>') + howBox(e) + swapBox(e) + '<button type="button" class="main tap" data-act="shut">C\'est prêt</button>'); }
   function renderDock() {
-    var e = cur(), p = S.phase, b = S.back;
-    $('fill').style.transform = 'none';
+    var e = cur(), p = S.phase, b = S.back, m = $('main'), w = e.step && weights[e.id];
     $('live').setAttribute('data-phase', p);
-    $('main').setAttribute('data-act', p === 'rest' ? 'skip' : p === 'work' && e.hold ? 'hold' : 'set');
-    $('mainTxt').textContent = p === 'rest' ? 'Passer' : p === 'hold' ? 'Arrêter' : e.hold ? 'Lancer les ' + e.hold + ' secondes' : e.steps ? 'Tour terminé' : 'Série terminée';
-    $('main').querySelector('.i').style.display = p === 'work' && e.hold ? 'none' : '';
-    $('status').textContent = p === 'rest' ? (S.set === 1 ? 'Repos avant cet exo' : 'Repos avant ' + (e.steps ? 'le tour ' : 'la série ') + S.set) : p === 'hold' ? 'Tiens la position' : '';
-    $('undo').hidden = p !== 'rest' || !b;
-    if (p === 'rest') $('reps').innerHTML = b ? '<span>' + (EX[b.id].hold ? 'Tenu' : EX[b.id].steps ? 'Exos faits' : 'Reps faites') + '</span>' + mini(b.id, b.set - 1, S.sets[b.id][b.set - 1][0]) : '';
+    m.setAttribute('data-act', p === 'rest' ? 'skip' : p === 'work' && e.hold ? 'hold' : 'set');
+    m.textContent = p === 'rest' ? 'Reprendre' : p === 'hold' ? 'Arrêter' : e.hold ? 'Lancer les ' + e.hold + ' secondes' : e.steps ? 'Tour terminé' : 'Série terminée';
+    if (p === 'work') m.setAttribute('data-cab', 'ring'); else m.removeAttribute('data-cab');
+    if (p !== 'work') {
+      $('rT').textContent = p === 'hold' ? e.name : 'Ensuite, ' + (S.set > 1 ? (e.steps ? 'tour ' : 'série ') + S.set : e.name.charAt(0).toLowerCase() + e.name.slice(1));
+      $('status').textContent = p === 'hold' ? 'Tiens la position' : (S.set > 1 ? e.name + ', ' : '') + (e.steps ? plural(e.steps.length, 'exo') : e.hold ? e.hold + ' s' : /\D/.test(e.reps) ? e.reps.replace(' / ', ' par ') : e.reps + ' reps') + (w ? ' à ' + kg(w) + ' kg' : '');
+    }
+    $('undo').style.visibility = p === 'rest' && b ? '' : 'hidden';
+    if (p === 'rest') $('reps').innerHTML = b ? mini(b.id, b.set - 1, S.sets[b.id][b.set - 1][0]) : '';
     changedAt = Date.now();
-    onTick();
+    onTick(); paintSea(); CAB.go();
   }
 
   function stopLive(keep) {
@@ -5608,7 +5773,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     clearInterval(tick); tick = null;
     if (wake) wake.release();
   }
-  function closeLive() { END = null; showLive(false); sel = Math.max(0, firstUndone()); RENDER[tab](); window.scrollTo(0, 0); }
+  function closeLive() { END = null; showLive(false); sel = Math.max(0, firstUndone()); tab = 0; paintTabs(); RENDER[0](); window.scrollTo(0, 0); CAB.go(); }
 
   /* ══ FIN DE SÉANCE ══
      END.before = l'historique sans cette séance : les records se recalculent si on corrige des reps. */
@@ -5624,28 +5789,30 @@ Sushi aux légumes|117|2.2|25.2|0.2
     ding();
     $('live').setAttribute('data-phase', 'end');
     renderEnd();
-    count($('total'), 0, END.e.total, fmt);
     $('page').scrollTop = 0;
     slide($('pageIn'), 0, 24);
     if ($('trophy')) setTimeout(function() { burst($('trophy')); }, 500);
     $('main').setAttribute('data-act', 'closeLive');
-    $('mainTxt').textContent = 'Fermer';
-    $('main').querySelector('.i').style.display = 'none';
+    $('main').textContent = 'Terminé'; $('main').removeAttribute('data-cab');
+    paintSea(); CAB.go();
     changedAt = Date.now();
   }
   function renderEnd() {
     var l = END.e, prev = END.prev, ex = Object.keys(l.ex).map(function(k) { return EX[k]; });
     var recs = ex.filter(function(e) { return beats(top(l.s[e.id]), best(e.id, END.before)); });
     var ups = ex.filter(function(e) { var b = top(l.s[e.id]); return e.step && b && b[1] && full(e, l.s[e.id]) && rung(e, weights[e.id], 1) > weights[e.id] || END.up[e.id]; });
-    $('pageIn').innerHTML = '<h2>Séance terminée</h2><p class="big num" id="total">' + fmt(l.total) + '</p><p class="sub num">' +
-      (prev ? delta(l.total - prev.total, true) : 'Première séance, elle servira de référence') + '</p>' +
-      (recs.length ? '<div class="panel rec">' + icon('trophy').replace('<svg', '<svg id="trophy"') + '<div><b>' + (recs.length > 1 ? recs.length + ' records battus' : 'Record battu') + '</b><small class="num">' + recs.map(function(e) { var b = top(l.s[e.id]); return e.name + ', ' + (e.step ? kg(b[1]) + ' kg × ' + b[0] : val(e, b[0])); }).join('<br>') + '</small></div></div>' : '') +
+    var kgs = ex.reduce(function(a, e) { return a + l.s[e.id].reduce(function(x, s) { return x + s[0] * s[1]; }, 0); }, 0);
+    $('pageIn').innerHTML = '<h2>Séance terminée</h2><p class="sub num"><span id="total">' + fmt(l.total) + '</span>, ' +
+      (prev ? delta(l.total - prev.total, true).replace(/>?Même/, function(m) { return m.replace('M', 'm'); }) : 'première séance, elle servira de référence') + '</p><div class="fig" id="peak" role="img" aria-label="Un pic par série"></div><p class="note cap">Un pic par série, tout en haut c\'est ton record</p><ul class="sum num">' +
+      recs.map(function(e) { var b = top(l.s[e.id]); return '<li><b' + (e === recs[0] ? ' id="trophy"' : '') + '>Record battu</b><span class="up">' + e.name + ', ' + (e.step ? kg(b[1]) + ' kg × ' + b[0] : val(e, b[0])) + '</span></li>'; }).join('') +
+      (kgs ? '<li><b>Total soulevé</b><span>' + N(kgs) + ' kg</span></li>' : '') + '</ul>' +
       '<p class="tip">' + (ups.length ? 'Le bouton + prépare un poids plus lourd pour la prochaine fois. ' : '') + 'Touche un exo pour corriger ses reps.</p><ul class="group recap">' +
       ex.map(function(e) {
         var p = prev && prev.ex[e.id], b = top(l.s[e.id]), t = l.ex[e.id] || 0, up = END.up[e.id];
         return '<li><div class="line"><button type="button" class="fix" data-act="fix" data-id="' + e.id + '"><b>' + e.name + '</b><small class="num">' + setsText(e, l.s[e.id]) + (e.step && !(b && b[1]) ? ', poids non noté' : '') + icon('pencil') + '</small></button><span class="r num"><b>' + fmt(t) + '</b>' + (p ? '<small>' + delta(t - p) + '</small>' : '') + '</span>' +
           (ups.indexOf(e) >= 0 ? '<button type="button" class="pill tap num" data-act="plus" data-id="' + e.id + '"' + (up ? ' disabled>' + kg(up) : '>+' + kg(rung(e, weights[e.id], 1) - weights[e.id])) + ' kg</button>' : '') + '</div></li>';
       }).join('') + '</ul>';
+    pics($('peak'), heights(l, END.before));
   }
   function fixSheet(id) {
     var e = EX[id], s = END.e.s[id];
@@ -5667,7 +5834,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     var n;
     if (at('data-w') !== null) { if (ev.detail === 0) bump(b.parentNode.getAttribute('data-id'), at('data-w')); return; } // clavier
     if (at('data-r') !== null) { setRep(b); return; }
-    if (b.id === 'startBtn') { startSession(); return; }
+    if ((n = at('data-lane')) !== null) { lane = lane === n ? -1 : n; renderFood(); haptic(); return; }
     if (b.hasAttribute('data-prog')) { haptic(); setProg(b.getAttribute('data-prog')); progSheet(); return; }
     if ((n = at('data-anch')) !== null) { noAnchor = n; set(K.anchor, n); segmented($('anch'), 'data-anch', n); haptic(); RENDER[tab](); return; }
     if ((n = at('data-view')) !== null) { if (n !== view) { var dv = n > view ? 24 : -24; view = n; renderProg(); slide($('vw' + n), dv, 0); } return; }
@@ -5699,11 +5866,11 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (b.hasAttribute('data-ex')) { toggleEx(b); return; }
     var act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
     // Double tap : le 2e ne doit pas valider l'action qui vient d'apparaître au même endroit
-    if (b.id === 'main' && Math.abs(Date.now() - changedAt) < 350) return;
+    if ((b.id === 'main' || b.id === 'go') && Math.abs(Date.now() - changedAt) < 350) return;
     if (act === 'closeLive') { closeLive(); return; }
     if (act === 'shut') { shut($('box')); return; }
     if (foodAct(act, b) !== false) return;
-    if (act === 'start') { if (id2(b) !== null) sel = id2(b); startSession(); return; }
+    if (act === 'start') { if (id2(b) !== null && !S) sel = id2(b); startSession(); return; }
     if (act === 'cfg') { cfgSheet(); return; }
     if (act === 'prog') { progSheet(); return; }
     if (act === 'backup') { backup(); return; }
@@ -5737,6 +5904,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     else if (act === 'more') { S.end += 15000; S.dur = Math.max(S.dur, (S.end - Date.now()) / 1000); save(); onTick(); }
     else if (act === 'try') { setWeight(id, +b.getAttribute('data-v')); b.remove(); haptic(); }
     else if (act === 'undo') { if (S.back) undoSet(); }
+    else if (act === 'prep') prepSheet();
     else if (act === 'later') { if (S.phase !== 'hold') later(); }
     else if (act === 'quit') {
       if (S.i || S.set > 1 || S.phase !== 'work') { $('quitBox').showModal(); $('quitBox').focus(); }
@@ -5751,21 +5919,14 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (ev.key === 'Escape' && $('scan').classList.contains('on')) closeScan();
     else if (ev.key === 'Escape' && $('add').classList.contains('on') && !$('box').open) closeAdd();
     else if (ev.key === 'Escape' && $('rec').classList.contains('on') && !$('box').open) closeRec();
-    var c = /^Arrow(Left|Right)$/.test(ev.key) && ev.target.closest && ev.target.closest('.chart svg');
-    if (c) { c = c.parentNode; ev.preventDefault(); point(c, Math.min(c._c.pts.length - 1, Math.max(0, c._c.i + (ev.key === 'ArrowLeft' ? -1 : 1))), true); }
+    var c = /^Arrow(Left|Right)$/.test(ev.key) && ev.target.closest && ev.target.closest('.fig[data-cur]');
+    if (c) { ev.preventDefault(); point(c, Math.min(c._c.pts.length - 1, Math.max(0, c._c.i + (ev.key === 'ArrowLeft' ? -1 : 1))), true); }
   });
   // Retour dans l'appli : le jour a pu changer entre-temps
   document.addEventListener('visibilitychange', function() {
     if (document.visibilityState !== 'visible') { if (cam) closeScan(); return; }
+    CAB.go();
     if (S) { keepAwake(); onTick(); } else if (!END && !document.querySelector('dialog[open], #home .open, #add.on, #rec.on, #scan.on')) RENDER[tab]();
-  });
-  var lastW = innerWidth;
-  addEventListener('resize', function() {
-    if (innerWidth === lastW) return;
-    lastW = innerWidth;
-    var c = document.querySelector('#exos .open .chart');
-    if (c) drawEx(c);
-    if (tab === 3 && view) renderBw();
   });
 
   /* ══ DÉMARRAGE ══ */
@@ -5788,7 +5949,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   useProg(live ? live.p : get(K.prog, null) || (!raw('sw_v3') && !raw('sw_weights') && raw('cali_v4') ? 'cali' : 'barre'));
   sel = live ? live.day : Math.max(0, firstUndone());
   sel2 = sel;
-  buildDays(); paintTabs(); renderToday();
+  buildDays(); paintTabs(); renderToday(); CAB.go();
 
   // Sauvegarde automatique : à l'ouverture, au retour du réseau, et quand on quitte l'appli
   if (window.fetch && window.AbortController) {
