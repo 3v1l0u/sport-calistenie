@@ -1,47 +1,35 @@
-/* Service worker — Sport PWA
-   Stratégie : réseau d'abord (pour avoir les mises à jour quand tu es en ligne),
-   repli sur le cache quand hors-ligne. */
-var CACHE = 'sport-v34';
-var ASSETS = [
-  './',
-  'accueil.html',
-  'index.html',
-  'barre.html',
-  'manifest.json',
-  'icon-180.png',
-  'icon-192.png',
-  'icon-512.png'
-];
+/* Service worker : l'appli marche sans réseau et reste à jour.
+   Pages    : réseau d'abord, mais 2,5 s maximum (sous-sol de la salle, 4G faible), puis la copie locale.
+   Le reste : copie locale tout de suite, rafraîchie en arrière-plan.
+   Les autres sites (Open Food Facts) ne passent pas par ici : rien d'eux n'est stocké.
+   À chaque mise en ligne : augmenter le numéro de CACHE. */
+var CACHE = 'sport-v35';
+var ASSETS = ['accueil.html', 'index.html', 'barre.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function(e) {
-  e.waitUntil(
-    caches.open(CACHE).then(function(c) { return c.addAll(ASSETS); })
-      .then(function() { return self.skipWaiting(); })
-      .catch(function() {})
-  );
+  e.waitUntil(caches.open(CACHE).then(function(c) {
+    return c.addAll(ASSETS.map(function(u) { return new Request(u, { cache: 'reload' }); }));
+  }).then(function() { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function(e) {
-  e.waitUntil(
-    caches.keys().then(function(keys) {
-      return Promise.all(keys.map(function(k) {
-        if (k !== CACHE) return caches.delete(k);
-      }));
-    }).then(function() { return self.clients.claim(); })
-  );
+  e.waitUntil(caches.keys().then(function(keys) {
+    return Promise.all(keys.map(function(k) { return k !== CACHE && k.indexOf('sport-') === 0 ? caches.delete(k) : null; }));
+  }).then(function() { return self.clients.claim(); }));
 });
 
 self.addEventListener('fetch', function(e) {
-  if (e.request.method !== 'GET') return;
-  e.respondWith(
-    fetch(e.request).then(function(res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function(c) { c.put(e.request, copy); }).catch(function(){});
-      return res;
-    }).catch(function() {
-      return caches.match(e.request).then(function(r) {
-        return r || caches.match('accueil.html');
-      });
-    })
-  );
+  var req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  var page = req.mode === 'navigate';
+  var net = fetch(page ? new Request(req.url, { cache: 'no-cache' }) : req).then(function(res) {
+    if (res.ok) { var copy = res.clone(); e.waitUntil(caches.open(CACHE).then(function(c) { return c.put(req, copy); })); }
+    return res;
+  });
+  var local = caches.match(req, { ignoreSearch: page });
+  net.catch(function() {});
+  e.respondWith(page ?
+    Promise.race([net, new Promise(function(ok) { setTimeout(ok, 2500); }).then(function() { return local; }).then(function(r) { return r || net; })])
+      .catch(function() { return local.then(function(r) { return r || caches.match('accueil.html'); }); }) :
+    local.then(function(r) { return r || net; }));
 });

@@ -1,0 +1,26 @@
+# Sport
+
+Une appli web pour iPhone : séances, repas, eau et poids. Un seul fichier, sans dépendance ni compte. Les données restent sur le téléphone.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `accueil.html` | L'appli : Aujourd'hui, Séance, Repas, Progrès |
+| `barre.html`, `index.html` | Anciennes pages Barre et Callisthénie, gardées pour leur historique |
+| `sw.js` | Fonctionnement hors ligne et mises à jour |
+| `tests/` | Robot de test, piloté dans Chrome |
+
+## Modifier un programme
+
+Tout est en haut du script de `accueil.html` : `BARRE`, `CALI`, `SALLE`. On peut déplacer un exercice sans risque, mais **ne jamais changer son `id`** : les poids et les records y sont liés.
+
+## Avant chaque mise en ligne
+
+1. `node tests/test.mjs` doit finir par « Tout passe » (Node 22 ou plus, avec Chrome ou Edge).
+2. Augmenter le numéro de `CACHE` dans `sw.js`.
+3. Envoyer sur `master` : GitHub Pages publie tout seul.
+
+## Sources
+
+Aliments simples : table Ciqual, Anses (Licence Ouverte). Produits du commerce : Open Food Facts (ODbL). Icônes : Lucide (ISC).

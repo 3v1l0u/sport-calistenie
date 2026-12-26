@@ -990,7 +990,7 @@
     var start = lsGet(START_KEY);
     if (!start) { lsSet(START_KEY, String(cur)); return 0; }
     var diff = cur - parseInt(start, 10);
-    return diff < 0 ? 0 : diff;
+    return diff < 0 ? diff + 53 : diff; // 2026 compte 53 semaines
   }
 
   function initWeekBadge() {
@@ -1773,7 +1773,7 @@
           swReload = true;
           window.location.reload();
         });
-        navigator.serviceWorker.register('sw.js').then(function(reg){ if (reg && reg.update) reg.update(); }).catch(function(){});
+        navigator.serviceWorker.register('sw.js').then(function(reg){ if (reg && reg.update) reg.update().catch(function(){}); }).catch(function(){});
       }
     } catch(e) {}
   });

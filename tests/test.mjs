@@ -1,0 +1,184 @@
+// Lancer : node tests/test.mjs   (option : un mot pour ne jouer que certains scénarios)
+import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { rmSync } from 'node:fs';
+import { launch, sleep } from './robot.mjs';
+import { bench } from './scan.mjs';
+import { cameraFile } from './camera.mjs';
+
+const nutella = { code: '3017620422003', product_name: 'Nutella', brands: ['xx:Ferrero'], quantity: '400 g', nutriments: { 'energy-kcal_100g': 539, proteins_100g: 6.3, carbohydrates_100g: 57.5, fat_100g: 30.9 } };
+const mechant = { code: '1', product_name: '<img src=x onerror=window.pwned=1>Biscuit', brands: ['<b>x</b>'], nutriments: { 'energy-kcal_100g': 450 } };
+const off = u => u.includes('/product/3017620422003') ? { body: { product: nutella } } : u.includes('/product/') ? { status: 404, body: {} } : { body: { hits: [nutella, mechant] } };
+const day = n => { const d = new Date(Date.now() - n * 864e5); return d.toLocaleDateString('sv', { timeZone: 'Europe/Paris' }); };
+const T = [], test = (n, f, o) => T.push([n, f, o]);
+
+test('premier lancement : écran Aujourd\'hui, rien ne casse', async p => {
+  const r = await p.run(() => ({ s: txt('#tS'), f: txt('#tF'), w: txt('#tW'), b: $q('#tB').hidden, tabs: [...document.querySelectorAll('.tabs button')].map(b => b.innerText) }));
+  assert.match(r.s, /séance 1 sur 4 Pecs, épaules et triceps/); assert.match(r.f, /Fixer mon objectif/); assert.equal(r.b, true); assert.equal(r.tabs.length, 4);
+});
+test('reprise des anciennes pages : poids, mode sans ancrage, semaine', async p => {
+  const r = await p.run(() => ({ w: data('weights'), c: $q('[data-wt="b-curl-barre"]') && 1, a: data('anchor'), n: (tap('[data-tab="1"]'), txt('#weekNo')), l: txt('#list') }));
+  assert.equal(r.w['b-dev-militaire'], 30); assert.equal(r.w['b-rowing'], 22); assert.equal(r.w['b-triceps-nuque'], 20); 
+  assert.equal(r.a, 1); assert.equal(r.n, 'Semaine 13'); assert.match(r.l, /Pompes larges/); assert.doesNotMatch(r.l, /Écarté un bras/);
+}, { now: '2027-01-05T10:00:00', seed: { sw_v3: '{}', sw_mode: '1', sw_wmig_bras1: '1', sw_v2_start: '42', sw_weights: { 'day1-1': 30, 'day3-0': 22, 'day1-4': 20, 'day3-3': 999 } } });
+test('les trois programmes : chaque séance va jusqu\'au bout', async p => {
+  const r = await p.run(async () => {
+    const out = {}, now = Date.now;
+    for (const id of ['barre', 'cali', 'salle']) for (let d = 0; d < 4; d++) {
+      tap('[data-tab="1"]'); tap('[data-act="prog"]'); tap(`[data-prog="${id}"]`); tap('#box [data-act="shut"]'); await pause(230);
+      tap(`[data-day="${d}"]`); tap('#startBtn');
+      let n = 0, exos = new Set();
+      while ($q('#live').getAttribute('data-phase') !== 'end' && n++ < 400) {
+        exos.add(txt('#pageIn h2')); let c = 0; Date.now = () => now() + (c += 0) + n * 1000; // pas d'attente du garde anti double-tap
+        const a = $q('#main').getAttribute('data-act'); if (a === 'set') $q('#sets .now').getBoundingClientRect(); tap('#main'); await 0;
+      }
+      Date.now = now;
+      out[id + d] = [exos.size, document.querySelectorAll('.recap li').length]; await pause(380); tap('#main');
+    }
+    tap('[data-tab="0"]');
+    return { out, log: data('log').length, p: [...new Set(data('log').map(l => l.p))], t: txt('#tS') };
+  });
+  assert.deepEqual(r.out, { barre0: [7, 7], barre1: [6, 6], barre2: [7, 7], barre3: [6, 6], cali0: [4, 4], cali1: [5, 5], cali2: [5, 5], cali3: [1, 1], salle0: [6, 6], salle1: [6, 6], salle2: [6, 6], salle3: [7, 7] });
+  assert.equal(r.log, 12); assert.equal(r.p.length, 3); assert.match(r.t, /Séance faite/); assert.match(r.t, /Semaine bouclée/);
+});
+test('élastiques : paliers réels et couleurs', async p => {
+  const r = await p.run(async () => {
+    const o = {}, btn = (id, d) => { const b = $q(`.weight[data-id="${id}"] [data-w="${d}"]`); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); window.dispatchEvent(new Event('pointerup')); };
+    tap('[data-tab="1"]'); tap('#list [data-ex]');
+    const s = [14]; for (let i = 0; i < 7; i++) { btn('b-dev-poitrine', 1); s.push(data('weights')['b-dev-poitrine']); } o.sp = s; o.max = txt('.weight[data-id="b-dev-poitrine"] small');
+    type('.weight[data-id="b-dev-poitrine"] input', '20'); done(); o.snap = data('weights')['b-dev-poitrine'];
+    tap(document.querySelectorAll('#list [data-ex]')[1]); await pause(450);
+    type('.weight[data-id="b-dev-militaire"] input', '47'); done(); o.el = [data('weights')['b-dev-militaire'], txt('.weight[data-id="b-dev-militaire"] small')];
+    type('.weight[data-id="b-dev-militaire"] input', ''); done(); o.vide = data('weights')['b-dev-militaire'];
+    return o;
+  });
+  assert.deepEqual(r.sp, [14, 18, 22, 26, 32, 40, 40, 40]); assert.equal(r.max, 'Bleu + noir + blanc, par bras'); assert.ok([18, 22].includes(r.snap));
+  assert.deepEqual(r.el, [45, 'Bleu clair + noir']); assert.equal(r.vide, 25);
+});
+test('séance en pause : retrouvée après fermeture, même en changeant de programme', async p => {
+  await p.run(async () => { tap('#tS [data-act="start"]'); await pause(400); tap('#main'); tap('[data-act="quit"]'); tap('[data-act="pause"]'); await pause(250); tap('[data-act="cfg"]'); tap('[data-act="prog"]'); tap('[data-prog="cali"]'); });
+  await p.go('accueil.html');
+  const r = await p.run(async () => { const a = txt('#tS'); tap('#tS [data-act="start"]'); await pause(100); return [a, txt('#pageIn h2'), txt('#status'), txt('#progName')]; });
+  assert.match(r[0], /Séance en pause/); assert.equal(r[1], 'Développé poitrine SmartPress'); assert.match(r[2], /Repos avant la série 2/);
+});
+test('repas : recherche, noms piégés, ajout rapide, objectif', async p => {
+  const r = await p.run(async () => {
+    const o = {}; tap('[data-act="fgoal"]'); type('#box .weight input', '2200'); type('#gp', '140'); tap('[data-act="fgoalSave"]'); await pause(250); o.goal = txt('#tF');
+    tap('[data-act="eat"]'); type('#fq', 'nute'); await pause(900); o.found = txt('#fRes'); o.img = !!$q('#fRes img');
+    type('#fq', 'biscuit'); await pause(900); o.img = o.img || !!$q('#fRes img');
+    tap([...document.querySelectorAll('#fRes .food')].find(b => /Biscuit/.test(b.innerText))); o.img2 = !!$q('#box img'); tap('[data-act="fadd"]'); await pause(250);
+    tap('[data-act="quick"]'); type('#box .weight input', '850'); type('#eN', 'Pizza'); tap('[data-act="quickOk"]'); await pause(300); o.today = txt('#tF');
+    tap('[data-act="food"]'); o.meals = txt('#meals'); tap([...document.querySelectorAll('#meals .food')].find(b => /Pizza/.test(b.innerText))); type('#box .weight input', '900'); tap('[data-act="quickOk"]'); await pause(300); o.edit = txt('#meals'); o.sum = txt('#fSum'); o.pwned = window.pwned; return o;
+  });
+  assert.match(r.goal, /2 200 kcal restantes/); assert.match(r.found, /Nutella Ferrero/); assert.equal(r.img || r.img2, false); assert.equal(r.pwned, undefined);
+  assert.match(r.today, /900 kcal restantes/); assert.match(r.meals, /Pizza Estimation 850 kcal/); assert.match(r.edit, /900 kcal/); assert.match(r.sum, /850 kcal restantes/);
+});
+test('recherche de produits sans réseau : message clair et bouton', async p => {
+  const r = await p.run(async () => { tap('[data-act="eat"]'); type('#fq', 'poulet'); await pause(1200); return txt('#fRes'); });
+  assert.match(r, /Blanc de poulet grillé/); assert.match(r, /ne répond pas/); assert.match(r, /Réessayer/);
+}, { off: null });
+test('scanner : lit un paquet penché et flou, ouvre la fiche, coupe la caméra', async p => {
+  const r = await p.run(async () => {
+    tap('[data-act="eat"]'); tap('[data-act="scan"]'); const v = $q('#scanV'), t0 = performance.now(); let tr;
+    while (!($q('#box').open) && performance.now() - t0 < 9000) { if (v.srcObject) tr = v.srcObject.getTracks()[0]; await pause(50); }
+    return { ms: Math.round(performance.now() - t0), q: $q('#fq').value, box: $q('#box').open && txt('#boxIn h2'), cam: tr && tr.readyState, on: $q('#scan').classList.contains('on') };
+  });
+  assert.equal(r.q, '3017620422003', JSON.stringify(r)); assert.equal(r.box, 'Nutella'); assert.equal(r.cam, 'ended'); assert.equal(r.on, false); console.log('     lu et affiché en', r.ms, 'ms');
+});
+test('eau et poids depuis Aujourd\'hui, courbes dans Progrès', async p => {
+  const r = await p.run(async () => { const o = {}; tap('[data-pour="50"]'); tap('[data-pour="25"]'); tap('[data-pour="-25"]'); await pause(900); o.w = txt('#wNow'); tap('[data-act="bw"]'); type('#box .weight input', '80,4'); tap('[data-act="bwSave"]'); await pause(250); o.p = txt('#tW'); tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(100); o.v = [txt('#wbR'), !!$q('#bwC svg')]; tap('[data-view="0"]'); o.c = txt('#regT'); return o; });
+  assert.equal(r.w, '0,5 L'); assert.match(r.p, /80,4 kg/); assert.match(r.v[0], /0,5 L/); assert.equal(r.v[1], true); assert.match(r.c, /0 séance sur 4/);
+});
+test('sauvegarde puis restauration sur un téléphone vide', async (p, b) => {
+  const seed = { sport_log: [{ d: day(1), p: 'barre', day: 0, total: 1800, ex: { 'b-planche': 100 }, s: { 'b-planche': [[40, 0]] } }], sport_body: [{ d: day(1), v: 80 }], sport_food: { [day(1)]: [{ n: 'Riz', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 1 }] } };
+  const a = await b.page({ seed });
+  const file = await a.run(async () => { let t; const c = URL.createObjectURL; URL.createObjectURL = x => { t = x; return c(x); }; HTMLAnchorElement.prototype.click = function() {}; Object.defineProperty(navigator, 'canShare', { value: undefined }); tap('[data-act="cfg"]'); tap('#box [data-act="backup"]'); return t.text(); });
+  await a.close();
+  const put = async t => { const i = $q('#bkFile'), d = new DataTransfer(); d.items.add(new File([t], 'sport.json')); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); await pause(150); return txt('#boxIn'); };
+  await p.run(() => tap('[data-act="cfg"]'));
+  assert.match(await p.run(put, '{"app":"autre"}'), /non reconnu/);
+  await p.run(() => tap('[data-act="cfg"]'));
+  assert.match(await p.run(put, file), /1 séance, 1 jour de repas et 1 pesée/);
+  await p.run(() => tap('[data-act="restore"]')).catch(() => {}); await sleep(700);
+  assert.match(await p.run(() => txt('#tW')), /80 kg/); assert.equal(await p.run(() => data('log').length), 1);
+});
+test('hors ligne : l\'appli s\'ouvre quand même', async (p, b) => {
+  await p.run(async () => { await navigator.serviceWorker.ready; while (!navigator.serviceWorker.controller) await pause(50); await pause(300); });
+  b.net.down = true;
+  try { await p.go('accueil.html'); assert.match(await p.run(() => txt('#tS')), /Commencer la séance/); await p.go('barre.html'); assert.match(await p.run(() => document.title), /./); assert.equal(await p.run(() => !!$q('.exercise-card')), true); } finally { b.net.down = false; }
+});
+test('anciennes pages : la semaine continue en janvier', async p => {
+  assert.equal(await p.run(() => txt('#weekBadge')), 'S13'); await p.go('index.html'); assert.equal(await p.run(() => txt('#weekBadge')), 'S13');
+});
+T.at(-1)[2] = { path: 'barre.html', now: '2027-01-05T10:00:00', seed: { sw_v2_start: '42', cali_start_week: '42', cali_seeded: '1' } };
+
+// Lisibilité : rien ne déborde, cibles d'au moins 44 px, contraste d'au moins 4,5
+const audit = root => {
+  document.getAnimations().forEach(a => { try { a.finish(); } catch {} });
+  const bad = [], lum = c => { const v = c.map(x => (x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }, C = s => { const m = s.match(/[\d.]+/g).map(Number); if (s.startsWith('color(')) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] ?? 1]; return [m[0], m[1], m[2], m[3] ?? 1]; };
+  document.querySelectorAll(root + ' *').forEach(e => {
+    const r = e.getBoundingClientRect(), s = getComputedStyle(e), id = e.tagName + '.' + (e.className.baseVal ?? e.className) + ' « ' + e.textContent.trim().slice(0, 24) + ' »';
+    if (!r.width || !r.height || s.visibility === 'hidden' || e.closest('svg') || e.closest('.lvl') || e.closest('.fold') && !e.closest('.open') || e.type === 'file') return;
+    if (r.right > innerWidth + 0.5 || r.left < -0.5) bad.push('déborde : ' + id);
+    if (e.matches('button, a[href]') && !e.closest('.src') && (r.height < 43.5 || r.width < (innerWidth < 360 ? 34 : 40))) bad.push('petit : ' + Math.round(r.width) + '×' + Math.round(r.height) + ' ' + id);
+    if ([...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && !e.disabled && !(e.closest('button') || e).disabled) {
+      if (e.scrollWidth > e.clientWidth + 1 && s.display !== 'inline' && s.overflow === 'hidden') bad.push('coupé : ' + id);
+      let bg = [11, 13, 17], up = [], q = e; while (q) { up.unshift(q); q = q.parentElement; }
+      up.forEach(x => { const b = C(getComputedStyle(x).backgroundColor); if (b[3]) bg = bg.map((v, i) => v * (1 - b[3]) + b[i] * b[3]); });
+      const f = C(s.color), a = lum(f.slice(0, 3)), b2 = lum(bg), k = (Math.max(a, b2) + 0.05) / (Math.min(a, b2) + 0.05);
+      if (k < 4.45) bad.push('contraste ' + k.toFixed(1) + ' : ' + id);
+    }
+  });
+  return [...new Set(bad)];
+};
+const rich = () => {
+  const log = [], body = [], food = {}, water = {};
+  for (let i = 60; i >= 1; i--) {
+    if (i % 7 % 2) log.push({ d: day(i), p: 'barre', day: Math.floor(i / 2) % 4, total: 2400 + i * 7, ex: { 'b-dev-militaire': 300 }, s: { 'b-dev-militaire': [[10, 25 + 5 * Math.floor((60 - i) / 20)], [10, 25], [9, 25]] } });
+    if (i % 4 === 0) body.push({ d: day(i), v: 80 - (60 - i) / 30 });
+    food[day(i)] = [{ n: 'Riz', b: '', k: 150, p: 9, c: 33, f: 5, q: 1100 + i * 9, m: 1 }]; water[day(i)] = 150 + i % 5 * 25;
+  }
+  food[day(0)] = [{ n: 'Fromage blanc nature au lait demi-écrémé avec un nom vraiment très long', b: 'Une marque interminable', k: 75, p: 8, c: 4, f: 3, q: 1250, m: 0, u: 'ml' }];
+  return { sport_log: log, sport_body: body, sport_food: food, sport_water: water, sport_food_goal: { k: 2200, p: 140, c: 250, f: 70 } };
+};
+for (const [w, h] of [[375, 812], [320, 568]]) {
+  test(`écrans ${w} px : lisibles, rien ne déborde`, async p => {
+    const bad = [], see = async (n, root, f) => { if (f) await p.run(f); await sleep(420); (await p.run(audit, root)).forEach(x => bad.push(n + ' : ' + x)); };
+    await see('aujourd\'hui', '#tab0'); await see('barre du bas', '.tabs');
+    await see('réglages', '#box', () => tap('[data-act="cfg"]')); await see('programmes', '#box', () => tap('#box [data-act="prog"]'));
+    await see('séance', '#tab1', async () => { tap('#box [data-act="shut"]'); await pause(250); tap('[data-tab="1"]'); tap('#list [data-ex]'); });
+    await see('repas', '#tab2', () => tap('[data-tab="2"]')); await see('ajout', '#add', () => tap('[data-meal="1"]'));
+    await see('quantité', '#box', () => tap('#fRes .food')); await see('estimation', '#box', () => tap('[data-act="quick"]'));
+    await see('création', '#box', () => tap('[data-act="fnew"]'));
+    await see('recette', '#rec', async () => { $q('#box').close(); tap('[data-mode="1"]'); tap('[data-act="rnew"]'); });
+    await see('progrès', '#tab3', async () => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); tap('[data-tab="3"]'); const e = $q('#exos [data-ex]'); if (e) tap(e); });
+    await see('corps', '#tab3', () => tap('[data-view="1"]'));
+    for (const id of ['barre', 'cali', 'salle']) for (let d = 0; d < 4; d++) {
+      await p.run(async (id, d) => { tap('[data-tab="1"]'); tap('[data-act="prog"]'); tap(`[data-prog="${id}"]`); $q('#box').close(); tap(`[data-day="${d}"]`); tap('#startBtn'); }, id, d);
+      const n = await p.run(() => $q('#segs').children.length);
+      for (let i = 0; i < n; i++) { await sleep(30); (await p.run(audit, '#live')).filter(x => !/déborde.*LIVE/.test(x)).forEach(x => bad.push(`${id} jour ${d + 1} exo ${i + 1} : ${x}`)); if (i < n - 1) await p.run(() => $q('#later') && tap('#later')); }
+      await p.run(async () => { tap('[data-act="quit"]'); if ($q('#quitBox').open) tap('[data-act="drop"]'); await pause(60); });
+    }
+    await see('repos', '#live', async () => { tap('#startBtn'); await pause(400); tap('#main'); });
+    assert.deepEqual([...new Set(bad)], []);
+  });
+  T.at(-1)[2] = { w, h, seed: rich(), calm: 1 };
+}
+
+const only = process.argv[2], cam = join(tmpdir(), 'sport-camera.y4m');
+cameraFile(cam, '3017620422003');
+const b = await launch({ camera: cam }); let ko = 0;
+const sc = bench(); console.log(sc.wrong + sc.ghosts ? '✗' : '✓', 'lecteur de codes-barres :', sc.out.map(x => x.join(' ')).join(' %, '), '%, codes inventés :', sc.wrong + sc.ghosts); if (sc.wrong + sc.ghosts) ko++;
+const play = async t => {
+  const [n, f, o = {}] = t; if (only && !n.includes(only)) return;
+  let p;
+  try { p = await b.page({ off, ...o }); await f(p, b); assert.deepEqual(p.errors, []); console.log('✓', n); }
+  catch (e) { ko++; console.log('✗', n, '\n    ', String(e.message).slice(0, 2500).replace(/\n/g, '\n     ')); }
+  finally { if (p) await p.close().catch(() => {}); }
+};
+const solo = T.filter(t => /hors ligne/.test(t[0])), rest = T.filter(t => !solo.includes(t)); // couper le serveur gênerait les autres
+await Promise.all([0, 1, 2, 3].map(async () => { for (let t; (t = rest.shift());) await play(t); }));
+for (const t of solo) await play(t);
+await b.close(); rmSync(cam, { force: true });
+console.log(ko ? `\n${ko} échec(s)` : '\nTout passe'); process.exit(ko ? 1 : 0);

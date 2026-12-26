@@ -6,122 +6,2379 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Sport">
-<meta name="theme-color" content="#0d0f13">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0d11">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Mes Programmes</title>
+<title>Sport</title>
 <style>
+  /* Une seule teinte vive par écran : l'action principale. Le reste vit sur 4 niveaux de gris-bleu.
+     Rayons concentriques : panneau 24, marge 8, éléments internes 16. Grille de 4. */
   :root {
-    --bg: #0d0f13;
-    --surface: #161a22;
-    --card: #1d2230;
-    --border: #2a3045;
-    --cali: #e8ff47;
-    --barre: #47c8ff;
-    --text: #e8eaf0;
-    --muted: #6b7591;
+    color-scheme: dark;
+    --bg: #0b0d11; --s1: #14171d; --s2: #1f232b; --s3: #2c313b;
+    --edge: rgba(255,255,255,0.07); --line: rgba(255,255,255,0.08);
+    --ink: #f5f7fa; --ink2: #a3abb9; --ink3: #7d8595;
+    --accent: #47c8ff; --on-accent: #03202e;
+    --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   }
+  @media (color-gamut: p3) { :root { --accent: color(display-p3 0.40 0.77 1); } }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; }
+  html { background: var(--bg); }
   body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
-    min-height: 100dvh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-    -webkit-user-select: none; user-select: none;
-    overscroll-behavior: none;
+    background: var(--bg); color: var(--ink); overflow-x: hidden;
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, Inter, 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+    -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 460px; width: 100%; margin: 0 auto; }
+  body.lock { overflow: hidden; }
+  ul, ol { list-style: none; }
+  .num { font-variant-numeric: tabular-nums; }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-  header { text-align: center; margin-bottom: 34px; }
-  .logo { width: 76px; height: 76px; border-radius: 20px; margin: 0 auto 16px; display: block; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-  h1 { font-weight: 900; font-size: 30px; letter-spacing: 2px; line-height: 1; }
-  h1 span { color: var(--barre); }
-  .subtitle { margin-top: 10px; color: var(--muted); font-size: 13px; letter-spacing: 0.5px; }
+  /* Pression : visible dès le contact, relâchement en douceur */
+  button, a { font: inherit; color: inherit; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  button { background: none; border: 0; cursor: pointer; }
+  .tap { transition: transform 0.28s var(--ease), background-color 0.2s, opacity 0.2s; }
+  .tap:active { transform: scale(0.95); transition-duration: 0.06s; }
+  .round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--s1); box-shadow: inset 0 0 0 1px var(--edge); color: var(--ink); }
+  .round:active { background: var(--s3); }
 
-  .menu { display: flex; flex-direction: column; gap: 14px; }
-  .prog-btn {
-    display: flex; align-items: center; gap: 16px;
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 20px; padding: 20px 18px;
-    text-decoration: none; color: var(--text);
-    transition: transform 0.12s ease, border-color 0.2s, background 0.2s;
-    position: relative;
+  .wrap { max-width: 600px; margin: 0 auto; padding: calc(var(--st) + 12px) 20px calc(var(--sb) + 120px); }
+  .top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  .top span { font-size: 15px; font-weight: 500; color: var(--ink2); }
+
+  /* Sélecteur de jour : le curseur glisse, les libellés ne bougent pas */
+  .days { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); height: 52px; padding: 4px; margin: 20px 0 32px; background: var(--s1); border-radius: 18px; box-shadow: inset 0 0 0 1px var(--edge); }
+  .thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 14px; background: var(--s3); transition: transform 0.36s var(--ease); }
+  .days button { position: relative; margin-block: -4px; font-size: 15px; font-weight: 600; color: var(--ink2); transition: color 0.2s; }
+  .days button:active { color: var(--ink); }
+  .days button[aria-pressed="true"] { color: var(--ink); }
+  .days .ok { position: absolute; right: 10px; top: 13px; width: 11px; height: 11px; stroke-width: 4; color: var(--accent); }
+
+  h1, h2 { font-weight: 700; line-height: 1.12; letter-spacing: -0.022em; text-wrap: balance; }
+  h1 { font-size: 32px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 28px; font-size: 15px; color: var(--ink2); }
+  .facts span { display: inline-flex; align-items: center; gap: 7px; }
+  .facts .i { width: 17px; height: 17px; }
+
+  .group { background: var(--s1); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; }
+  .group > li { position: relative; }
+  .group > li + li::before { content: ''; position: absolute; top: 0; left: 52px; right: 0; height: 1px; background: var(--line); }
+  .line { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 0 16px; width: 100%; min-height: 72px; padding: 14px 16px; text-align: left; }
+  .line > :first-child { text-align: center; font-size: 15px; font-weight: 600; color: var(--ink3); }
+  .line b { display: block; font-weight: 600; line-height: 1.28; letter-spacing: -0.006em; text-wrap: pretty; }
+  .line small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--ink2); }
+  .line .r { text-align: right; white-space: nowrap; }
+  .line small:empty { display: none; }
+  button.line { transition: background-color 0.25s; }
+  button.line:active { background: var(--s2); transition-duration: 0s; }
+  .fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.36s var(--ease), visibility 0s 0.36s; }
+  .fold > div { overflow: hidden; min-height: 0; }
+  .fold > div > div { padding: 4px 16px 20px; }
+  .open > .fold { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+
+  /* Consignes : 3 repères fixes, repérables d'un coup d'œil */
+  .how { display: grid; gap: 18px; }
+  .how li { display: grid; grid-template-columns: 20px 1fr; gap: 0 16px; }
+  .how .i { margin-top: 1px; color: var(--ink3); }
+  .how b { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .how p { color: var(--ink2); text-wrap: pretty; }
+
+  .weight { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; }
+  .weight > button { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--s2); touch-action: none; }
+  .weight > button:active { background: var(--s3); }
+  .weight label { text-align: center; cursor: text; min-width: 0; }
+  .weight .v { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+  .weight .v span { font-size: 18px; font-weight: 600; letter-spacing: 0; color: var(--ink2); }
+  .weight input { width: 1ch; box-sizing: content-box; border: 0; border-radius: 8px; padding: 0 1px; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: center; caret-color: var(--accent); }
+  .weight input:focus { outline: 0; box-shadow: 0 3px 0 -1px var(--accent); }
+  .weight input::placeholder { color: var(--ink3); opacity: 1; }
+  .weight small { display: block; margin-top: 2px; font-size: 14px; color: var(--ink2); }
+  .fold .weight { margin-top: 24px; }
+
+  /* Barre d'action : flotte au-dessus du contenu, qui s'efface dessous */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 36px 20px calc(var(--sb) + 16px); background: linear-gradient(to top, var(--bg) 68%, rgba(11,13,17,0)); pointer-events: none; }
+  .live[data-phase="rest"] .dock, .live[data-phase="hold"] .dock { background: linear-gradient(to top, var(--bg) 82%, rgba(11,13,17,0)); }
+  .dock > div { max-width: 560px; margin: 0 auto; pointer-events: auto; }
+  .main { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 60px; border-radius: 20px; overflow: hidden; background: var(--accent); color: var(--on-accent); font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+  .main:active { opacity: 0.86; transform: scale(0.975); }
+
+  /* ── Séance ── */
+  .live { position: fixed; inset: 0; z-index: 20; background: var(--bg); transform: translateY(100%); visibility: hidden; transition: transform 0.32s var(--ease), visibility 0s 0.32s; }
+  .live.on { transform: none; visibility: visible; transition: transform 0.42s var(--ease); }
+  .bar { position: absolute; z-index: 2; top: 0; left: 0; right: 0; padding: calc(var(--st) + 12px) 20px 12px; background: var(--bg); }
+  .bar > div { display: grid; grid-template-columns: 44px 1fr 52px; align-items: center; gap: 16px; max-width: 560px; margin: 0 auto; }
+  .bar > div > .num { font-size: 15px; font-weight: 600; text-align: right; color: var(--ink2); }
+  .pos { margin-bottom: 7px; font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--ink2); }
+  .segs { display: flex; gap: 4px; }
+  .segs i { flex: 1; height: 5px; border-radius: 5px; background: var(--s3); overflow: hidden; }
+  .segs i::after { content: ''; display: block; height: 100%; border-radius: 5px; background: var(--ink); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform 0.5s var(--ease); }
+  .page { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; padding: calc(var(--st) + 84px) 20px calc(var(--sb) + 164px); }
+  .page { scrollbar-width: none; }
+  .page::-webkit-scrollbar { display: none; }
+  .page > div { max-width: 560px; margin: 0 auto; }
+  .page h2 { font-size: 28px; }
+  .sub { margin-top: 6px; color: var(--ink2); }
+  .work { margin: 24px 0 28px; padding: 8px; background: var(--s1); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--edge); }
+  .work .weight { padding: 12px 8px 20px; }
+  .sets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  @media (max-width: 359px) { .sets li { padding-inline: 10px !important; } .sets b { font-size: 15px !important; } .status { font-size: 14px !important; } }
+  .sets li { position: relative; padding: 10px 14px 11px; border-radius: 16px; color: var(--ink2); transition: background-color 0.3s, color 0.3s; }
+  .sets span { display: block; font-size: 13px; font-weight: 500; line-height: 1.4; }
+  .sets b { display: block; font-size: 16px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; }
+  .sets .i { position: absolute; top: 12px; right: 12px; width: 15px; height: 15px; stroke-width: 3; opacity: 0; transform: scale(0.4); transition: opacity 0.2s, transform 0.36s cubic-bezier(0.34, 1.5, 0.64, 1); }
+  .sets .done { background: var(--s2); }
+  .sets .done .i { opacity: 1; transform: none; color: var(--ink); }
+  .sets .now { background: var(--ink); color: #0b0d11; }
+  .swap { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 0 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .swap .i { color: var(--ink3); align-self: start; margin-top: 1px; }
+  .swap b { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .swap p { color: var(--ink2); line-height: 1.4; }
+  .pill { min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--s2); font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .pill:active { background: var(--s3); }
+
+  /* Le bouton principal devient le chrono de repos : même place, même taille */
+  .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 0; opacity: 0; visibility: hidden; font-size: 15px; font-weight: 500; color: var(--ink2); transition: height 0.36s var(--ease), opacity 0.2s, visibility 0s 0.2s; }
+  .status p { white-space: nowrap; }
+  .status button { min-height: 44px; margin-right: -8px; padding: 0 8px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .acts { display: flex; }
+  .acts .more { flex: none; width: 0; height: 60px; margin-right: 0; border-radius: 20px; background: var(--s2); font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; opacity: 0; visibility: hidden; transition: width 0.36s var(--ease), margin 0.36s var(--ease), opacity 0.2s, transform 0.28s var(--ease), visibility 0s 0.36s; }
+  .acts .more:active { background: var(--s3); }
+  .fill { position: absolute; inset: 0; background: var(--accent); opacity: 0; transform-origin: left; }
+  .main > * { position: relative; }
+  .main > .fill { position: absolute; }
+  .main .time { display: none; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .live[data-phase="rest"] .status, .live[data-phase="hold"] .status { height: 48px; opacity: 1; visibility: visible; transition-delay: 0s; }
+  .live[data-phase="rest"] .more { width: 76px; margin-right: 8px; opacity: 1; visibility: visible; transition-delay: 0s; }
+  .live[data-phase="rest"] .main, .live[data-phase="hold"] .main { justify-content: space-between; padding: 0 22px; background: var(--s2); color: var(--ink); }
+  .live[data-phase="rest"] .fill { opacity: 0.3; transition: transform 0.25s linear; }
+  .live[data-phase="hold"] .fill { opacity: 0.55; transition: transform 0.25s linear; }
+  .live[data-phase="rest"] .main .time, .live[data-phase="hold"] .main .time { display: block; }
+  .live[data-phase="rest"] .main .i, .live[data-phase="hold"] .main .i { display: none; }
+  .live[data-phase="end"] .bar { display: none; }
+  .live[data-phase="end"] .page { padding-top: calc(var(--st) + 48px); }
+
+  .sheet { position: fixed; inset: auto 0 0; width: 100%; max-width: 600px; margin: 0 auto; padding: 28px 20px calc(var(--sb) + 16px); border: 0; border-radius: 28px 28px 0 0; background: var(--s1); box-shadow: inset 0 1px 0 var(--edge); color: var(--ink); }
+  .sheet[open] { animation: rise 0.36s var(--ease); }
+  .sheet::backdrop { background: rgba(0,0,0,0.6); animation: veil 0.24s ease-out; }
+  @keyframes rise { from { transform: translateY(100%); } }
+  @keyframes veil { from { opacity: 0; } }
+  .sheet:focus { outline: 0; }
+  .sheet h2 { font-size: 22px; }
+  .sheet p { margin: 8px 0 24px; color: var(--ink2); text-wrap: pretty; }
+  .alt { display: block; width: 100%; height: 56px; margin-top: 8px; border-radius: 20px; background: var(--s2); font-size: 17px; font-weight: 600; }
+  .alt:active { background: var(--s3); }
+  .alt.drop { background: none; color: var(--ink2); }
+
+  .big { margin-top: 6px; font-size: 48px; font-weight: 700; line-height: 1.1; letter-spacing: -0.035em; }
+  .tip { margin: 32px 0 12px; font-size: 15px; color: var(--ink2); text-wrap: pretty; }
+  .recap .line { display: flex; gap: 14px; }
+  .recap .line > :first-child { flex: 1; min-width: 0; text-align: left; font-size: 16px; font-weight: 400; color: var(--ink); }
+  .recap > li + li::before { left: 16px; }
+  .recap .pill { min-width: 88px; padding: 0 12px; }
+  .recap .pill:disabled { background: none; color: var(--accent); }
+  .up { color: var(--accent) !important; }
+
+  /* ── Onglets ── */
+  .shade { position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--sb) + 112px); background: linear-gradient(to top, var(--bg) 30%, rgba(11,13,17,0)); pointer-events: none; }
+  .tabs { position: fixed; z-index: 10; left: 20px; right: 20px; bottom: calc(var(--sb) * 0.6 + 12px); max-width: 440px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); height: 64px; padding: 4px; border-radius: 32px; background: rgba(34,39,48,0.72); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); box-shadow: inset 0 0 0 1px var(--edge), inset 0 1px 0 rgba(255,255,255,0.08), 0 12px 32px rgba(0,0,0,0.45); }
+  .tabs .thumb { width: calc((100% - 8px) / 4); border-radius: 28px; background: rgba(255,255,255,0.1); }
+  .tabs button { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--ink2); transition: color 0.2s, transform 0.28s var(--ease); }
+  .tabs button:active { transform: scale(0.93); transition-duration: 0.06s; }
+  .tabs .i { width: 22px; height: 22px; }
+  .tabs [aria-current] { color: var(--ink); }
+  .tabs [aria-current] .i { color: var(--accent); }
+  .go { margin-bottom: 24px; }
+  #day { touch-action: pan-y; }
+  .days.d3 { grid-template-columns: repeat(3, 1fr); height: 44px; margin: 16px 0 0; border-radius: 16px; background: var(--s2); }
+  .days.d3 .thumb { width: calc((100% - 8px) / 3); border-radius: 12px; }
+  .days.d3 button { font-size: 14px; }
+
+  .panel { padding: 20px; background: var(--s1); border-radius: 24px; box-shadow: inset 0 0 0 1px var(--edge); }
+  .panel + .panel { margin-top: 16px; }
+  .panel h2, .sec { font-size: 20px; line-height: 1.25; }
+  .panel > .segs { margin: 14px 0 12px; }
+  .note { font-size: 15px; color: var(--ink2); text-wrap: pretty; }
+  .sec { margin: 36px 0 0; }
+  .sec + .days { margin: 16px 0; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .link { min-height: 44px; margin: -11px -8px -11px 0; padding: 0 8px; font-size: 15px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+  .link:active { color: var(--ink); }
+  h1.tabT { margin: 24px 0; }
+
+  /* Calendrier */
+  .cal { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .cal .head b { font-weight: 600; }
+  .cal .head b::first-letter { text-transform: uppercase; }
+  .cal .round { background: none; box-shadow: none; }
+  .cal .round:disabled { opacity: 0.25; cursor: default; }
+  .grid7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; }
+  .grid7 > * { display: grid; place-items: center; width: 40px; max-width: 100%; height: 44px; font-size: 15px; color: var(--ink2); }
+  .grid7 > .wd { height: 28px; font-size: 13px; color: var(--ink3); }
+  .grid7 i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-style: normal; }
+  .grid7 .today i { box-shadow: inset 0 0 0 1.5px var(--ink3); color: var(--ink); }
+  .grid7 button i { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+  .grid7 .today button i, .grid7 button.today i { box-shadow: 0 0 0 2px var(--s1), 0 0 0 3.5px var(--ink3); color: var(--on-accent); }
+
+  /* Courbes : le chiffre lu s'affiche au-dessus, jamais sous le doigt */
+  .spark { display: block; width: 64px; height: 28px; overflow: visible; fill: none; stroke: var(--ink3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .spark circle { fill: var(--accent); stroke: none; }
+  .chart { position: relative; }
+  .read { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 15px; color: var(--ink2); }
+  .read b { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+  .chart svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
+  .chart .gl { stroke: var(--line); stroke-width: 1; }
+  .chart text { fill: var(--ink3); font-size: 13px; font-weight: 500; }
+  .chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: draw 0.9s var(--ease) backwards; }
+  .chart .ar { animation: veil 0.9s 0.2s ease-out backwards; }
+  .chart .raw { fill: var(--ink3); }
+  .chart .cx { stroke: var(--ink2); stroke-width: 1; opacity: 0; }
+  .chart .dot { fill: var(--accent); stroke: var(--s1); stroke-width: 2; animation: veil 0.3s 0.6s ease-out backwards; }
+  .chart.on .cx { opacity: 1; }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 14px; color: var(--ink2); }
+  .key span { display: inline-flex; align-items: center; gap: 7px; }
+  .key i { width: 14px; height: 2px; border-radius: 2px; background: var(--accent); }
+  .key i.p { width: 6px; height: 6px; border-radius: 50%; background: var(--ink3); }
+  .hist { margin-top: 16px; }
+  .hist li { display: grid; grid-template-columns: 1fr auto 68px; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; color: var(--ink2); }
+  .hist b { text-align: right; font-weight: 600; color: var(--ink); }
+
+  /* Eau : le panneau est la jauge */
+  .water { position: relative; overflow: hidden; isolation: isolate; }
+  .lvl { position: absolute; z-index: -1; inset: 0; color: rgba(71,200,255,0.17); background: currentColor; transform: translateY(100%); transition: transform 0.9s var(--ease); }
+  .lvl svg { position: absolute; left: 0; bottom: 100%; width: 200%; height: 12px; margin-bottom: -0.5px; fill: currentColor; }
+  .lvl.mv svg { animation: wave 1.4s linear; }
+  @keyframes wave { to { transform: translateX(-50%); } }
+  .amount { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 20px; }
+  .amount b { font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+  .amount span { font-size: 17px; font-weight: 500; color: var(--ink2); }
+  .pour { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; }
+  .pour .main, .pour .alt { height: 56px; margin: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .pour .sq { display: grid; place-items: center; border-radius: 18px; background: var(--s2); }
+  .pour .sq:active { background: var(--s3); }
+  .pour .sq:disabled { opacity: 0.4; }
+  .bars { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); height: 132px; margin-top: 8px; }
+  .bars button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; height: 100%; font-size: 13px; font-weight: 500; color: var(--ink3); }
+  .bars i { width: 22px; border-radius: 4px 4px 0 0; background: var(--accent); transform-origin: bottom; animation: grow 0.6s var(--ease) backwards; transition: height 0.5s var(--ease), opacity 0.2s; }
+  .bars .low i { opacity: 0.45; }
+  .bars [aria-pressed="true"] { color: var(--ink); }
+  .bars [aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--s1), 0 0 0 3.5px var(--ink); }
+  @keyframes grow { from { transform: scaleY(0); } }
+  .aim { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--ink3); pointer-events: none; }
+
+  /* Reps : comptées au prévu, corrigées en un tap pendant le repos */
+  .mini { display: grid; grid-template-columns: 44px minmax(80px, auto) 44px; align-items: center; text-align: center; }
+  .mini button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--s3); }
+  .mini button:active { background: #3a414d; }
+  .mini b { font-size: 17px; font-weight: 650; white-space: nowrap; }
+  .reps { display: flex; align-items: center; justify-content: space-between; height: 0; margin: 0; padding: 0 6px 0 16px; border-radius: 20px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--edge); overflow: hidden; opacity: 0; visibility: hidden; transition: height 0.36s var(--ease), margin 0.36s var(--ease), opacity 0.2s, visibility 0s 0.2s; font-size: 15px; font-weight: 600; }
+  .live[data-phase="rest"] .reps:not(:empty) { height: 56px; margin: 4px 0 8px; opacity: 1; visibility: visible; transition-delay: 0s; }
+  .live[data-phase="rest"] .page { padding-bottom: calc(var(--sb) + 232px); }
+  .prev { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; padding: 0 8px 16px; font-size: 14px; color: var(--ink2); text-align: center; }
+  .prev .pill { font-size: 14px; }
+  .work > .prev:first-child { padding-top: 10px; }
+
+  .toast { position: fixed; z-index: 40; top: calc(var(--st) + 8px); left: 0; right: 0; width: max-content; max-width: calc(100% - 32px); margin: 0 auto; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 22px 0 18px; border-radius: 26px; background: var(--ink); color: #0b0d11; font-weight: 650; box-shadow: 0 12px 32px rgba(0,0,0,0.5); transform: translateY(-140px); visibility: hidden; transition: transform 0.5s var(--ease), visibility 0s 0.5s; }
+  .toast.on { transform: none; visibility: visible; transition-delay: 0s; }
+  .bit { position: fixed; z-index: 60; width: 6px; height: 12px; border-radius: 3px; pointer-events: none; }
+  .rec { display: flex; align-items: center; gap: 16px; margin-top: 24px; padding: 16px 20px; }
+  .rec > .i { width: 28px; height: 28px; color: var(--accent); }
+  .rec b { display: block; font-weight: 650; }
+  .rec small { display: block; font-size: 15px; line-height: 1.4; color: var(--ink2); }
+  .recap .fix { flex: 1; min-width: 0; text-align: left; }
+  .recap .fix:active { opacity: 0.6; }
+  .recap .fix .i { display: inline-block; width: 13px; height: 13px; margin-left: 7px; vertical-align: -1px; color: var(--ink3); }
+
+  .sheet { bottom: var(--kb, 0px); max-height: calc(100% - var(--st) - 40px); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; }
+  .sheet::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 5px; background: var(--s3); }
+  .sheet .weight { margin: 24px 0; }
+  .rows { margin: 12px 0 20px; }
+  .rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-top: 1px solid var(--line); }
+  .rows li:first-child { border: 0; }
+  .rows b { font-weight: 600; line-height: 1.3; }
+  .rows small { display: block; font-size: 14px; color: var(--ink2); }
+  .rows .t { font-size: 15px; color: var(--ink2); }
+
+  /* ── Repas ── */
+  .daynav { margin: 24px 0; }
+  .daynav > div { display: flex; align-items: center; margin-right: -10px; }
+  .daynav b { min-width: 88px; text-align: center; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .daynav .round { background: none; box-shadow: none; }
+  .daynav .round:disabled { opacity: 0.25; cursor: default; }
+  .gauge { height: 8px; border-radius: 8px; background: var(--s3); overflow: hidden; }
+  .gauge i { display: block; height: 100%; border-radius: 8px; background: var(--ink); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform 0.7s var(--ease); }
+  .gauge.k i { background: var(--accent); }
+  #fSum .amount { margin: 0 0 14px; flex-wrap: wrap; }
+  #fSum .head { margin-top: 12px; }
+  .mac { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink2); }
+  .mac b { display: block; margin: 1px 0 8px; font-size: 17px; font-weight: 650; color: var(--ink); white-space: nowrap; }
+  .mac b small { font-size: 14px; font-weight: 500; color: var(--ink2); }
+  .mac .gauge { height: 4px; }
+  .mac.four { grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 20px; }
+  .mac.four b { margin-bottom: 0; }
+  .meal { padding: 14px 14px 14px 20px; }
+  .meal h2 { flex: 1; font-size: 18px; }
+  .meal .head > span { font-size: 15px; font-weight: 600; color: var(--ink2); }
+  .meal .round { background: var(--s2); box-shadow: none; }
+  .meal .round:active { background: var(--s3); }
+  .meal .link { margin: 2px 0 -8px -8px; }
+  .meal ul { margin-top: 6px; }
+  .food { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 9px 0; border-top: 1px solid var(--line); text-align: left; }
+  .food:active { opacity: 0.6; }
+  .food > span { flex: 1; min-width: 0; }
+  .food b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+  .food small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.35; color: var(--ink2); }
+  .food em { font-style: normal; font-size: 15px; color: var(--ink2); white-space: nowrap; }
+  .food .i { color: var(--ink3); }
+  .meal .food { padding-right: 6px; }
+  .src { margin: 24px 4px 0; font-size: 14px; color: var(--ink3); }
+  .src a { text-underline-offset: 3px; }
+
+  #add, #rec { z-index: 15; }
+  #add .bar b, #rec .bar b { font-size: 17px; font-weight: 650; text-align: center; }
+  #add .bar .find { display: flex; gap: 10px; height: 52px; margin-top: 12px; padding: 0 16px; border-radius: 18px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--edge); }
+  .find .i { color: var(--ink3); }
+  .find input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; caret-color: var(--accent); -webkit-appearance: none; appearance: none; }
+  .find input:focus { outline: 0; }
+  .find:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
+  .find input::placeholder { color: var(--ink3); opacity: 1; }
+  .find input::-webkit-search-cancel-button { display: none; }
+  #add .page { padding-top: calc(var(--st) + 140px); padding-bottom: calc(var(--sb) + 40px); }
+  .lab { margin: 20px 0 6px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+  .lab:first-child { margin-top: 8px; }
+  .lab + .food { border-top: 0; }
+  .wait { display: flex; align-items: center; gap: 10px; padding: 12px 0; font-size: 15px; color: var(--ink2); }
+  .wait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--s3); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #fRes > .alt { margin-top: 20px; }
+
+  .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -8px 0 24px; }
+  .star.on .i { fill: var(--accent); color: var(--accent); }
+  .sheet .round { background: var(--s2); box-shadow: none; }
+  .sheet .head { align-items: flex-start; }
+  .sheet .head h2 { padding-top: 8px; overflow-wrap: anywhere; }
+  .fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 24px; }
+  .fields .w { grid-column: 1 / -1; }
+  .fields span { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 500; color: var(--ink2); }
+  .fields input { width: 100%; height: 52px; padding: 0 14px; border: 0; border-radius: 16px; background: var(--s2); color: var(--ink); font: inherit; font-size: 17px; caret-color: var(--accent); }
+  .fields input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  .fields input::placeholder { color: var(--ink3); opacity: 1; }
+  .days.d3.modes { margin: 0 0 20px; }
+  #add .days.d3, .modes { background: var(--s1); }
+  .rform .fields { grid-template-columns: 1fr 1fr; margin: 0; }
+  .rform h2.sec { margin-bottom: 4px; font-size: 20px; }
+  .rform .food:last-of-type { border-bottom: 1px solid var(--line); }
+  .rform .alt { margin-top: 16px; }
+  .rform .panel { margin-bottom: 24px; }
+  .rform .panel .mac { margin-top: 0; padding-top: 0; border-top: 0; margin-bottom: 0; }
+  .rform .fields input { background: var(--s1); box-shadow: inset 0 0 0 1px var(--edge); }
+  @media (max-width: 359px) {
+    .mac { gap: 10px; font-size: 13px; }
+    .mac:not(.four) b small { display: block; font-size: 13px; }
+    .mac.four { gap: 6px; font-size: 12px; }
+    .mac.four b { font-size: 15px; }
+    .rform .panel { padding-inline: 12px; }
   }
-  .prog-btn:active { transform: scale(0.975); }
-  .prog-icon { width: 58px; height: 58px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 30px; flex-shrink: 0; }
-  .prog-text { flex: 1; min-width: 0; }
-  .prog-name { font-size: 19px; font-weight: 800; letter-spacing: 0.3px; line-height: 1.1; }
-  .prog-meta { font-size: 12px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
-  .prog-arrow { font-size: 22px; color: var(--muted); flex-shrink: 0; }
 
-  .cali-btn { }
-  .cali-btn:hover { border-color: var(--cali); }
-  .cali-btn .prog-icon { background: #1a2800; color: var(--cali); }
-  .cali-btn .prog-name { color: var(--cali); }
+  /* ── Aujourd'hui ── */
+  .hi { margin: 12px 0 24px; }
+  .hi h1 { font-size: 28px; }
+  .hi h1::first-letter { text-transform: uppercase; }
+  .panel .facts { margin: 10px 0 20px; }
+  .panel > .main, .panel > .alt { margin-top: 20px; }
+  .panel > .facts + .main { margin-top: 0; }
+  #tS h2 { margin-top: 4px; font-size: 24px; }
+  #tS .segs { margin: 20px 0 0; }
+  .okline { display: flex; align-items: center; gap: 12px; }
+  .okline > .i { flex: none; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: var(--accent); color: var(--on-accent); stroke-width: 4; }
+  .okline > div { flex: 1; min-width: 0; }
+  .okline b { display: block; font-weight: 650; line-height: 1.3; }
+  .okline small { display: block; font-size: 15px; color: var(--ink2); }
+  .okline + .nextup { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .tile { display: block; width: 100%; text-align: left; }
+  .tile .amount { margin: 8px 0 14px; }
+  .panel .amount b { font-size: 36px; }
+  #tab0 .pour { grid-template-columns: 56px 1fr 1fr; }
+  #tab0 .pour .alt { background: rgba(255,255,255,0.09); }
+  #tab0 .pour .alt:active { background: rgba(255,255,255,0.16); }
+  #tab0 .pour .sq { background: rgba(255,255,255,0.09); }
+  .remind { display: flex; align-items: center; gap: 16px; }
+  .remind p { flex: 1; font-size: 15px; color: var(--ink2); text-wrap: pretty; }
+  .prog { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 17px; font-weight: 650; }
+  .prog .i { width: 18px; height: 18px; color: var(--ink3); }
+  .prog:active { opacity: 0.6; }
+  .days.d2 { grid-template-columns: 1fr 1fr; height: 44px; border-radius: 16px; }
+  .days.d2 .thumb { width: calc((100% - 8px) / 2); border-radius: 12px; }
+  #views { margin: 0 0 24px; }
+  .cool { margin-top: 16px; }
+  .band { display: inline-block; flex: none; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px rgba(255,255,255,0.45); vertical-align: 0; }
+  .band + .band { margin-left: -9px; }
+  .weight small .band { margin-left: 2px; }
+  .sets { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+  .how.steps b { font-size: 16px; }
+  .how.steps .num { font-size: 15px; font-weight: 600; color: var(--ink3); text-align: center; }
 
-  .barre-btn:hover { border-color: var(--barre); }
-  .barre-btn .prog-icon { background: #001a2a; color: var(--barre); }
-  .barre-btn .prog-name { color: var(--barre); }
+  .opts { margin: 16px 0 8px; }
+  .opts li + li { border-top: 1px solid var(--line); }
+  .opts li > button, .opts li > a, .opts li > label { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 0; color: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+  .opts li > :active { opacity: 0.6; }
+  .opts span { flex: 1; min-width: 0; }
+  .opts b { display: block; font-weight: 600; line-height: 1.3; }
+  .opts small { display: block; font-size: 14px; line-height: 1.35; color: var(--ink2); }
+  .opts .i { color: var(--ink3); }
+  .opts [aria-pressed="true"] .i { color: var(--accent); stroke-width: 3; }
+  .opts [aria-pressed="false"] .i { visibility: hidden; }
+  .opts input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .sheet .days { background: var(--s2); }
+  .sheet .src { margin: 16px 0 0; }
 
-  footer { text-align: center; margin-top: 30px; font-size: 11px; color: var(--muted); line-height: 1.6; }
-  .pill { display: inline-flex; align-items: center; gap: 5px; background: var(--surface); border: 1px solid var(--border); border-radius: 100px; padding: 5px 12px; font-size: 11px; color: var(--muted); }
+  /* ── Scanner ── */
+  .find button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 4px -10px 4px 0; border-radius: 14px; }
+  .find button .i { color: var(--accent); }
+  #scan { z-index: 25; background: #000; }
+  #scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #scan .bar { background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0)); padding-bottom: 40px; }
+  #scan .bar b { font-size: 17px; font-weight: 650; text-align: center; }
+  #scan .round { background: rgba(20,23,29,0.7); }
+  #scan .round[aria-pressed="true"] { background: var(--ink); color: #0b0d11; }
+  .aimbox { position: absolute; left: 24px; right: 24px; top: 38%; height: 170px; max-width: 420px; margin: 0 auto; border-radius: 24px; box-shadow: 0 0 0 200vmax rgba(0,0,0,0.5), inset 0 0 0 2px rgba(255,255,255,0.85); transition: box-shadow 0.2s; }
+  #scan.hit .aimbox { box-shadow: 0 0 0 200vmax rgba(0,0,0,0.5), inset 0 0 0 4px var(--accent); }
+  .scanfoot { position: absolute; left: 20px; right: 20px; bottom: calc(var(--sb) + 20px); max-width: 560px; margin: 0 auto; text-align: center; }
+  .scanfoot p { margin-bottom: 16px; color: #fff; text-wrap: balance; }
+  .scanfoot .alt { background: rgba(44,49,59,0.9); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
+  .two .alt { margin: 0; padding: 0 8px; font-size: 16px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01s !important; transition-delay: 0s !important; animation: none !important; }
+    .tap:active { transform: none !important; opacity: 0.7; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <header>
-    <img src="icon-192.png" alt="" class="logo">
-    <h1>MES <span>PROGRAMMES</span></h1>
-    <p class="subtitle">Choisis ta séance du jour</p>
-  </header>
+<!-- Icônes : Lucide (lucide.dev), licence ISC -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-sets" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></symbol>
+  <symbol id="i-pos" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></symbol>
+  <symbol id="i-body" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-cfg" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M8 7v10M12 7v10M16 7v10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+</svg>
 
-  <nav class="menu">
-    <a class="prog-btn cali-btn" href="index.html">
-      <div class="prog-icon">🤸</div>
-      <div class="prog-text">
-        <div class="prog-name">Callisthénie</div>
-        <div class="prog-meta">4 jours · Sans matériel · ~400 kcal</div>
+<div id="home">
+  <main class="wrap">
+    <section id="tab0">
+      <div class="head hi"><h1 id="tDate"></h1><button type="button" class="round tap" data-act="cfg" aria-label="Réglages"><svg class="i" aria-hidden="true"><use href="#i-cfg"/></svg></button></div>
+      <div class="panel" id="tS"></div>
+      <div class="panel" id="tF"></div>
+      <div class="panel water">
+        <div class="lvl" id="lvl"><svg viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12V6Q12.5 0 25 6T50 6T75 6T100 6T125 6T150 6T175 6T200 6V12Z"/></svg></div>
+        <div class="head"><h2>Eau</h2><button type="button" class="link" data-act="goal">Changer l'objectif</button></div>
+        <p class="amount num" aria-live="polite"><b id="wNow"></b><span id="wGoal"></span></p>
+        <div class="pour"><button type="button" class="sq tap" id="wLess" data-pour="-25" aria-label="Enlever 25 centilitres"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" class="alt tap num" data-pour="25">+25 cl</button><button type="button" class="alt tap num" data-pour="50">+50 cl</button></div>
       </div>
-      <div class="prog-arrow">›</div>
-    </a>
-
-    <a class="prog-btn barre-btn" href="barre.html">
-      <div class="prog-icon">🏋️</div>
-      <div class="prog-text">
-        <div class="prog-name">Barre SmartWorkout</div>
-        <div class="prog-meta">4 jours · Élastiques + barre · ~500 kcal</div>
+      <div class="panel" id="tW"></div>
+      <div class="panel remind" id="tB" hidden><p>Tes données ne sont que sur ce téléphone. Garde une copie.</p><button type="button" class="pill tap" data-act="backup">Sauvegarder</button></div>
+    </section>
+    <section id="tab1" hidden>
+      <div class="top"><button type="button" class="prog" data-act="prog"><span id="progName"></span><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></button><span class="num" id="weekNo"></span></div>
+      <div class="days" id="days" role="group" aria-label="Jour"><i class="thumb" id="thumb"></i></div>
+      <div id="day">
+        <h1 id="dayTitle"></h1>
+        <div id="facts"></div>
+        <button class="main go tap" id="startBtn" type="button"></button>
+        <ol class="group" id="list"></ol>
+        <p class="note cool" id="cool"></p>
       </div>
-      <div class="prog-arrow">›</div>
-    </a>
-  </nav>
-
-  <footer>
-    <span class="pill">💪 Callisthénie &amp; Barre · à la maison</span>
-  </footer>
-
+    </section>
+    <section id="tab2" hidden>
+      <div class="head daynav"><h1>Repas</h1><div><button type="button" class="round tap" data-fday="-1" aria-label="Jour précédent"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><b class="num" id="fDay" aria-live="polite"></b><button type="button" class="round tap" id="fNext" data-fday="1" aria-label="Jour suivant"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
+      <div id="fBody">
+        <div class="panel" id="fSum"></div>
+        <div id="meals" style="margin-top:16px"></div>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h2>7 derniers jours</h2>
+        <p class="read num" id="fbR" style="margin:12px 0 0"></p>
+        <div class="bars" id="fb"></div>
+        <p class="note num" id="fbK" style="margin-top:12px"></p>
+      </div>
+      <p class="src">Valeurs : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">table Ciqual de l'Anses</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a>. Les poids des portions sont des moyennes.</p>
+    </section>
+    <section id="tab3" hidden>
+      <h1 class="tabT">Progrès</h1>
+      <div class="days d2" id="views" role="group" aria-label="Voir"><i class="thumb"></i><button type="button" data-view="0">Séances</button><button type="button" data-view="1">Corps</button></div>
+      <div id="vw0">
+      <div class="panel">
+        <h2 class="num" id="regT"></h2>
+        <div class="segs" id="regS" aria-hidden="true"></div>
+        <p class="note num" id="regN"></p>
+        <div class="cal">
+          <div class="head"><button type="button" class="round tap" id="calP" data-month="-1" aria-label="Mois précédent"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><b class="num" id="calT" aria-live="polite"></b><button type="button" class="round tap" id="calN" data-month="1" aria-label="Mois suivant"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div>
+          <div class="grid7 num" id="calG"></div>
+        </div>
+      </div>
+      <h2 class="sec">Tes exos</h2>
+      <div class="days" id="days2" role="group" aria-label="Jour"><i class="thumb"></i></div>
+      <ol class="group" id="exos"></ol>
+      </div>
+      <div id="vw1" hidden>
+      <div class="panel">
+        <h2>Eau, 7 derniers jours</h2>
+        <p class="read num" id="wbR" style="margin:12px 0 0"></p>
+        <div class="bars" id="wb"></div>
+        <p class="note num" id="wbK" style="margin-top:12px"></p>
+      </div>
+      <div class="panel">
+        <div class="head"><h2>Poids</h2></div>
+        <div id="bwEmpty"><p class="note" style="margin:8px 0 20px">Pèse-toi une ou deux fois par semaine, la tendance compte plus que le chiffre du jour.</p></div>
+        <div id="bwFull"><p class="note num" id="bwN" style="margin:4px 0 16px"></p><div class="chart" id="bwC"></div>
+          <p class="key" id="bwKey"><span><i class="p"></i>Pesées</span><span><i></i>Moyenne sur 7 jours</span></p>
+          <div class="days d3" id="ranges" role="group" aria-label="Période"><i class="thumb"></i><button type="button" data-range="0">1 mois</button><button type="button" data-range="1">3 mois</button><button type="button" data-range="2">1 an</button></div></div>
+        <button type="button" class="alt tap" data-act="bw" style="margin-top:20px">Noter mon poids</button>
+      </div>
+      </div>
+    </section>
+  </main>
+  <div class="shade"></div>
+  <nav class="tabs" aria-label="Sections"><i class="thumb" id="tabThumb"></i><button type="button" data-tab="0"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Aujourd'hui</button><button type="button" data-tab="1"><svg class="i" aria-hidden="true"><use href="#i-dumbbell"/></svg>Séance</button><button type="button" data-tab="2"><svg class="i" aria-hidden="true"><use href="#i-food"/></svg>Repas</button><button type="button" data-tab="3"><svg class="i" aria-hidden="true"><use href="#i-trend"/></svg>Progrès</button></nav>
 </div>
 
+<div class="live" id="add" role="dialog" aria-modal="true" aria-labelledby="addT" inert>
+  <div class="bar"><div><button type="button" class="round tap" data-act="addX" aria-label="Fermer"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button><b id="addT"></b></div>
+    <div class="find"><svg class="i" aria-hidden="true"><use href="#i-find"/></svg><input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="60" placeholder="Aliment ou code-barres" aria-label="Chercher un aliment, une marque ou un code-barres"><button type="button" class="tap" data-act="scan" aria-label="Scanner un code-barres"><svg class="i" aria-hidden="true"><use href="#i-scan"/></svg></button></div></div>
+  <div class="page" id="addPage"><div><div class="days d3 modes" id="modes" role="group" aria-label="Où chercher"><i class="thumb"></i><button type="button" data-mode="0">Tout</button><button type="button" data-mode="1">Recettes</button><button type="button" data-mode="2">Mes aliments</button></div><div id="fRes"></div></div></div>
+</div>
+
+<div class="live" id="rec" role="dialog" aria-modal="true" aria-labelledby="recT" inert>
+  <div class="bar"><div><button type="button" class="round tap" data-act="recX" aria-label="Fermer"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button><b id="recT"></b></div></div>
+  <div class="page rform" id="recPage"><div id="recIn"></div></div>
+</div>
+
+<div class="live" id="scan" role="dialog" aria-modal="true" aria-label="Scanner un code-barres" inert>
+  <video id="scanV" playsinline muted></video><div class="aimbox"></div>
+  <div class="bar"><div><button type="button" class="round tap" data-act="scanX" aria-label="Fermer"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button><b>Scanner</b><button type="button" class="round tap" id="torch" data-act="torch" aria-label="Lampe" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg></button></div></div>
+  <div class="scanfoot"><p id="scanP" role="status"></p><button type="button" class="alt tap" data-act="scanType">Taper le numéro</button></div>
+</div>
+
+<div class="toast" id="toast" role="status"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg><span id="toastTxt"></span></div>
+
+<div class="live" id="live" role="dialog" aria-modal="true" aria-label="Séance en cours" data-phase="work" inert>
+  <div class="bar"><div><button type="button" class="round tap" data-act="quit" aria-label="Quitter la séance"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button><div><p class="pos num" id="pos"></p><div class="segs" id="segs" aria-hidden="true"></div></div><span class="num" id="clock"></span></div></div>
+  <div class="page" id="page"><div id="pageIn"></div></div>
+  <div class="dock"><div>
+    <div class="status"><p id="status" aria-live="polite"></p><button type="button" class="tap" id="undo" data-act="undo">Annuler la série</button></div>
+    <div class="reps" id="reps"></div>
+    <div class="acts"><button type="button" class="more tap" data-act="more" aria-label="Ajouter 15 secondes">+15 s</button>
+      <button type="button" class="main tap" id="main"><i class="fill" id="fill"></i><span class="time num" id="left"></span><svg class="i" aria-hidden="true"><use href="#i-check"/></svg><span id="mainTxt"></span></button></div>
+  </div></div>
+</div>
+
+<dialog class="sheet" id="quitBox" tabindex="-1" aria-labelledby="quitT">
+  <h2 id="quitT">Quitter la séance ?</h2>
+  <p>Mets-la en pause pour la reprendre dans les 4 heures. Le chrono continue de tourner.</p>
+  <button type="button" class="main tap" data-act="pause">Mettre en pause</button>
+  <button type="button" class="alt tap" data-act="stay">Continuer la séance</button>
+  <button type="button" class="alt tap drop" data-act="drop">Abandonner</button>
+</dialog>
+
+<dialog class="sheet" id="box" tabindex="-1"><div id="boxIn"></div></dialog>
+<label id="hap" hidden aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+
 <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function() {
-      try {
-        var hadCtrl = !!navigator.serviceWorker.controller;
-        var swReload = false;
-        navigator.serviceWorker.addEventListener('controllerchange', function() {
-          if (swReload || !hadCtrl) return;
-          swReload = true;
-          window.location.reload();
-        });
-        navigator.serviceWorker.register('sw.js').then(function(reg){ if (reg && reg.update) reg.update(); }).catch(function(){});
-      } catch(e) {}
+(function() {
+  'use strict';
+
+  /* ══ PROGRAMME ══
+     id   : clé de sauvegarde. Ne jamais la changer : poids et chronos y sont liés,
+            on peut donc déplacer un exo sans rien perdre.
+     how  : [position, mouvement, erreur à éviter]
+     step : palier de poids · unit : ce que le chiffre représente · hold : secondes à tenir */
+  var REST = 60;
+  var SALLE = [
+    { day: 'Lundi', title: 'Pecs, épaules et triceps', warm: '5 min de rameur ou d\'elliptique, puis 1 série légère du premier exo.', ex: [
+      { id: 'presse-pecs', name: 'Presse à pectoraux', mus: 'Pectoraux, épaules, triceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', alt: 'développé couché avec 2 haltères',
+        how: ['Siège réglé pour avoir les poignées à hauteur de poitrine. Dos contre le dossier, pieds à plat.', 'Pousse devant toi en 1 s, reviens en 2 à 3 s.', 'Verrouiller les coudes en fin de poussée, ou décoller les épaules du dossier.'] },
+      { id: 'ecarte-poulies', name: 'Écarté aux poulies', mus: 'Pectoraux', sets: 3, reps: '12', step: 2.5, unit: 'Par poulie', alt: 'machine à écartés (pec deck) si ton club en a une',
+        how: ['Poulies réglées en haut, une poignée dans chaque main, un pied devant, buste un peu penché.', 'Ramène les mains l\'une vers l\'autre devant toi, serre 1 s, puis rouvre lentement.', 'Plier et tendre les coudes : ils restent légèrement pliés du début à la fin.'] },
+      { id: 'dev-epaules', name: 'Développé épaules machine', mus: 'Épaules, triceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', alt: 'développé assis avec 2 haltères',
+        how: ['Siège réglé pour que les poignées partent à hauteur d\'épaules. Dos collé au dossier.', 'Pousse vers le haut, redescends en 2 à 3 s.', 'Cambrer le bas du dos pour finir la série : dans ce cas, baisse le poids.'] },
+      { id: 'elev-lat', name: 'Élévations latérales', mus: 'Côté des épaules', sets: 3, reps: '12', step: 1, unit: 'Par haltère', alt: 'poulie basse, un bras à la fois',
+        how: ['Debout, un haltère dans chaque main, coudes légèrement pliés.', 'Monte les bras sur les côtés jusqu\'à l\'horizontale, redescends en 2 à 3 s.', 'Prendre de l\'élan avec le buste ou monter les épaules vers les oreilles.'] },
+      { id: 'triceps-poulie', name: 'Triceps à la poulie haute', mus: 'Triceps', sets: 3, reps: '12', step: 2.5, unit: 'À la poulie', alt: 'extension nuque avec un haltère',
+        how: ['Face à la poulie réglée en haut, coudes collés au corps et pliés à angle droit.', 'Tends les bras vers le bas, serre 1 s, remonte lentement jusqu\'à l\'angle droit.', 'Laisser les coudes partir vers l\'avant : seuls les avant-bras bougent.'] },
+      { id: 'triceps-tete', name: 'Extension triceps au-dessus de la tête', mus: 'Triceps, partie longue', sets: 3, reps: '12', step: 2.5, unit: 'À la poulie', alt: 'extension nuque avec un haltère',
+        how: ['Dos à la poulie, corde tenue derrière la nuque, un pied devant.', 'Tends les bras vers l\'avant et le haut, puis reviens lentement derrière la nuque.', 'Écarter les coudes ou creuser le bas du dos.'] }
+    ] },
+    { day: 'Mardi', title: 'Jambes et abdos', warm: '5 min de vélo, puis 1 série légère de presse.', ex: [
+      { id: 'presse-jambes', name: 'Presse à jambes', mus: 'Cuisses, fessiers', sets: 3, reps: '10', step: 10, unit: 'À la machine', alt: 'squat avec un haltère contre la poitrine',
+        how: ['Dos et hanches collés au dossier, pieds au milieu du plateau, à largeur de hanches.', 'Descends jusqu\'à avoir les genoux à angle droit, puis pousse avec les talons.', 'Verrouiller les genoux en haut, ou laisser les hanches se décoller en bas.'] },
+      { id: 'leg-curl', name: 'Leg curl allongé', mus: 'Arrière des cuisses', sets: 3, reps: '12', step: 5, unit: 'À la machine', alt: 'leg curl assis',
+        how: ['À plat ventre, genoux alignés avec l\'axe de la machine, coussin juste au-dessus des talons.', 'Ramène les talons vers les fesses, redescends en 2 à 3 s.', 'Décoller les hanches du banc pour t\'aider.'] },
+      { id: 'leg-ext', name: 'Extension des jambes', mus: 'Avant des cuisses', sets: 3, reps: '12', step: 5, unit: 'À la machine', alt: 'presse à jambes, pieds plus bas',
+        how: ['Dos contre le dossier, genoux alignés avec l\'axe, coussin sur le bas des tibias.', 'Tends les jambes, serre 1 s, redescends lentement.', 'Lancer le poids d\'un coup sec ou le laisser retomber.'] },
+      { id: 'crunch-machine', name: 'Crunch à la machine', mus: 'Abdos', sets: 3, reps: '12', step: 5, unit: 'À la machine', alt: 'crunch sur le banc à abdos',
+        how: ['Dos contre le dossier, mains sur les poignées.', 'Enroule le buste vers les cuisses en soufflant, reviens en 2 à 3 s.', 'Tirer avec les bras : ce sont les abdos qui enroulent.'] },
+      { id: 'releve-jambes', name: 'Relevés de jambes', mus: 'Bas des abdos', sets: 3, reps: '12', alt: 'relevés de genoux à la chaise romaine si ton club en a une',
+        how: ['Allongé sur un tapis, bas du dos plaqué au sol, mains le long du corps.', 'Monte les jambes à la verticale, redescends lentement sans toucher le sol.', 'Creuser le dos en descendant. Si ça arrive, descends moins bas ou plie les genoux.'] },
+      { id: 'hollow', name: 'Hollow hold', mus: 'Abdos, gainage', sets: 3, hold: 25, alt: '',
+        how: ['Allongé sur le dos, bras tendus derrière la tête, bas du dos plaqué au sol.', 'Décolle les épaules et les jambes de quelques centimètres, et tiens en respirant.', 'Laisser le bas du dos se décoller. Trop dur ? Plie les genoux.'] }
+    ] },
+    { day: 'Jeudi', title: 'Dos et biceps', warm: '5 min de rameur, puis 1 série légère de tirage.', ex: [
+      { id: 'tirage-vert', name: 'Tirage vertical', mus: 'Dorsaux, biceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', alt: 'tirage à la poulie haute',
+        how: ['Assis, cuisses calées sous les coussins, mains un peu plus larges que les épaules.', 'Tire la barre vers le haut de la poitrine, remonte en 2 à 3 s.', 'Tirer derrière la nuque ou te balancer en arrière.'] },
+      { id: 'tirage-horiz', name: 'Tirage horizontal assis', mus: 'Milieu du dos, biceps', sets: 3, reps: '10', step: 5, unit: 'À la poulie', alt: 'machine de tirage horizontal',
+        how: ['Assis, pieds calés, genoux souples, dos droit.', 'Tire la poignée vers le nombril, serre les omoplates 1 s, reviens lentement.', 'Arrondir le dos au retour ou tirer avec le buste.'] },
+      { id: 'rowing-appui', name: 'Rowing buste appuyé', mus: 'Haut du dos', sets: 3, reps: '10', step: 5, unit: 'À la machine', alt: 'poitrine sur un banc incliné, 2 haltères',
+        how: ['Poitrine contre l\'appui, bras tendus devant toi sur les poignées.', 'Tire en ouvrant les coudes sur les côtés, reviens en 2 à 3 s.', 'Décoller la poitrine de l\'appui.'] },
+      { id: 'face-pull', name: 'Face pull', mus: 'Arrière d\'épaules', sets: 3, reps: '15', step: 2.5, unit: 'À la poulie', alt: 'oiseau penché avec 2 haltères légers',
+        how: ['Poulie à hauteur du visage, une extrémité de la corde dans chaque main, un pas en arrière.', 'Tire la corde vers ton front en écartant les mains, reviens lentement.', 'Charger trop lourd : si tu te balances, baisse le poids.'] },
+      { id: 'curl-poulie', name: 'Curl à la poulie basse', mus: 'Biceps', sets: 3, reps: '10', step: 2.5, unit: 'À la poulie', alt: 'curl debout avec 2 haltères',
+        how: ['Poulie réglée en bas, debout, paumes vers le haut, coudes collés au corps.', 'Monte la barre vers les épaules, redescends en 2 à 3 s.', 'Avancer les coudes ou prendre de l\'élan avec le dos.'] },
+      { id: 'curl-marteau', name: 'Curl marteau', mus: 'Biceps, avant-bras', sets: 3, reps: '12', step: 1, unit: 'Par haltère', alt: 'corde à la poulie basse',
+        how: ['Debout, un haltère dans chaque main, paumes face à face.', 'Monte les deux bras en gardant les pouces vers le haut, redescends en 2 à 3 s.', 'Tourner les poignets ou balancer le buste.'] }
+    ] },
+    { day: 'Vendredi', title: 'Jambes, bras et gainage', warm: '5 min de cardio au choix, puis 10 squats sans poids.', ex: [
+      { id: 'goblet', name: 'Squat goblet', mus: 'Cuisses, fessiers', sets: 3, reps: '10', step: 2, unit: 'Un seul haltère', alt: 'presse à jambes',
+        how: ['Haltère tenu à la verticale contre la poitrine, pieds un peu plus larges que les hanches.', 'Descends entre les genoux, dos droit, puis remonte en poussant dans tout le pied.', 'Décoller les talons ou laisser les genoux rentrer vers l\'intérieur.'] },
+      { id: 'rdl', name: 'Soulevé de terre roumain', mus: 'Arrière des cuisses, fessiers', sets: 3, reps: '10', step: 2, unit: 'Par haltère', alt: 'leg curl',
+        how: ['Debout, un haltère dans chaque main contre les cuisses, genoux à peine pliés.', 'Recule les fesses en descendant les haltères le long des jambes jusqu\'à sentir l\'étirement, puis remonte.', 'Arrondir le dos ou plier les genoux comme pour un squat.'] },
+      { id: 'curl-incline', name: 'Curl incliné haltères', mus: 'Biceps', sets: 3, reps: '10', step: 1, unit: 'Par haltère', alt: 'curl debout avec 2 haltères',
+        how: ['Assis sur un banc incliné, dos appuyé, bras qui pendent vers le sol.', 'Monte les haltères, paumes vers le haut, redescends en 2 à 3 s.', 'Avancer les coudes. Prends plus léger que debout, c\'est normal.'] },
+      { id: 'nuque-haltere', name: 'Extension nuque haltère', mus: 'Triceps', sets: 3, reps: '12', step: 2, unit: 'Un haltère, à deux mains', alt: 'triceps à la poulie haute',
+        how: ['Assis, un haltère tenu à deux mains au-dessus de la tête.', 'Descends l\'haltère derrière la nuque, puis tends les bras.', 'Écarter les coudes : ils pointent vers le plafond.'] },
+      { id: 'curl-pupitre', name: 'Curl au pupitre machine', mus: 'Biceps', sets: 3, reps: '12', step: 5, unit: 'À la machine', alt: 'curl à la poulie basse',
+        how: ['Assis, aisselles contre le haut du pupitre, bras posés à plat dessus.', 'Monte les poignées, serre 1 s, redescends en 2 à 3 s.', 'Laisser les bras claquer en bas ou décoller les coudes.'] },
+      { id: 'climbers', name: 'Mountain climbers croisés', mus: 'Obliques, abdos', sets: 3, reps: '10 / côté', alt: '',
+        how: ['Position de pompe, bras tendus, mains sous les épaules.', 'Amène un genou vers le coude opposé, reviens, puis change de côté.', 'Monter les fesses ou aller trop vite.'] },
+      { id: 'planche', name: 'Planche', mus: 'Gainage complet', sets: 3, hold: 40, alt: '',
+        how: ['En appui sur les avant-bras et les pointes de pieds, coudes sous les épaules.', 'Corps droit de la tête aux talons, ventre et fessiers serrés, et tiens en respirant.', 'Creuser le dos ou monter les fesses.'] }
+    ] }
+  ];
+  /* ══ PROGRAMMES MAISON ══
+     kit   : 'elite' (élastiques de la barre) ou 'sp' (SmartPress, poids par bras) · w0 : poids de départ
+     na    : l'exo de remplacement quand le mode « sans ancrage » est choisi
+     o     : ancienne place dans barre.html, pour reprendre les poids déjà réglés
+     steps : circuit, tous les exos s'enchaînent sans pause */
+  var BARRE = [
+    { day: 'Lundi', title: 'Pecs, épaules et triceps', warm: 'Rotations d\'épaules et cercles de bras 30 s chacun, 10 pompes lentes au mur, ouverture de poitrine 30 s.', cool: 'Pecs contre une porte 30 s par côté, triceps 30 s par bras, posture de l\'enfant 1 min.', ex: [
+      { id: 'b-dev-poitrine', o: 'day1-0', name: 'Développé poitrine SmartPress', mus: 'Pectoraux, triceps, épaules', sets: 3, reps: '10', kit: 'sp', w0: 14, how: ['Mousse du SmartPress dans le dos, au niveau des omoplates. Une poignée par main à hauteur de poitrine, un pied un peu devant.', 'Pousse droit devant jusqu\'à tendre les bras, mains qui se rapprochent un peu. Reviens en 3 s.', 'Laisser les élastiques ramener tes mains d\'un coup.'] },
+      { id: 'b-dev-militaire', o: 'day1-1', name: 'Développé militaire', mus: 'Épaules, triceps', sets: 3, reps: '10', kit: 'elite', w0: 25, how: ['Debout, pieds écartés sur l\'élastique. Barre au niveau des clavicules, mains un peu plus larges que les épaules.', 'Pousse vers le haut jusqu\'à bras tendus, redescends lentement.', 'Creuser le bas du dos : garde les abdos serrés.'] },
+      { id: 'b-ecarte', o: 'day1-2', name: 'Écarté un bras', mus: 'Pectoraux', sets: 3, reps: '12 / bras', kit: 'elite', w0: 10, how: ['Ancre de porte à hauteur de poitrine. De profil, poignée dans la main la plus loin de la porte, bras ouvert vers elle.', 'Ramène la main en arc de cercle devant ton sternum, reviens lentement. Toutes les reps d\'un côté, puis retourne-toi.', 'Plier et tendre le coude : il reste légèrement fléchi.'],
+        na: { id: 'b-pompes-larges', name: 'Pompes larges', mus: 'Pectoraux', sets: 3, reps: '12', how: ['Mains nettement plus larges que les épaules, corps en ligne droite. Mains sur une table pour alléger.', 'Descends la poitrine en ouvrant les coudes, pousse en soufflant.', 'Laisser tomber le bassin.'] } },
+      { id: 'b-elev-lat', o: 'day1-3', name: 'Élévations latérales', mus: 'Côté des épaules', sets: 3, reps: '12', kit: 'elite', w0: 10, how: ['Debout, pieds sur l\'élastique, une poignée par main, bras légèrement fléchis.', 'Monte les bras sur les côtés jusqu\'à hauteur d\'épaules, redescends en 3 s.', 'Monter plus haut que les épaules ou prendre de l\'élan.'] },
+      { id: 'b-triceps-haut', o: 'day1-4', name: 'Extension triceps au-dessus', mus: 'Triceps', sets: 3, reps: '12', kit: 'elite', w0: 15, how: ['Ancre de porte en bas, dos à la porte. Poignées en main, bras levés.', 'Plie les coudes pour passer les mains derrière la tête, puis tends en serrant fort.', 'Laisser les coudes s\'écarter.'],
+        na: { id: 'b-triceps-nuque', o: 'day1-4', name: 'Extension triceps nuque', mus: 'Triceps', sets: 3, reps: '12', kit: 'elite', w0: 15, how: ['Debout, un pied sur l\'élastique, poignée tenue à deux mains derrière la nuque.', 'Tends les bras vers le plafond, redescends lentement derrière la tête.', 'Laisser les coudes s\'écarter.'] } },
+      { id: 'b-pompes-inclinees', name: 'Pompes serrées inclinées', mus: 'Triceps, pectoraux', sets: 3, reps: '12', how: ['Mains sur le bureau, à largeur d\'épaules, corps en ligne droite. Vérifie que le support ne glisse pas.', 'Descends en 3 s, coudes qui frôlent les côtes, puis pousse fort. 12 faciles ? Prends un support plus bas.', 'Ouvrir les coudes : ce sont les pecs qui prennent tout.'] },
+      { id: 'b-planche', name: 'Planche', mus: 'Abdos, épaules', sets: 3, hold: 40, how: ['Sur les avant-bras, coudes sous les épaules, corps droit des talons à la tête.', 'Serre les fessiers, rentre le ventre et respire normalement.', 'Creuser le dos ou lever les fesses. Si ça s\'affaisse, pose les genoux.'] }
+    ] },
+    { day: 'Mardi', title: 'Gainage et abdos', warm: 'Chat-vache 1 min, rotations du buste 30 s par côté, genoux hauts 1 min.', cool: 'Cobra 1 min, torsion assise et genou à la poitrine 30 s par côté.', ex: [
+      { id: 'b-crunch', o: 'day2-0', name: 'Crunch élastique', mus: 'Abdos', sets: 3, reps: '15', kit: 'elite', w0: 10, how: ['Ancre de porte en haut, allongé sur le dos face à la porte, poignées derrière la nuque.', 'Enroule le dos pour ramener les épaules vers les genoux, redescends lentement.', 'Tirer sur la nuque avec les mains.'],
+        na: { id: 'b-crunch-tendu', name: 'Crunch bras tendus', mus: 'Abdos', sets: 3, reps: '15', how: ['Allongé, genoux pliés, bras tendus derrière la tête contre les oreilles.', 'Enroule le buste en 2 s, redescends en 3 s. Trop facile ? Jambes levées à 90°.', 'Lancer les bras pour prendre de l\'élan.'] } },
+      { id: 'b-releves', name: 'Relevés de jambes', mus: 'Bas des abdos', sets: 3, reps: '12', how: ['Allongé sur le dos, mains à plat sous les fesses, jambes tendues ou un peu pliées.', 'Monte les jambes à la verticale, redescends en 3 s sans poser les talons.', 'Décoller le bas du dos : plie plus les genoux ou descends moins bas.'] },
+      { id: 'b-climbers', name: 'Mountain climbers croisés', mus: 'Obliques, abdos', sets: 3, reps: '10 / côté', how: ['En planche sur les mains, bras tendus, corps droit.', 'Amène un genou vers le coude opposé en 1 s, petite pause, repose, puis l\'autre.', 'Aller vite ou lever les fesses. Trop dur ? Mains sur le canapé.'] },
+      { id: 'b-planche-row', o: 'day2-3', name: 'Planche avec tirage', mus: 'Abdos, dos', sets: 3, reps: '10 / bras', kit: 'elite', w0: 10, how: ['Ancre de porte en bas, en planche sur les mains, une poignée en main.', 'Tire la poignée vers la hanche, repose la main. Fais toutes tes reps, puis change de bras.', 'Tourner ou lever les hanches.'],
+        na: { id: 'b-planche-tap', name: 'Planche, main à l\'épaule', mus: 'Abdos, épaules', sets: 3, reps: '10 / bras', how: ['En planche sur les mains, pieds un peu écartés.', 'Touche l\'épaule opposée avec une main, repose, puis l\'autre.', 'Laisser les hanches tourner : ralentis.'] } },
+      { id: 'b-deadbug', o: 'day2-4', name: 'Dead bug élastique', mus: 'Abdos profonds', sets: 3, reps: '10 / côté', kit: 'elite', w0: 5, how: ['Ancre de porte en haut, allongé sur le dos, bras tendus vers le plafond avec l\'élastique, genoux à 90°.', 'Descends une jambe vers le sol, remonte lentement, puis l\'autre.', 'Creuser le bas du dos : il reste collé au sol.'],
+        na: { id: 'b-deadbug-libre', name: 'Dead bug', mus: 'Abdos profonds', sets: 3, reps: '10 / côté', how: ['Allongé sur le dos, bras vers le plafond, genoux levés à 90°.', 'Descends un bras derrière toi et la jambe opposée devant, remonte, puis l\'autre côté.', 'Creuser le bas du dos : il reste collé au sol.'] } },
+      { id: 'b-hollow', name: 'Hollow hold', mus: 'Abdos profonds', sets: 3, hold: 25, how: ['Allongé, bas du dos collé au sol, bras le long du corps.', 'Décolle les épaules et les jambes de quelques centimètres, tiens en respirant.', 'Laisser le dos se creuser : plie les genoux ou monte les jambes.'] }
+    ] },
+    { day: 'Jeudi', title: 'Dos et biceps', warm: 'Rotations d\'épaules et cercles de bras 30 s, 15 tirages légers avec l\'élastique blanc, rotations du buste 30 s par côté.', cool: 'Biceps et avant-bras 30 s par bras, pecs contre une porte 30 s par côté, posture de l\'enfant 1 min.', ex: [
+      { id: 'b-rowing', o: 'day3-0', name: 'Rowing penché SmartPress', mus: 'Haut du dos, arrière d\'épaules', sets: 3, reps: '10', kit: 'sp', w0: 18, how: ['Debout sur la mousse du SmartPress, genoux un peu pliés, buste penché à 45°, dos plat.', 'Tire vers le bas des côtes en ouvrant les coudes, serre les omoplates, redescends en 2 s.', 'Te redresser pendant la série.'] },
+      { id: 'b-tirage-assis', o: 'day3-1', name: 'Tirage assis SmartPress', mus: 'Dorsaux, biceps', sets: 3, reps: '10', kit: 'sp', w0: 14, how: ['Assis au sol, jambes tendues, mousse calée contre les plantes de pieds, dos droit.', 'Tire vers le bas-ventre, coudes collés au corps, reviens en 3 s.', 'Ouvrir les coudes ou te pencher en arrière.'] },
+      { id: 'b-facepull', o: 'day3-2', name: 'Face pull', mus: 'Arrière d\'épaules, trapèzes', sets: 3, reps: '15', kit: 'elite', w0: 15, how: ['Ancre de porte à hauteur de visage, une poignée par main.', 'Tire vers ton visage, coudes à hauteur d\'épaules, les mains finissent de chaque côté de la tête.', 'Laisser tomber les coudes.'],
+        na: { id: 'b-oiseau', o: 'day3-2', name: 'Oiseau penché', mus: 'Arrière d\'épaules, trapèzes', sets: 3, reps: '15', kit: 'elite', w0: 15, how: ['Debout, pieds sur l\'élastique, buste penché à 45°, dos plat, une poignée par main.', 'Écarte les bras jusqu\'à hauteur d\'épaules en serrant les omoplates.', 'Donner un coup de reins.'] } },
+      { id: 'b-curl-barre', o: 'day3-3', name: 'Curl à la barre', mus: 'Biceps', sets: 3, reps: '12', kit: 'elite', w0: 25, how: ['Debout, les deux pieds sur l\'élastique, paumes vers le haut, coudes contre les flancs.', 'Monte la barre jusqu\'aux épaules, redescends en 3 s.', 'Balancer le dos ou avancer les coudes.'] },
+      { id: 'b-curl-marteau', o: 'day3-4', name: 'Curl marteau', mus: 'Biceps, avant-bras', sets: 3, reps: '12', kit: 'elite', w0: 15, how: ['Pieds sur l\'élastique, une poignée par main, pouces vers le haut.', 'Plie les coudes en gardant les poignets droits, redescends lentement.', 'Casser les poignets.'] },
+      { id: 'b-curl-alterne', o: 'day3-5', name: 'Curl alterné avec maintien', mus: 'Biceps, avant-bras', sets: 3, reps: '8 / bras', kit: 'elite', w0: 15, how: ['Pieds sur l\'élastique, paumes vers le haut. Monte les deux poignées à mi-course, coudes à 90°.', 'Un bras reste bloqué à 90° pendant que l\'autre fait ses 8 reps, puis inverse.', 'Laisser redescendre le bras qui tient : dans ce cas, baisse le poids.'] },
+      { id: 'b-birddog', name: 'Bird dog', mus: 'Bas du dos, fessiers, abdos', sets: 3, reps: '10 / côté', how: ['À quatre pattes, mains sous les épaules, genoux sous les hanches, dos plat.', 'Tends un bras et la jambe opposée, tiens 2 s, reviens lentement, puis l\'autre côté.', 'Laisser le bassin basculer.'] }
+    ] },
+    { day: 'Vendredi', title: 'Bras et gainage', warm: 'Rotations d\'épaules et cercles de bras 30 s chacun, 10 pompes lentes au mur, chat-vache 1 min.', cool: 'Triceps et biceps 30 s par bras, cobra 1 min, respiration 1 min.', ex: [
+      { id: 'b-curl21', o: 'day4-0', name: 'Curl 21 à la barre', mus: 'Biceps', sets: 3, reps: '21', kit: 'elite', w0: 15, how: ['Pieds sur l\'élastique, paumes vers le haut, coudes contre les flancs. Plus léger que ton curl habituel.', '7 reps du bas à mi-course, 7 de mi-course en haut, puis 7 complètes, sans poser la barre.', 'Te pencher en arrière pour finir.'] },
+      { id: 'b-triceps-barre', o: 'day4-1', name: 'Extension triceps à la barre', mus: 'Triceps', sets: 3, reps: '12', kit: 'elite', w0: 15, how: ['Debout, pieds sur l\'élastique, barre derrière la nuque, mains serrées, coudes vers le plafond.', 'Tends les bras, serre 1 s en haut, redescends en 3 s.', 'Bouger les coudes : seuls les avant-bras travaillent.'] },
+      { id: 'b-pompes-serrees', name: 'Pompes serrées', mus: 'Triceps, pectoraux', sets: 3, reps: '8', how: ['Mains à largeur d\'épaules, corps en ligne droite. Trop dur ? Mains sur le canapé ou une chaise.', 'Descends en 2 s, coudes qui frôlent les côtes, remonte fort. Vise 8, monte jusqu\'à 12.', 'Ouvrir les coudes.'] },
+      { id: 'b-curl-inverse', o: 'day4-3', name: 'Curl inversé', mus: 'Avant-bras, biceps', sets: 3, reps: '12', kit: 'elite', w0: 10, how: ['Pieds sur l\'élastique, paumes vers le sol, coudes contre les flancs.', 'Monte la barre jusqu\'aux épaules, redescends en 3 s.', 'Casser les poignets. Plus léger qu\'un curl classique, c\'est normal.'] },
+      { id: 'b-planche-jambe', name: 'Planche, jambe levée', mus: 'Abdos, fessiers', sets: 3, reps: '10 / côté', how: ['En planche sur les avant-bras, corps droit.', 'Lève une jambe tendue de 15 à 20 cm, tiens 2 s, repose, puis l\'autre.', 'Faire tourner le bassin : lève moins haut.'] },
+      { id: 'b-crunch-inverse', name: 'Crunch inversé', mus: 'Bas des abdos', sets: 3, reps: '15', how: ['Allongé, mains à plat le long du corps, genoux pliés à 90°.', 'Enroule le bassin pour décoller les fesses, redescends en 3 s sans poser les pieds.', 'Balancer les jambes pour prendre de l\'élan.'] }
+    ] }
+  ];
+
+  var CALI = [
+    { day: 'Lundi', title: 'Jambes et fessiers', warm: 'Marche sur place 1 min, rotations de hanches et de genoux 30 s, balancés de jambes 30 s, 10 squats lents.', cool: 'Avant et arrière des cuisses 30 s par jambe, pigeon 30 s par côté.', ex: [
+      { id: 'c-squat', name: 'Squat', mus: 'Cuisses, fessiers', sets: 3, reps: '12', how: ['Pieds un peu plus larges que les épaules, pointes ouvertes à 15 ou 30°.', 'Descends en 2 s jusqu\'aux cuisses parallèles au sol, pousse dans les talons.', 'Laisser rentrer les genoux ou décoller les talons.'] },
+      { id: 'c-bridge', name: 'Pont fessier', mus: 'Fessiers, arrière des cuisses', sets: 3, reps: '15', how: ['Allongé sur le dos, pieds à plat à 30 cm des fesses.', 'Pousse les hanches vers le plafond, serre les fessiers 2 s, redescends sans reposer.', 'Pousser avec le bas du dos.'] },
+      { id: 'c-sumo', name: 'Squat sumo', mus: 'Intérieur des cuisses, fessiers', sets: 3, reps: '15', how: ['Pieds deux fois plus larges que les épaules, pointes à 45°, buste bien droit.', 'Descends en 2 s, genoux vers l\'extérieur, pause 1 s, remonte par les talons.', 'Laisser partir les genoux vers l\'intérieur.'] },
+      { id: 'c-wallsit', name: 'Chaise contre le mur', mus: 'Cuisses', sets: 3, hold: 20, how: ['Tout le dos plaqué au mur, cuisses parallèles au sol, genoux à 90°.', 'Tiens en soufflant sur 4 s.', 'Appuyer les mains sur les genoux.'] }
+    ] },
+    { day: 'Mardi', title: 'Pecs, épaules et triceps', warm: 'Rotations d\'épaules et cercles de bras 30 s, 10 pompes lentes au mur, ouverture de poitrine 30 s, marche 2 min.', cool: 'Pecs contre une porte 30 s, triceps 30 s par côté, posture de l\'enfant 1 min.', ex: [
+      { id: 'c-pompes', name: 'Pompes', mus: 'Pectoraux, triceps, épaules', sets: 3, reps: '8', how: ['Corps droit de la tête aux talons, mains un peu plus larges que les épaules. Genoux au sol si besoin.', 'Descends à 5 cm du sol, coudes à 45°, remonte en soufflant.', 'Ouvrir les coudes à 90° : ça abîme les épaules.'] },
+      { id: 'c-pompes-inclinees', name: 'Pompes inclinées', mus: 'Pectoraux, épaules', sets: 3, reps: '10', how: ['Mains sur une table ou un plan de travail stable, corps en ligne droite.', 'Descends la poitrine vers le bord, coudes à 45°, remonte. Plus le support est bas, plus c\'est dur.', 'Plier les hanches.'] },
+      { id: 'c-dips', name: 'Dips sur chaise', mus: 'Triceps, épaules', sets: 3, reps: '8', how: ['Dos à une chaise stable, mains sur le bord, jambes pliées ou tendues.', 'Descends jusqu\'à 90° aux coudes, dos proche de la chaise, remonte en poussant.', 'Descendre plus bas que 90° : les épaules trinquent.'] },
+      { id: 'c-pike', name: 'Pompes en V', mus: 'Épaules, triceps', sets: 3, reps: '8', how: ['Forme un V à l\'envers, fesses hautes, bras et jambes presque tendus.', 'Descends la tête vers le sol en pliant les coudes, remonte.', 'Laisser redescendre les hanches.'] },
+      { id: 'c-planche-tap', name: 'Planche, main à l\'épaule', mus: 'Abdos, épaules', sets: 3, reps: '10 / bras', how: ['En planche sur les mains, pieds un peu écartés.', 'Touche l\'épaule opposée avec une main, repose, puis l\'autre.', 'Laisser les hanches tourner : ralentis.'] }
+    ] },
+    { day: 'Mercredi', title: 'Abdos et gainage', warm: 'Chat-vache 1 min, rotations du buste 30 s par côté, genoux hauts 1 min.', cool: 'Cobra 1 min, torsion assise et genou à la poitrine 30 s par côté.', ex: [
+      { id: 'c-deadbug', name: 'Dead bug', mus: 'Abdos profonds', sets: 3, reps: '10 / côté', how: ['Allongé sur le dos, bras vers le plafond, genoux levés à 90°.', 'Descends un bras derrière toi et la jambe opposée devant, remonte, puis l\'autre côté.', 'Creuser le bas du dos : il reste collé au sol.'] },
+      { id: 'c-birddog', name: 'Bird dog', mus: 'Bas du dos, fessiers, abdos', sets: 3, reps: '10 / côté', how: ['À quatre pattes, mains sous les épaules, genoux sous les hanches, dos plat.', 'Tends un bras et la jambe opposée, tiens 2 s, reviens lentement, puis l\'autre côté.', 'Laisser le bassin basculer.'] },
+      { id: 'c-crunch', name: 'Crunch', mus: 'Abdos', sets: 3, reps: '15', how: ['Allongé, genoux pliés, mains derrière les oreilles, coudes ouverts.', 'Enroule les côtes vers le bassin en soufflant, redescends lentement.', 'Tirer sur la nuque.'] },
+      { id: 'c-climbers', name: 'Mountain climbers croisés', mus: 'Obliques, abdos', sets: 3, reps: '10 / côté', how: ['En planche sur les mains, bras tendus, corps droit.', 'Amène un genou vers le coude opposé en 1 s, petite pause, repose, puis l\'autre.', 'Aller vite ou lever les fesses.'] },
+      { id: 'c-planche', name: 'Planche', mus: 'Abdos, épaules', sets: 3, hold: 20, how: ['Sur les avant-bras, coudes sous les épaules, corps droit des talons à la tête.', 'Serre les fessiers et les abdos, respire normalement.', 'Creuser le dos ou lever les fesses.'] }
+    ] },
+    { day: 'Vendredi', title: 'Circuit complet', warm: 'Petits sauts 1 min, rotations des articulations 1 min, 10 squats et 10 pompes au mur.', cool: 'Marche 2 min pour redescendre, puis respiration profonde 1 min.', ex: [
+      { id: 'c-circuit', name: 'Circuit de 5 exos', mus: 'Tout le corps', sets: 4, reps: '5', dur: 180, steps: [['15 squats', 'Pieds largeur d\'épaules, cuisses parallèles au sol, pousse dans les talons.'], ['8 pompes', 'Coudes à 45°, genoux au sol si besoin.'], ['10 mountain climbers par jambe', 'Lentement, dos plat.'], ['15 ponts fessiers', 'Serre les fessiers en haut.'], ['Planche 20 s', 'Sur les avant-bras, corps droit.']] }
+    ] }
+  ];
+
+  var PROGS = [
+    { id: 'barre', name: 'Barre et élastiques', info: 'À la maison, haut du corps, bras et gainage', days: BARRE },
+    { id: 'cali', name: 'Callisthénie', info: 'À la maison, sans matériel', days: CALI },
+    { id: 'salle', name: 'Salle', info: 'Basic-Fit, corps entier', days: SALLE }
+  ];
+  /* Élastiques officiels. elite : [kg, nombre, nom, couleur] · sp : combinaisons par bras */
+  var ELITE = [[25, 2, 'bleu clair', '#7fd4ff'], [20, 2, 'noir', '#050608'], [15, 1, 'bleu foncé', '#2b55c4'], [10, 1, 'vert', '#35b566'], [5, 1, 'gris', '#98a0ad']];
+  var SP1 = [[18, 1, 'bleu', '#3f7fe8'], [14, 1, 'noir', '#050608'], [8, 1, 'blanc', '#f5f7fa']], SPK = [8, 14, 18, 22, 26, 32, 40];
+
+  /* ══ ALIMENTS SIMPLES ══ [nom, kcal, protéines, glucides, lipides pour 100 g, portion, poids de la portion, 1 si liquide]
+     Source : table Ciqual, Anses (Licence Ouverte). Poids des portions : moyennes usuelles. */
+  var BASE = [["Riz blanc cuit",155,3.1,33.2,0.7,"1 assiette",180],
+    ["Riz complet cuit",187,3.9,37.6,1.8,"1 assiette",180],
+    ["Pâtes cuites",167,6.1,31.4,1.1,"1 assiette",200],
+    ["Pâtes complètes cuites",179,7.3,31.3,1.4,"1 assiette",200],
+    ["Semoule cuite",164,5.8,31.0,0.9,"1 assiette",180],
+    ["Quinoa cuit",149,4.7,27.9,1.1,"1 assiette",180],
+    ["Lentilles vertes cuites",125,10.1,16.2,0.6,"1 assiette",200],
+    ["Pois chiches cuits",148,8.3,17.7,3.0,"1 portion",150],
+    ["Haricots rouges cuits",116,9.6,12.3,0.6,"1 portion",150],
+    ["Pommes de terre à l'eau",81,1.8,16.8,0.3,"1 moyenne",120],
+    ["Frites au four",213,3.8,32.6,6.6,"1 portion",150],
+    ["Purée de pommes de terre",97,2.1,13.0,3.7,"1 portion",200],
+    ["Patate douce cuite",79,1.7,16.3,0.1,"1 moyenne",150],
+    ["Gnocchi cuits",178,5.0,34.1,2.0,"1 portion",200],
+    ["Pain, baguette",287,8.3,58.3,1.4,"1 morceau",50],
+    ["Pain complet",234,8.7,41.2,1.7,"1 tranche",40],
+    ["Pain de mie",279,7.1,50.4,4.4,"1 tranche",25],
+    ["Biscotte",394,10.0,73.2,5.4,"1 biscotte",10],
+    ["Flocons d'avoine",369,10.6,57.7,7.8,"1 bol",50],
+    ["Muesli",433,8.9,63.4,14.3,"1 bol",50],
+    ["Croissant",420,6.6,45.7,22.6,"1 croissant",60],
+    ["Pain au chocolat",423,7.5,45.4,22.5,"1 pain",70],
+    ["Brioche",356,8.0,52.7,12.1,"1 tranche",40],
+    ["Crêpe nature",257,6.3,41.6,6.8,"1 crêpe",50],
+    ["Blanc de poulet grillé",141,30.1,0,2.0,"1 filet",130],
+    ["Cuisse de poulet au four, avec peau",205,25.9,0,11.3,"1 cuisse",150],
+    ["Escalope de dinde grillée",124,28.5,0,1.1,"1 escalope",120],
+    ["Steak haché 5 % cuit",155,25.5,0,5.8,"1 steak",100],
+    ["Steak haché 15 % cuit",239,23.6,0,16.1,"1 steak",100],
+    ["Steak de bœuf grillé",128,27.6,0,1.9,"1 steak",130],
+    ["Rôti de porc maigre",198,28.3,0,9.4,"2 tranches",100],
+    ["Jambon cuit",113,21.0,0.8,2.8,"1 tranche",40],
+    ["Blanc de dinde en tranche",99,20.9,0.0,1.7,"1 tranche",40],
+    ["Jambon cru",239,25.9,4.3,13.2,"1 tranche",20],
+    ["Merguez cuite",283,19.8,1.8,21.8,"1 merguez",50],
+    ["Chipolata cuite",283,18.8,0.8,22.4,"1 chipolata",55],
+    ["Nuggets de poulet",250,15.6,19.4,11.6,"1 nugget",20],
+    ["Cordon bleu",226,14.0,14.6,12.2,"1 cordon bleu",100],
+    ["Saucisson sec",418,24.2,5.5,33.1,"3 tranches",20],
+    ["Saumon cuit",205,23.2,0.6,12.2,"1 pavé",130],
+    ["Saumon fumé",184,22.2,0.1,10.5,"1 tranche",35],
+    ["Thon au naturel",143,26.8,0,3.9,"1 petite boîte",100],
+    ["Cabillaud cuit",100,23.3,0,0.8,"1 pavé",130],
+    ["Sardines à l'huile d'olive",224,23.3,0.1,14.5,"1 boîte",90],
+    ["Crevettes cuites",91,20.5,0.2,0.8,"1 portion",100],
+    ["Surimi",117,7.5,11.8,4.3,"1 bâtonnet",17],
+    ["Œuf cru",140,12.8,0.1,9.8,"1 œuf",55],
+    ["Œuf dur",134,13.5,0.5,8.6,"1 œuf",50],
+    ["Œuf au plat",157,14.6,1.4,10.4,"1 œuf",50],
+    ["Omelette nature",196,13.8,0.9,15.3,"2 œufs",110],
+    ["Blanc d'œuf",48,10.9,0.7,0.2,"1 blanc",33],
+    ["Tofu nature",147,13.4,2.9,8.5,"1 portion",100],
+    ["Lait demi-écrémé",48,3.5,5.0,1.6,"1 verre",200,1],
+    ["Lait entier",65,3.5,4.8,3.5,"1 verre",200,1],
+    ["Lait écrémé",34,3.6,5.0,0.0,"1 verre",200,1],
+    ["Boisson au soja",42,3.2,1.9,2.1,"1 verre",200,1],
+    ["Boisson à l'amande",36,1.1,0.7,3.2,"1 verre",200,1],
+    ["Boisson à l'avoine",41,0.2,7.8,1.1,"1 verre",200,1],
+    ["Yaourt nature",50,3.8,4.3,1.7,"1 pot",125],
+    ["Yaourt nature 0 %",39,4.2,4.9,0.1,"1 pot",125],
+    ["Yaourt à la grecque",103,3.0,3.7,8.2,"1 pot",125],
+    ["Fromage blanc 0 %",48,7.3,4.2,0.1,"1 bol",200],
+    ["Fromage blanc 3 %",76,7.3,3.9,3.2,"1 bol",200],
+    ["Petit suisse 0 %",56,9.9,4.2,0.1,"1 petit suisse",60],
+    ["Emmental",373,27.9,0,28.8,"1 tranche",30],
+    ["Comté",413,27.8,0,33.8,"1 morceau",30],
+    ["Camembert",280,19.5,0,22.5,"1 part",30],
+    ["Mozzarella",227,16.5,0.7,17.7,"1 boule",125],
+    ["Feta",284,15.1,0.5,24.3,"1 morceau",30],
+    ["Bûche de chèvre",285,18.8,0,23.3,"1 tranche",30],
+    ["Parmesan",411,31.1,1.1,31.0,"1 cuillère à soupe",10],
+    ["Beurre",753,0.6,0.7,83.0,"1 noisette",10],
+    ["Crème fraîche épaisse",285,2.3,1.4,29.9,"1 cuillère à soupe",20],
+    ["Huile d'olive",899,0.2,0,99.9,"1 cuillère à soupe",10],
+    ["Huile de tournesol",900,0.2,0,100.0,"1 cuillère à soupe",10],
+    ["Mayonnaise",692,1.3,3.4,74.5,"1 cuillère à soupe",15],
+    ["Ketchup",108,1.2,23.7,0.2,"1 cuillère à soupe",15],
+    ["Moutarde",151,6.9,4.3,11.2,"1 cuillère à café",5],
+    ["Vinaigrette",475,0.6,2.9,51.0,"1 cuillère à soupe",15],
+    ["Pesto",370,3.9,6.6,35.4,"1 cuillère à soupe",15],
+    ["Houmous",258,8.1,9.0,19.9,"1 cuillère à soupe",25],
+    ["Banane",88,1.1,19.7,0.5,"1 banane",120],
+    ["Pomme",54,0.2,11.6,0.2,"1 pomme",150],
+    ["Poire",57,0.4,12.3,0.3,"1 poire",150],
+    ["Orange",42,0.8,8.0,0.5,"1 orange",150],
+    ["Clémentine",46,0.8,9.2,0.5,"1 clémentine",60],
+    ["Kiwi",61,0.9,11.0,0.6,"1 kiwi",75],
+    ["Fraises",35,0.6,6.0,0.5,"1 bol",150],
+    ["Framboises",48,1.2,5.8,0.8,"1 bol",125],
+    ["Myrtilles",58,0.9,10.6,0.3,"1 bol",125],
+    ["Raisin",71,0.7,16.3,0.2,"1 petite grappe",120],
+    ["Ananas",52,0.2,11.7,0.5,"1 tranche",100],
+    ["Mangue",71,0.6,14.3,0.5,"1 demi",150],
+    ["Pêche",38,0.9,7.5,0.2,"1 pêche",130],
+    ["Abricot",44,0.8,9.0,0.5,"1 abricot",45],
+    ["Pastèque",35,0.7,8.3,0.5,"1 tranche",250],
+    ["Melon",60,1.1,14.8,0.5,"1 demi",250],
+    ["Avocat",203,1.6,0,20.6,"1 demi",80],
+    ["Raisins secs",322,3.0,73.2,0.9,"1 poignée",25],
+    ["Dattes",287,1.8,64.7,0.2,"1 datte",8],
+    ["Compote sans sucres ajoutés",56,1.1,11.6,0.3,"1 pot",100],
+    ["Tomate",18,0.5,3.4,0.5,"1 tomate",110],
+    ["Concombre",17,0.7,2.9,0.1,"1 portion",100],
+    ["Carotte crue",30,0.8,5.2,0.5,"1 carotte",100],
+    ["Carottes cuites",33,0.4,6.2,0.2,"1 portion",150],
+    ["Courgette cuite",16,0.9,1.4,0.4,"1 portion",150],
+    ["Brocoli cuit",30,3.2,1.8,0.6,"1 portion",150],
+    ["Haricots verts cuits",27,1.8,3.4,0.3,"1 portion",150],
+    ["Petits pois cuits",81,6.4,9.9,0.6,"1 portion",150],
+    ["Épinards cuits",27,3.4,0,0.7,"1 portion",150],
+    ["Chou-fleur cuit",21,1.6,1.6,0.5,"1 portion",150],
+    ["Aubergine cuite",27,0.8,4.2,0.2,"1 portion",150],
+    ["Salade verte",15,1.4,1.2,0.2,"1 bol",50],
+    ["Poivron cru",23,0.8,3.5,0.3,"1 demi",80],
+    ["Champignons de Paris crus",21,2.1,1.8,0.4,"1 portion",80],
+    ["Oignon cru",39,1.1,6.2,0.6,"1 demi",50],
+    ["Maïs doux en boîte",105,2.7,18.3,1.7,"1 portion",80],
+    ["Betterave cuite",42,1.4,7.1,0.4,"1 portion",100],
+    ["Olives vertes",164,1.1,0.6,16.6,"10 olives",35],
+    ["Soupe de légumes",37,0.8,4.5,1.4,"1 bol",250],
+    ["Taboulé",179,4.9,23.7,6.7,"1 portion",200],
+    ["Haricots blancs sauce tomate",80,4.8,11.7,0.5,"1 portion",200],
+    ["Amandes",615,18.8,9.5,51.3,"1 poignée",25],
+    ["Noix",709,13.3,6.9,67.3,"1 poignée",25],
+    ["Noisettes",632,14.4,7.2,56.9,"1 poignée",25],
+    ["Noix de cajou grillées, salées",632,15.2,26.7,49.5,"1 poignée",25],
+    ["Cacahuètes",623,22.8,14.8,49.1,"1 poignée",25],
+    ["Beurre de cacahuète",643,22.2,17.3,51.4,"1 cuillère à soupe",15],
+    ["Chocolat noir 70 %",591,10.4,26.9,46.3,"2 carrés",20],
+    ["Chocolat au lait",550,7.5,58.9,30.8,"2 carrés",20],
+    ["Pâte à tartiner",549,5.0,57.9,32.4,"1 cuillère à soupe",15],
+    ["Confiture de fraise",248,0.2,60.5,0.5,"1 cuillère à café",10],
+    ["Miel",331,0.7,82.1,0,"1 cuillère à café",10],
+    ["Sucre",399,0,99.7,0,"1 morceau",6],
+    ["Pizza margherita",224,8.6,29.6,7.4,"1 demi",200],
+    ["Hamburger",251,13.3,29.5,8.4,"1 burger",110],
+    ["Kebab, sandwich",272,15.0,29.9,9.8,"1 sandwich",350],
+    ["Quiche lorraine",269,8.4,21.5,16.4,"1 part",150],
+    ["Lasagnes bolognaise",134,6.3,13.5,5.7,"1 part",300],
+    ["Sushi ou maki",171,6.7,26.9,3.7,"1 pièce",25],
+    ["Chips",532,6.0,51.0,32.7,"1 petit bol",30],
+    ["Glace",191,2.5,26.1,8.4,"1 boule",50],
+    ["Café noir",6,0.2,1.4,0.0,"1 tasse",100,1],
+    ["Thé",0,0.1,0,0,"1 tasse",200,1],
+    ["Jus d'orange",45,0.7,9.2,0.2,"1 verre",200,1],
+    ["Cola",40,0.0,10.0,0.0,"1 canette",330,1],
+    ["Cola sans sucres",1,0.0,0.2,0.0,"1 canette",330,1],
+    ["Bière",39,0.4,3.1,0,"1 demi",250,1],
+    ["Vin rouge",76,0.2,0,0.5,"1 verre",125,1],
+    ["Riz blanc cru",350,7.0,77.5,0.8,"1 portion",60],
+    ["Pâtes crues",364,12.0,72.7,1.6,"1 portion",80],
+    ["Pâtes complètes crues",353,11.8,67.6,2.2,"1 portion",80],
+    ["Semoule crue",350,11.8,69.8,1.3,"1 portion",60],
+    ["Quinoa cru",358,13.2,58.1,6.1,"1 portion",60],
+    ["Lentilles vertes sèches",327,25.1,44.5,1.8,"1 portion",60],
+    ["Lentilles corail sèches",328,27.7,44.9,0.8,"1 portion",60],
+    ["Farine de blé",350,9.0,73.7,1.0,"1 cuillère à soupe",10],
+    ["Maïzena, amidon de maïs",365,0.3,90.4,0.1,"1 cuillère à soupe",10],
+    ["Pommes de terre crues",80,2.0,16.2,0.1,"1 moyenne",130],
+    ["Blanc de poulet cru",110,23.4,0,1.5,"1 filet",150],
+    ["Steak haché 5 % cru",130,21.9,0.3,4.6,"1 steak",125],
+    ["Steak haché 15 % cru",215,20.2,0.5,14.8,"1 steak",125],
+    ["Filet mignon de porc cru",123,21.2,0.4,4.1,"1 portion",150],
+    ["Lardons fumés crus",272,16.7,0.3,22.6,"1 petite barquette",100],
+    ["Saumon cru",193,20.5,0,12.4,"1 pavé",140],
+    ["Cabillaud cru",77,18.1,0,0.6,"1 pavé",140],
+    ["Courgette crue",17,1.2,1.8,0.3,"1 courgette",200],
+    ["Brocoli cru",32,2.9,2.1,0.4,"1 portion",150],
+    ["Aubergine crue",23,1.0,2.7,0.2,"1 aubergine",250],
+    ["Poireau cru",30,1.5,4.5,0.3,"1 poireau",150],
+    ["Échalote crue",62,1.8,12.2,0.5,"1 échalote",25],
+    ["Ail cru",109,5.3,18.6,0.5,"1 gousse",4],
+    ["Coulis de tomate",46,2.0,7.6,0.2,"1 petite brique",200],
+    ["Tomates pelées en boîte",16,0.9,1.6,0.3,"1 boîte",240],
+    ["Concentré de tomate",99,4.4,17.1,0.5,"1 cuillère à soupe",15],
+    ["Fromage râpé, emmental",368,27.6,0.6,28.2,"1 poignée",30],
+    ["Crème fraîche légère",162,2.6,4.5,14.4,"1 cuillère à soupe",20],
+    ["Lait de coco",199,1.9,4.3,19.2,"1 petite brique",200,1],
+    ["Jus de citron",29,0.4,6.1,0.3,"1 cuillère à soupe",15,1],
+    ["Levure chimique",108,0.1,26.9,0,"1 sachet",11],
+    ["Cacao en poudre non sucré",387,22.4,11.6,20.6,"1 cuillère à soupe",8]];
+
+
+  /* ══ STOCKAGE ══ */
+  function get(k, def) { try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : def; } catch(e) { return def; } }
+  function set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) { toast('Mémoire pleine, rien n\'est enregistré', 'x'); } }
+  function del(k) { try { localStorage.removeItem(k); } catch(e) {} }
+  /* log   : [{ d: date, p: programme, day, total: s, ex: { id: s }, s: { id: [[reps ou secondes, kg], …] } }]
+     body  : [{ d: date, v: kg }] · water : { date: centilitres } · goal : centilitres par jour */
+  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', mig: 'sport_migrated' };
+  var DAY = 864e5, HELD = 3; // une semaine compte à partir de 3 séances
+
+  var P = null, DAYS = null, noAnchor = get(K.anchor, null);
+  if (noAnchor === null) noAnchor = raw('sw_mode') === '1' ? 1 : 0;
+  function raw(k) { try { return localStorage.getItem(k); } catch(e) { return null; } }
+  function progById(id) { return PROGS.filter(function(p) { return p.id === id; })[0] || PROGS[0]; }
+  // L'exo réellement fait : avec ou sans ancrage de porte
+  function exOf(d) { return d.ex.map(function(e) { return noAnchor && e.na ? e.na : e; }); }
+  function useProg(id) { P = progById(id); DAYS = P.days; }
+
+  var EX = {};
+  PROGS.forEach(function(p) { p.days.forEach(function(d) { d.ex.forEach(function(e) { [e, e.na].forEach(function(x) { if (x) { EX[x.id] = x; if (x.kit) x.step = 5; } }); }); }); });
+
+  /* ══ ÉLASTIQUES ══ Un poids se compose de bandes réelles : on monte de palier en palier */
+  function bands(e, v) {
+    var out = [];
+    (e.kit === 'sp' ? SP1 : ELITE).forEach(function(b) { for (var n = b[1]; n > 0 && v >= b[0] && (e.kit !== 'sp' || v === b[0] || SPK.indexOf(v - b[0]) >= 0); n--) { out.push(b); v -= b[0]; } });
+    return v ? [] : out;
+  }
+  function dots(e, v) { return bands(e, v).map(function(b) { return '<i class="band" style="--c:' + b[3] + '"></i>'; }).join(''); }
+  function bandText(e, v) {
+    var by = {};
+    bands(e, v).forEach(function(b) { by[b[2]] = (by[b[2]] || 0) + 1; });
+    var t = Object.keys(by).map(function(k) { return (by[k] > 1 ? by[k] + ' × ' : '') + k; }).join(' + ');
+    return dots(e, v) + t.charAt(0).toUpperCase() + t.slice(1) + (e.kit === 'sp' ? ', par bras' : '');
+  }
+  function snap(e, v) { // poids tapé à la main : palier réel le plus proche
+    if (e.kit === 'sp') return SPK.reduce(function(a, x) { return Math.abs(x - v) < Math.abs(a - v) ? x : a; });
+    return Math.min(120, Math.max(5, Math.round(v / 5) * 5));
+  }
+  function rung(e, v, dir) {
+    if (e.kit === 'sp') { var c = SPK.filter(function(x) { return dir > 0 ? x > v : x < v; }); return c.length ? c[dir > 0 ? 0 : c.length - 1] : snap(e, v); }
+    return e.kit ? snap(e, dir > 0 ? (Math.floor(v / 5) + 1) * 5 : (Math.ceil(v / 5) - 1) * 5) : v + dir * e.step;
+  }
+
+  // Semaine = date de son lundi : pas de remise à zéro au changement d'année
+  function monday(d) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() - (x.getDay() + 6) % 7);
+    return x;
+  }
+  function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function date(s) { var p = s.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
+  function ago(n) { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); }
+  function nice(s, opt) { return date(s).toLocaleDateString('fr-FR', opt || { day: 'numeric', month: 'short' }); }
+  function weekNo() {
+    var c = monday(new Date()), s = get(K.start, null);
+    if (!s) { s = iso(c); set(K.start, s); }
+    return Math.max(1, Math.round((c - date(s)) / 6048e5) + 1);
+  }
+  function logs() { return get(K.log, []); }
+  function dayOf(l) { return progById(l.p).days[l.day] || { title: 'Séance' }; }
+  function doneDays() {
+    var m = iso(monday(new Date())), out = [];
+    logs().forEach(function(l) { if (l.p === P.id && l.d >= m && out.indexOf(l.day) < 0) out.push(l.day); });
+    return out;
+  }
+
+  var weights = get(K.w, {});
+  var sel = 0, tab = 0, S = null, END = null, tick = null, changedAt = 0;
+
+  function $(id) { return document.getElementById(id); }
+  function icon(n, c) { return '<svg class="i' + (c ? ' ' + c : '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
+  function fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function kg(v) { return String(Math.round(v * 100) / 100).replace('.', ','); }
+  function plural(n, w) { return n + ' ' + w + (n > 1 ? 's' : ''); }
+  function wText(e) { return e.step ? (weights[e.id] ? (e.kit ? dots(e, weights[e.id]) : '') + kg(weights[e.id]) + ' kg' : '') : e.steps ? 'Sans pause' : 'Sans poids'; }
+  function aim(e) { return e.hold || parseInt(e.reps, 10); }
+  function val(e, n) { return n + (e.hold ? ' s' : e.steps ? (n > 1 ? ' exos' : ' exo') : /\D/.test(e.reps) ? e.reps.replace(/^\d+/, '') : n > 1 ? ' reps' : ' rep'); }
+  function calm() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function slide(el, x, y) {
+    if (el.animate && !calm()) el.animate([{ opacity: 0, transform: 'translate(' + x + 'px,' + y + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.32,0.72,0,1)' });
+  }
+  function count(el, from, to, f) {
+    el.textContent = f(to);
+    if (calm() || from === to || document.hidden) return;
+    var t0 = performance.now(), run = el._run = {};
+    (function step(t) {
+      if (el._run !== run) return;
+      var p = Math.min(1, Math.max(0, t - t0) / 650);
+      el.textContent = f(p === 1 ? to : from + (to - from) * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(step);
+    })(t0);
+    setTimeout(function() { if (el._run === run) { el._run = null; el.textContent = f(to); } }, 800);
+  }
+  // Retour tactile : l'interrupteur natif d'iOS vibre quand il bascule
+  function haptic() { try { if (navigator.vibrate) navigator.vibrate(8); else $('hap').click(); } catch(e) {} }
+  function howBox(e) {
+    if (e.steps) return '<ol class="how steps">' + e.steps.map(function(x, i) { return '<li><span class="num">' + (i + 1) + '</span><div><b>' + x[0] + '</b><p>' + x[1] + '</p></div></li>'; }).join('') + '</ol>';
+    var t = [['pos', 'Position'], ['move', 'Mouvement'], ['ban', 'À éviter']];
+    return '<ul class="how">' + e.how.map(function(h, i) { return '<li>' + icon(t[i][0]) + '<div><b>' + t[i][1] + '</b><p>' + h + '</p></div></li>'; }).join('') + '</ul>';
+  }
+
+  /* ══ HISTORIQUE D'UN EXO ══ */
+  // Meilleure série : la plus lourde, puis celle avec le plus de reps
+  function top(sets) {
+    return (sets || []).reduce(function(a, s) { return s[0] > 0 && (!a || s[1] > a[1] || (s[1] === a[1] && s[0] > a[0])) ? s : a; }, null);
+  }
+  function best(id, log) { return top(log.map(function(l) { return top((l.s || {})[id]); }).filter(Boolean)); }
+  function beats(a, b) { return !!(a && b && (a[1] > b[1] || (a[1] === b[1] && a[0] > b[0]))); }
+  function points(e, log) {
+    var by = {};
+    log.forEach(function(l) {
+      var b = top((l.s || {})[e.id]);
+      if (b && (!e.step || b[1])) { var v = e.step ? b[1] : b[0]; if (!by[l.d] || v >= by[l.d].v) by[l.d] = { d: l.d, v: v, s: l.s[e.id] }; }
+    });
+    return Object.keys(by).sort().map(function(k) { return by[k]; });
+  }
+  function lastSets(id) {
+    var log = logs();
+    for (var i = log.length - 1; i >= 0; i--) if (log[i].s && log[i].s[id]) return log[i].s[id];
+    return null;
+  }
+  function full(e, sets) { return !!sets && sets.length >= e.sets && sets.every(function(s) { return s[0] >= aim(e); }); }
+  function setsText(e, sets) {
+    var b = top(sets), w = b && b[1] ? ' à ' + kg(b[1]) + ' kg' : '';
+    return sets.map(function(s) { return s[0]; }).join(', ') + (e.hold ? ' s' : '') + w;
+  }
+  // Toutes les reps passées la dernière fois : un cran de plus
+  function next(e) {
+    var l = lastSets(e.id), b = top(l);
+    if (!e.step || !b || !b[1] || !full(e, l)) return 0;
+    var n = rung(e, b[1], 1);
+    return n > b[1] && (weights[e.id] || 0) < n ? n : 0;
+  }
+
+  /* ══ CHIFFRES : boutons (maintien = défile) ou saisie directe ══
+     Un exo écrit dans weights ; les clés @ sont des saisies en attente de validation. */
+  var FREE = { '@bw': { step: 0.1, from: 70, max: 300, u: 'kg', unit: 'Au réveil, c\'est le plus fiable' }, '@goal': { step: 0.25, max: 6, u: 'L', unit: 'Par jour', l: 'Litres par jour' } }, draft = {};
+  function def(id) { return FREE[id] || EX[id]; }
+  function box(id) { return FREE[id] ? draft : weights; }
+  function wNote(id) { var e = def(id); if (e.kit) return bandText(e, snap(e, weights[id] || e.w0)); return box(id)[id] || FREE[id] ? def(id).unit : 'Règle ton poids'; }
+  function chW(t) { return Math.max(1, t.replace(',', '').length) + (/,/.test(t) ? 0.45 : 0) + 'ch'; }
+  function weightBox(id) {
+    var e = def(id), v = box(id)[id] ? kg(box(id)[id]) : '';
+    if (!e.step) return '';
+    return '<div class="weight" data-id="' + id + '"><button type="button" class="tap" data-w="-1" aria-label="Moins">' + icon('minus') + '</button>' +
+      '<label><span class="v num"><input type="text" inputmode="decimal" enterkeyhint="done" maxlength="5" autocomplete="off" placeholder="0" aria-label="' + (e.l || 'Poids en kilos') + '" style="width:' + chW(v) + '" value="' + v + '"><span>' + (e.u || 'kg') + '</span></span><small>' + wNote(id) + '</small></label>' +
+      '<button type="button" class="tap" data-w="1" aria-label="Plus">' + icon('plus') + '</button></div>';
+  }
+  function setWeight(id, v, typing) {
+    var e = def(id), st = box(id);
+    if (!(v > 0)) delete st[id]; else st[id] = Math.min(Math.round(v * 100) / 100, e.max || 400);
+    if (st === weights) set(K.w, weights);
+    document.querySelectorAll('.weight[data-id="' + id + '"]').forEach(function(b) {
+      var n = b.querySelector('input');
+      if (!typing) n.value = st[id] ? kg(st[id]) : '';
+      n.style.width = chW(n.value);
+      b.querySelector('small').innerHTML = wNote(id);
+    });
+    if (e.on) e.on();
+    document.querySelectorAll('[data-wt="' + id + '"]').forEach(function(n) { n.innerHTML = wText(e); });
+  }
+  function bump(id, dir) { var e = def(id); setWeight(id, rung(e, box(id)[id] || e.from || 0, dir)); }
+
+  var rep = null;
+  function stopRep() { clearTimeout(rep); rep = null; }
+  document.addEventListener('pointerdown', function(ev) {
+    var b = ev.target.closest('[data-w]');
+    if (!b || ev.button) return;
+    var id = b.parentNode.getAttribute('data-id'), dir = +b.getAttribute('data-w');
+    stopRep(); bump(id, dir);
+    (function loop(wait) { rep = setTimeout(function() { bump(id, dir); loop(90); }, wait); })(420);
+  });
+  ['pointerup', 'pointercancel', 'blur'].forEach(function(n) { window.addEventListener(n, stopRep); });
+  document.addEventListener('contextmenu', function(ev) { if (ev.target.closest('[data-w]')) ev.preventDefault(); });
+  document.addEventListener('input', function(ev) {
+    var b = ev.target.closest('.weight');
+    if (b) setWeight(b.getAttribute('data-id'), parseFloat(ev.target.value.replace(',', '.')), true);
+  });
+  document.addEventListener('focusin', function(ev) { if (ev.target.matches('.weight input')) ev.target.select(); });
+  document.addEventListener('focusout', function(ev) {
+    var b = ev.target.closest && ev.target.closest('.weight');
+    if (b && ev.target.tagName === 'INPUT') { var id = b.getAttribute('data-id'), e = def(id), v = box(id)[id] || 0; setWeight(id, e.kit ? (v ? snap(e, v) : e.w0) : v); }
+  });
+
+  // Petit compteur de reps (repos, correction en fin de séance)
+  function mini(id, k, n) {
+    var e = EX[id];
+    return '<div class="mini" data-id="' + id + '" data-k="' + k + '"><button type="button" class="tap" data-r="-1" aria-label="Moins">' + icon('minus') + '</button><b class="num" aria-live="polite">' + val(e, n) + '</b><button type="button" class="tap" data-r="1" aria-label="Plus">' + icon('plus') + '</button></div>';
+  }
+  function setRep(b) {
+    var m = b.parentNode, id = m.getAttribute('data-id'), e = EX[id], src = S ? S.sets : END.e.s, s = src[id][+m.getAttribute('data-k')];
+    s[0] = Math.min(300, Math.max(0, s[0] + b.getAttribute('data-r') * (e.hold ? 5 : 1)));
+    m.querySelector('b').textContent = val(e, s[0]);
+    haptic();
+    if (S) { save(); chips(); } else saveEnd();
+  }
+
+  /* ══ ONGLETS ══ */
+  var RENDER = [renderToday, renderHome, renderFood, renderProg], scrolls = [0, 0, 0, 0];
+  function goTab(n) {
+    if (n === tab) { window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); return; }
+    scrolls[tab] = window.scrollY;
+    var dir = n > tab ? 24 : -24;
+    tab = n;
+    paintTabs(); RENDER[tab]();
+    window.scrollTo(0, scrolls[tab]);
+    slide($('tab' + tab), dir, 0);
+  }
+  function paintTabs() {
+    $('tabThumb').style.transform = 'translateX(' + tab * 100 + '%)';
+    document.querySelectorAll('[data-tab]').forEach(function(b, i) {
+      if (i === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      $('tab' + i).hidden = i !== tab;
     });
   }
+  function segmented(el, attr, on) {
+    el.querySelector('.thumb').style.transform = 'translateX(' + on * 100 + '%)';
+    el.querySelectorAll('[' + attr + ']').forEach(function(b, i) { b.setAttribute('aria-pressed', i === on); });
+  }
+
+  /* ══ ONGLET AUJOURD'HUI ══ */
+  function firstUndone() {
+    var dn = doneDays(), i;
+    for (i = 0; i < DAYS.length; i++) if (dn.indexOf(i) < 0) return i;
+    return -1;
+  }
+  function estimate(p, i) {
+    var d = p.days[i], prev = lastLog(i, p.id), s = 0;
+    if (prev && prev.total > 300) return Math.round(prev.total / 60) + ' min la dernière fois';
+    d.ex.forEach(function(e) { s += e.sets * ((e.dur || 40) + REST) + 60; });
+    return 'Environ ' + Math.round(s / 300) * 5 + ' min';
+  }
+  function facts(p, i) {
+    var n = 0;
+    p.days[i].ex.forEach(function(e) { n += e.sets; });
+    return '<div class="facts num"><span>' + icon('clock') + estimate(p, i) + '</span><span>' + icon('sets') + (p.days[i].ex[0].steps ? n + ' tours' : n + ' séries') + '</span></div>';
+  }
+  function mealNow() { var h = new Date().getHours(); return h < 11 ? 0 : h < 15 ? 1 : h < 18 ? 3 : 2; }
+  function renderToday() {
+    var t = iso(new Date()), log = logs(), mine = log.filter(function(l) { return l.d === t; }), lv = get(K.live, null), nx = firstUndone(), h = '', n = doneDays().length;
+    $('tDate').textContent = nice(t, { weekday: 'long', day: 'numeric', month: 'long' });
+    // Séance
+    if (lv) {
+      var lp = progById(lv.p);
+      h = '<p class="note">Séance en pause</p><h2>' + lp.days[lv.day].title + '</h2><button type="button" class="main tap" data-act="start">Reprendre la séance</button>';
+    } else {
+      mine.slice(-1).forEach(function(l) {
+        h += '<div class="okline">' + icon('check') + '<div><b>Séance faite</b><small class="num">' + dayOf(l).title + ', ' + Math.max(1, Math.round(l.total / 60)) + ' min</small></div><button type="button" class="pill tap" data-log="' + t + '">Voir</button></div>';
+      });
+      if (nx < 0) h += '<div class="nextup"><h2>Semaine bouclée</h2><p class="note" style="margin-top:6px">Tes ' + DAYS.length + ' séances sont faites. Repos, tu reprends lundi.</p></div>';
+      else if (mine.length) h += '<div class="nextup"><p class="note">Prochaine séance</p><b>' + DAYS[nx].title + '</b></div>';
+      else h += '<p class="note">' + P.name + ', séance ' + (nx + 1) + ' sur ' + DAYS.length + '</p><h2>' + DAYS[nx].title + '</h2>' + facts(P, nx) + '<button type="button" class="main tap" data-act="start" data-i="' + nx + '">Commencer la séance</button>';
+    }
+    $('tS').innerHTML = h + '<div class="segs" role="img" aria-label="' + n + ' sur ' + DAYS.length + ' cette semaine">' + DAYS.map(function(d, i) { return '<i style="--p:' + (i < n ? 1 : 0) + '"></i>'; }).join('') + '</div>';
+    // Repas
+    var g = get(K.fgoal, null), f = eaten(get(K.food, {})[t] || []), left = g ? g.k - Math.round(f.k) : 0;
+    $('tF').innerHTML = '<div class="head"><h2>Repas</h2><button type="button" class="pill tap" data-act="eat">Ajouter</button></div><button type="button" class="tile" data-act="food" aria-label="Voir les repas du jour"><span class="amount num"><b>' + N(g ? Math.abs(left) : f.k) + '</b><span>' + (!g ? 'kcal aujourd\'hui' : left >= 0 ? 'kcal restantes' : 'kcal au-dessus') + '</span></span>' +
+      (g ? '<span class="gauge k" style="display:block"><i style="--p:' + Math.min(1, f.k / g.k) + '"></i></span>' : '') + '</button>' +
+      (g ? (g.p ? '<p class="note num" style="margin-top:12px">Protéines : ' + N(f.p) + ' sur ' + N(g.p) + ' g</p>' : '') : '<button type="button" class="alt tap" data-act="fgoal" style="margin-top:0">Fixer mon objectif du jour</button>');
+    renderWater(false);
+    // Poids
+    var bw = get(K.body, []), l = bw[bw.length - 1], old = l && bw.filter(function(x) { return x.d >= iso(ago(30)); })[0], dl = old && l.v - old.v;
+    $('tW').innerHTML = '<div class="head"><h2>Poids</h2><button type="button" class="pill tap" data-act="bw">Noter</button></div>' +
+      (l ? '<p class="amount num" style="margin:8px 0 0"><b>' + kg(l.v) + '</b><span>kg</span></p><p class="note num">' + (old && old !== l ? (Math.abs(dl) < 0.05 ? 'Stable' : (dl > 0 ? '+' : '−') + kg(Math.abs(dl)) + ' kg') + ' depuis le ' + nice(old.d, { day: 'numeric', month: 'long' }) : 'Pesé le ' + nice(l.d, { day: 'numeric', month: 'long' })) + '</p>' :
+        '<p class="note" style="margin-top:8px">Une ou deux pesées par semaine suffisent, au réveil.</p>');
+    // Rappel de sauvegarde : seulement quand il y a de quoi perdre
+    var bk = get(K.backup, null), first = [log[0] && log[0].d, Object.keys(get(K.food, {})).sort()[0]].filter(Boolean).sort()[0];
+    $('tB').hidden = !(first && first < iso(ago(14)) && (!bk || bk < iso(ago(30))));
+  }
+
+  /* ══ PROGRAMMES + RÉGLAGES ══ */
+  function setProg(id) {
+    useProg(id); set(K.prog, id);
+    sel = Math.max(0, firstUndone()); sel2 = sel;
+    buildDays(); RENDER[tab]();
+  }
+  function progSheet() {
+    sheet('<h2>Ton programme</h2><ul class="opts">' + PROGS.map(function(p) {
+      return '<li><button type="button" data-prog="' + p.id + '" aria-pressed="' + (p === P) + '"><span><b>' + p.name + '</b><small>' + p.info + '</small></span>' + icon('check') + '</button></li>';
+    }).join('') + '</ul>' + (P.id === 'barre' ? '<p style="margin:12px 0 0">Élastique accroché à la porte :</p><div class="days d2" id="anch" role="group" aria-label="Ancrage de porte" style="margin:12px 0 20px"><i class="thumb"></i><button type="button" data-anch="0">Avec ancrage</button><button type="button" data-anch="1">Sans ancrage</button></div>' : '') +
+      '<button type="button" class="main tap" data-act="shut">Terminé</button>');
+    if ($('anch')) segmented($('anch'), 'data-anch', noAnchor);
+  }
+  function cfgSheet() {
+    var g = get(K.fgoal, null), b = get(K.backup, null);
+    function row(act, t, s) { return '<li><button type="button" data-act="' + act + '"><span><b>' + t + '</b><small class="num">' + s + '</small></span>' + icon('next') + '</button></li>'; }
+    sheet('<h2>Réglages</h2><ul class="opts">' + row('prog', 'Programme', P.name) + row('fgoal', 'Objectif de calories', g ? N(g.k) + ' kcal par jour' : 'Pas encore fixé') + row('goal', 'Objectif d\'eau', L(goalCl()) + ' par jour') +
+      row('backup', 'Sauvegarder mes données', b ? 'Dernière sauvegarde le ' + nice(b, { day: 'numeric', month: 'long' }) : 'Jamais fait. Tout est stocké sur ce téléphone.') +
+      '<li><label><span><b>Restaurer une sauvegarde</b><small>Choisis le fichier enregistré</small></span>' + icon('next') + '<input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain"></label></li>' +
+      '<li><a href="barre.html"><span><b>Ancienne page Barre</b><small>Avec son historique de semaines</small></span>' + icon('next') + '</a></li><li><a href="index.html"><span><b>Ancienne page Callisthénie</b><small>Avec son historique de semaines</small></span>' + icon('next') + '</a></li></ul>' +
+      '<p class="src">Aliments : <a href="https://ciqual.anses.fr/" target="_blank" rel="noopener">Ciqual, Anses</a> et <a href="https://fr.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts (ODbL)</a>.</p>');
+  }
+
+  /* ══ SAUVEGARDE ══ Un seul fichier, à ranger où on veut. Rien ne part sur un serveur. */
+  var SAVED = ['start', 'w', 'log', 'body', 'water', 'goal', 'food', 'own', 'recipes', 'foods', 'fgoal', 'prog', 'anchor', 'mig'];
+  var LISTS = ['log', 'body', 'own', 'recipes', 'foods'], MAPS = ['w', 'water', 'food', 'fgoal'];
+  function backup() {
+    var d = {}, day = iso(new Date());
+    SAVED.forEach(function(k) { var v = get(K[k], null); if (v !== null) d[k] = v; });
+    var txt = JSON.stringify({ app: 'sport', v: 1, date: day, data: d }), name = 'sport-' + day, f = null;
+    function ok() { set(K.backup, day); toast('Données sauvegardées', 'check'); shut($('box')); if (tab === 0) renderToday(); }
+    if (navigator.canShare && window.File && matchMedia('(pointer: coarse)').matches) f = [['.json', 'application/json'], ['.txt', 'text/plain']].map(function(t) { return new File([txt], name + t[0], { type: t[1] }); }).filter(function(x) { return navigator.canShare({ files: [x] }); })[0];
+    if (f) { navigator.share({ files: [f] }).then(ok, function(e) { if (e.name !== 'AbortError') save(); }); return; }
+    save();
+    function save() {
+      var a = document.createElement('a'), u = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+      a.href = u; a.download = name + '.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function() { URL.revokeObjectURL(u); }, 1e4); ok();
+    }
+  }
+  var incoming = null;
+  function readBackup(file) {
+    var r = new FileReader();
+    r.onload = function() {
+      try {
+        var j = JSON.parse(r.result), d = j.data;
+        if (j.app !== 'sport' || !d) throw 0;
+        LISTS.forEach(function(k) { if (k in d && !Array.isArray(d[k])) throw 0; });
+        MAPS.forEach(function(k) { if (k in d && (typeof d[k] !== 'object' || !d[k] || Array.isArray(d[k]))) throw 0; });
+        if (!/^\d{4}-\d\d-\d\d$/.test(j.date)) throw 0;
+        incoming = d;
+        sheet('<h2>Restaurer cette sauvegarde ?</h2><p>Elle date du ' + nice(j.date, { day: 'numeric', month: 'long', year: 'numeric' }) + ' et contient ' + plural((d.log || []).length, 'séance') + ', ' + plural(Object.keys(d.food || {}).length, 'jour') + ' de repas et ' + plural((d.body || []).length, 'pesée') + '. Elle remplacera ce qui est sur ce téléphone.</p><button type="button" class="main tap" data-act="restore">Remplacer mes données</button><button type="button" class="alt tap drop" data-act="shut">Annuler</button>');
+      } catch(e) { sheet('<h2>Fichier non reconnu</h2><p>Choisis un fichier dont le nom commence par « sport- », créé avec « Sauvegarder mes données ».</p><button type="button" class="main tap" data-act="cfg">Retour aux réglages</button>'); }
+    };
+    r.readAsText(file);
+  }
+  function restore() {
+    SAVED.concat('live', 'rdraft').forEach(function(k) { del(K[k]); });
+    SAVED.forEach(function(k) { if (k in incoming) set(K[k], incoming[k]); });
+    location.reload();
+  }
+  document.addEventListener('change', function(ev) { if (ev.target.id === 'bkFile' && ev.target.files[0]) readBackup(ev.target.files[0]); });
+
+  /* ══ ONGLET SÉANCE ══ */
+  function buildDays() {
+    [['days', 'data-day'], ['days2', 'data-day2']].forEach(function(x) {
+      $(x[0]).innerHTML = '<i class="thumb"' + (x[0] === 'days' ? ' id="thumb"' : '') + '></i>' + DAYS.map(function(d, i) { return '<button type="button" ' + x[1] + '="' + i + '" aria-label="' + d.day + '">' + d.day.slice(0, 3) + '</button>'; }).join('');
+    });
+  }
+  function lastLog(day, p) {
+    var log = logs();
+    for (var i = log.length - 1; i >= 0; i--) if (log[i].day === day && log[i].p === p) return log[i];
+    return null;
+  }
+  function renderHome() {
+    var done = doneDays(), d = DAYS[sel], lv = get(K.live, null);
+    $('progName').textContent = P.name;
+    $('weekNo').textContent = 'Semaine ' + weekNo();
+    segmented($('days'), 'data-day', sel);
+    document.querySelectorAll('[data-day]').forEach(function(b, i) {
+      var ok = done.indexOf(i) >= 0, has = b.querySelector('.ok');
+      b.setAttribute('aria-label', DAYS[i].day + (ok ? ', fait' : ''));
+      if (ok && !has) b.insertAdjacentHTML('beforeend', icon('check', 'ok'));
+      if (!ok && has) has.remove();
+    });
+    $('dayTitle').textContent = d.title;
+    $('facts').innerHTML = facts(P, sel);
+    $('cool').textContent = d.cool ? 'Pour finir : ' + d.cool.charAt(0).toLowerCase() + d.cool.slice(1) : '';
+    $('startBtn').textContent = lv ? 'Reprendre la séance de ' + progById(lv.p).days[lv.day].day.toLowerCase() : (done.indexOf(sel) >= 0 ? 'Refaire la séance' : 'Commencer la séance');
+    $('list').innerHTML = '<li><div class="line">' + icon('flame') + '<div><b>Échauffement</b><small>' + d.warm + '</small></div></div></li>' + exOf(d).map(function(e, i) {
+      return '<li><button type="button" class="line" data-ex aria-expanded="false"><span class="num">' + (i + 1) + '</span><span><b>' + e.name + '</b><small>' + e.mus + '</small></span>' +
+        '<span class="r num"><b>' + (e.steps ? e.sets + ' tours' : e.sets + ' × ' + (e.hold ? e.hold + ' s' : aim(e))) + '</b><small data-wt="' + e.id + '">' + wText(e) + '</small></span></button>' +
+        '<div class="fold"><div><div>' + howBox(e) + weightBox(e.id) + '</div></div></div></li>';
+    }).join('');
+  }
+  function toggleEx(b) {
+    var li = b.parentNode, was = li.classList.contains('open'), old = li.parentNode.querySelector('.open'), c;
+    if (old) { old.classList.remove('open'); old.firstChild.setAttribute('aria-expanded', 'false'); }
+    if (!was) {
+      li.classList.add('open'); b.setAttribute('aria-expanded', 'true');
+      if ((c = li.querySelector('.chart'))) drawEx(c);
+    }
+  }
+  function goDay(to) {
+    var dir = to - sel;
+    if (!dir) return;
+    sel = to; renderHome(); slide($('day'), dir > 0 ? 32 : -32, 0);
+  }
+  // Glisser pour changer de jour : la page et le curseur suivent le doigt
+  var sw = null, DAYEL = $('day');
+  DAYEL.addEventListener('touchstart', function(ev) {
+    var t = ev.touches[0];
+    sw = ev.touches.length > 1 || t.clientX < 24 || ev.target.closest('.weight') ? null : { x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, on: false };
+  }, { passive: true });
+  DAYEL.addEventListener('touchmove', function(ev) {
+    if (!sw) return;
+    var t = ev.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (!sw.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+      if (Math.abs(dx) < 12) return;
+      sw.on = true; $('thumb').style.transition = 'none';
+    }
+    if ((dx > 0 && !sel) || (dx < 0 && sel === DAYS.length - 1)) dx *= 0.25; // bord : ça résiste
+    sw.dx = dx;
+    DAYEL.style.transform = 'translateX(' + dx + 'px)';
+    DAYEL.style.opacity = 1 - Math.min(0.6, Math.abs(dx) / 420);
+    $('thumb').style.transform = 'translateX(' + (sel * 100 - dx / DAYEL.clientWidth * 100) + '%)';
+  }, { passive: true });
+  function endSwipe(ev) {
+    if (!sw || !sw.on) { sw = null; return; }
+    var dx = sw.dx, fast = Math.abs(dx) / (Date.now() - sw.t) > 0.45, to = sel + (dx < 0 ? 1 : -1);
+    sw = null;
+    DAYEL.style.transform = DAYEL.style.opacity = $('thumb').style.transition = '';
+    if (ev.type === 'touchend' && DAYS[to] && (Math.abs(dx) > 90 || (fast && Math.abs(dx) > 24))) { haptic(); goDay(to); return; }
+    segmented($('days'), 'data-day', sel);
+    if (DAYEL.animate && !calm()) DAYEL.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.32,0.72,0,1)' });
+  }
+  DAYEL.addEventListener('touchend', endSwipe);
+  DAYEL.addEventListener('touchcancel', endSwipe);
+
+  /* ══ COURBES ══
+     pts : [{ d, v }] · f : valeur → texte · avg : ligne = moyenne sur 7 jours, points = valeurs brutes */
+  function chart(el, pts, f, avg) {
+    var W = el.clientWidth, H = 172, L = 7, R = 42, T = 10, B = 28, n = pts.length;
+    if (!W || !n) return;
+    var t = pts.map(function(p) { return +date(p.d); }), v = pts.map(function(p) { return p.v; });
+    var line = avg ? t.map(function(x, i) { var s = 0, c = 0; for (var j = i; j >= 0 && x - t[j] < 7 * DAY; j--) { s += v[j]; c++; } return s / c; }) : v;
+    var lo = Math.min.apply(0, v), hi = Math.max.apply(0, v), st = [0.5, 1, 2, 5, 10, 20, 50, 100].filter(function(s) { return (hi - lo) / s <= 3; })[0] || 200;
+    lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+    if (hi === lo) { hi += st; lo = Math.max(0, lo - st); }
+    function X(x) { return n < 2 ? (W - R + L) / 2 : L + (x - t[0]) / (t[n - 1] - t[0]) * (W - L - R); }
+    function Y(y) { return T + (hi - y) / (hi - lo) * (H - T - B); }
+    var g = '', xs = t.map(X), ys = v.map(Y), ly = line.map(Y), k, id = 'g' + Math.random().toString(36).slice(2);
+    for (k = lo; k <= hi + 1e-9; k += st) g += '<line class="gl" x1="0" x2="' + (W - R + 6) + '" y1="' + Y(k) + '" y2="' + Y(k) + '"/><text x="' + W + '" y="' + (Y(k) + 4) + '" text-anchor="end">' + kg(k) + '</text>';
+    var path = 'M' + xs.map(function(x, i) { return x.toFixed(1) + ' ' + ly[i].toFixed(1); }).join('L');
+    if (n > 1) {
+      g += '<linearGradient id="' + id + '" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#47c8ff" stop-opacity="0.16"/><stop offset="1" stop-color="#47c8ff" stop-opacity="0"/></linearGradient>' +
+        '<path class="ar" fill="url(#' + id + ')" d="' + path + 'L' + xs[n - 1] + ' ' + (H - B) + 'L' + xs[0] + ' ' + (H - B) + 'Z"/>';
+      if (avg) g += xs.map(function(x, i) { return '<circle class="raw" cx="' + x + '" cy="' + ys[i] + '" r="2.5"/>'; }).join('');
+      g += '<path class="ln" pathLength="1" d="' + path + '"/><text x="0" y="' + (H - 6) + '">' + nice(pts[0].d) + '</text>';
+    }
+    g += '<text x="' + (n > 1 ? W - R + 6 : (W - R + L) / 2) + '" y="' + (H - 6) + '" text-anchor="' + (n > 1 ? 'end' : 'middle') + '">' + nice(pts[n - 1].d) + '</text>';
+    el.innerHTML = '<p class="read num"><b></b><span></span></p><svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" tabindex="0" role="img" aria-label="Courbe, ' + plural(n, 'point') + ', de ' + f(v[0]) + ' à ' + f(v[n - 1]) + '">' + g +
+      '<line class="cx" y1="' + T + '" y2="' + (H - B) + '"/><circle class="dot" r="5"/></svg>';
+    el._c = { pts: pts, xs: xs, ys: avg ? ly : ys, raw: ys, f: f, i: n - 1 };
+    point(el, n - 1, false);
+  }
+  function point(el, i, on) {
+    var c = el._c, p = c.pts[i];
+    c.i = i;
+    el.classList.toggle('on', on);
+    el.querySelector('.read b').textContent = c.f(p.v);
+    el.querySelector('.read span').textContent = p.d === iso(new Date()) ? 'Aujourd\'hui' : nice(p.d, { weekday: 'short', day: 'numeric', month: 'long' });
+    var l = el.querySelector('.cx'), o = el.querySelector('.dot');
+    l.setAttribute('x1', c.xs[i]); l.setAttribute('x2', c.xs[i]);
+    o.setAttribute('cx', c.xs[i]); o.setAttribute('cy', on ? c.raw[i] : c.ys[i]);
+  }
+  function scrub(ev) {
+    var s = ev.target.closest && ev.target.closest('.chart svg');
+    if (!s) return;
+    var el = s.parentNode, x = ev.clientX - s.getBoundingClientRect().left, b = 0;
+    el._c.xs.forEach(function(v, i) { if (Math.abs(v - x) < Math.abs(el._c.xs[b] - x)) b = i; });
+    if (b !== el._c.i && ev.pointerType === 'touch') haptic();
+    point(el, b, true);
+  }
+  function unscrub() { document.querySelectorAll('.chart.on').forEach(function(el) { point(el, el._c.pts.length - 1, false); }); }
+  document.addEventListener('pointerdown', scrub);
+  document.addEventListener('pointermove', function(ev) { if (ev.target.closest && ev.target.closest('.chart svg')) scrub(ev); else if (ev.pointerType === 'mouse') unscrub(); });
+  document.addEventListener('pointerup', function(ev) { if (ev.pointerType !== 'mouse') unscrub(); });
+  document.addEventListener('pointercancel', unscrub);
+  function spark(pts) {
+    if (!pts.length) return '';
+    pts = pts.slice(-12);
+    var v = pts.map(function(p) { return p.v; }), lo = Math.min.apply(0, v), hi = Math.max.apply(0, v), n = v.length;
+    var q = v.map(function(y, i) { return [n < 2 ? 60 : 3 + i / (n - 1) * 57, hi === lo ? 14 : 24 - (y - lo) / (hi - lo) * 20]; });
+    return '<svg class="spark" viewBox="0 0 64 28" aria-hidden="true">' + (n > 1 ? '<path d="M' + q.map(function(p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L') + '"/>' : '') + '<circle cx="' + q[n - 1][0] + '" cy="' + q[n - 1][1] + '" r="4"/></svg>';
+  }
+
+  /* ══ ONGLET PROGRÈS ══ */
+  var sel2 = 0, month = 0;
+  function streak(log) {
+    var by = {}, n = 0, m = monday(new Date());
+    log.forEach(function(l) { var w = iso(monday(date(l.d))); by[w] = (by[w] || 0) + 1; });
+    if (by[iso(m)] >= HELD) n++; // semaine en cours : elle compte si elle est tenue, sans casser la série sinon
+    for (m.setDate(m.getDate() - 7); by[iso(m)] >= HELD; m.setDate(m.getDate() - 7)) n++;
+    return n;
+  }
+  var view = 0;
+  function renderProg() {
+    segmented($('views'), 'data-view', view);
+    $('vw0').hidden = view !== 0; $('vw1').hidden = view !== 1;
+    if (view) { renderWater(false); renderBw(); return; }
+    var log = logs(), mo = iso(monday(new Date())), done = log.filter(function(l) { return l.d >= mo; }).length, st = streak(log);
+    $('regT').textContent = plural(done, 'séance') + (done > DAYS.length ? '' : ' sur ' + DAYS.length) + ' cette semaine';
+    $('regS').innerHTML = DAYS.map(function(d, i) { return '<i style="--p:' + (i < done ? 1 : 0) + '"></i>'; }).join('');
+    $('regN').textContent = !log.length ? 'Ta première séance apparaîtra ici.' : st ? plural(st, 'semaine') + ' d\'affilée à ' + HELD + ' séances ou plus. ' + plural(log.length, 'séance') + ' en tout.' : plural(log.length, 'séance') + ' en tout. Une semaine compte à partir de ' + HELD + ' séances.';
+    renderCal(log); renderExos(log);
+  }
+  function renderCal(log) {
+    var now = new Date(), f = new Date(now.getFullYear(), now.getMonth() + month, 1), n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(), has = {}, h = '', i, k, today = iso(now);
+    log.forEach(function(l) { has[l.d] = 1; });
+    'LMMJVSD'.split('').forEach(function(c) { h += '<span class="wd" aria-hidden="true">' + c + '</span>'; });
+    for (i = (f.getDay() + 6) % 7; i > 0; i--) h += '<span></span>';
+    for (i = 1; i <= n; i++) {
+      k = iso(new Date(f.getFullYear(), f.getMonth(), i));
+      h += has[k] ? '<button type="button" class="tap' + (k === today ? ' today' : '') + '" data-log="' + k + '" aria-label="Séance du ' + nice(k, { day: 'numeric', month: 'long' }) + '"><i>' + i + '</i></button>' : '<span' + (k === today ? ' class="today"' : '') + '><i>' + i + '</i></span>';
+    }
+    $('calT').textContent = f.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    $('calG').innerHTML = h;
+    $('calN').disabled = month >= 0;
+    $('calP').disabled = !log.length || iso(f) <= log[0].d.slice(0, 8) + '01';
+  }
+  function renderExos(log) {
+    segmented($('days2'), 'data-day2', sel2);
+    $('exos').innerHTML = exOf(DAYS[sel2]).map(function(e, i) {
+      var p = points(e, log), b = best(e.id, log);
+      var txt = !p.length ? 'Pas encore de mesure' : 'Record : ' + (e.step ? kg(b[1]) + ' kg' : val(e, b[0]));
+      var inner = '<span class="num">' + (i + 1) + '</span><span><b>' + e.name + '</b><small class="num">' + txt + '</small></span>' + spark(p);
+      return p.length ? '<li><button type="button" class="line" data-ex aria-expanded="false">' + inner + '</button><div class="fold"><div><div><div class="chart" data-c="' + e.id + '"></div><ul class="hist num">' +
+        p.slice(-5).reverse().map(function(x) { return '<li><span>' + nice(x.d) + '</span><span>' + x.s.map(function(s) { return s[0]; }).join(', ') + (e.hold ? ' s' : ' reps') + '</span><b>' + (e.step ? kg(x.v) + ' kg' : '') + '</b></li>'; }).join('') +
+        '</ul></div></div></div></li>' : '<li><div class="line">' + inner + '</div></li>';
+    }).join('');
+  }
+  function drawEx(c) {
+    var e = EX[c.getAttribute('data-c')];
+    chart(c, points(e, logs()), function(v) { return e.step ? kg(v) + ' kg' : val(e, v); });
+  }
+
+  /* ══ ONGLET REPAS ══
+     Un aliment : { n: nom, b: marque, k, p, c, f: pour 100 g, u: 'ml' si liquide, s: [portion, g], x: valeurs incomplètes }
+     food  : { date: [aliment + { m: repas, q: grammes }] } · foods : aliments déjà utilisés + { q: dernière quantité, fav }
+     own   : produits créés { …aliment, oid, code } · recipes : [{ rid, n, parts, w: poids cuit, items: [aliment + q] }]
+     fgoal : { k, p, c, f } par jour, saisi à la main */
+  var MEALS = ['Petit-déjeuner', 'Déjeuner', 'Dîner', 'Collations'], INTO = ['au petit-déjeuner', 'au déjeuner', 'au dîner', 'aux collations'];
+  var MAC = [['p', 'Protéines'], ['c', 'Glucides'], ['f', 'Lipides']];
+  var fday = 0, meal = 0, mode = 0, R = null, forR = false, pick = null, found = [], net = { q: '', state: '', list: [] }, netT = null, netA = null, cache = {};
+  BASE = BASE.map(function(a) { return { n: a[0], b: '', k: a[1], p: a[2], c: a[3], f: a[4], s: [a[5], a[6]], u: a[7] ? 'ml' : '' }; });
+  function esc(s) { return String(s).replace(/[&<>"']/g, function(c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function norm(s) { return String(s).toLowerCase().replace(/œ/g, 'oe').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function N(v) { return Math.round(v).toLocaleString('fr-FR'); }
+  function toNum(s) { var v = parseFloat(String(s).replace(',', '.')); return v >= 0 && isFinite(v) ? v : null; }
+  function qty(x) { return x.z ? 'Estimation' : N(x.q) + ' ' + (x.u || 'g'); }
+  function fkey(f) { return f.rid ? 'r' + f.rid : f.oid ? 'o' + f.oid : norm(f.n + '|' + (f.b || '')); }
+  function eaten(list) {
+    return list.reduce(function(t, x) { ['k', 'p', 'c', 'f'].forEach(function(m) { t[m] += x[m] * x.q / 100; }); return t; }, { k: 0, p: 0, c: 0, f: 0 });
+  }
+  // Une recette se comporte comme un aliment : valeurs pour 100 g et poids d'une part
+  function weigh(items) { return items.reduce(function(a, x) { return a + x.q; }, 0); }
+  function recFood(x) {
+    var t = eaten(x.items), w = x.w || weigh(x.items) || 1, f = { n: x.n, b: 'Recette', rid: x.rid, u: '', s: ['1 part', Math.max(1, Math.round(w / x.parts))] };
+    ['k', 'p', 'c', 'f'].forEach(function(m) { f[m] = Math.round(t[m] / w * 1e4) / 100; });
+    return f;
+  }
+  function recs() { return get(K.recipes, []).map(recFood); }
+  // Aliments déjà utilisés, avec les valeurs à jour si la recette ou le produit a été modifié depuis
+  function used() {
+    var by = {};
+    recs().concat(get(K.own, [])).forEach(function(f) { by[fkey(f)] = f; });
+    return get(K.foods, []).map(function(f) {
+      if (!f.rid && !f.oid) return f;
+      var l = by[fkey(f)];
+      if (!l) return null;
+      l = Object.assign({}, l); l.q = f.q; l.fav = f.fav;
+      return l;
+    }).filter(Boolean);
+  }
+  function fdate(off) { return iso(ago(-(fday + (off || 0)))); }
+  function foodSave(d, list) {
+    var all = get(K.food, {}), keep = iso(ago(400));
+    if (list.length) all[d] = list; else delete all[d];
+    Object.keys(all).forEach(function(x) { if (x < keep) delete all[x]; });
+    set(K.food, all);
+  }
+  function renderFood() {
+    var all = get(K.food, {}), d = fdate(), list = all[d] || [], was = all[fdate(-1)] || [], g = get(K.fgoal, null), t = eaten(list), left = g ? g.k - Math.round(t.k) : 0;
+    $('fDay').textContent = fday === 0 ? 'Aujourd\'hui' : fday === -1 ? 'Hier' : nice(d, { weekday: 'short', day: 'numeric', month: 'short' });
+    $('fNext').disabled = fday >= 0;
+    $('fSum').innerHTML = '<p class="amount num"><b>' + N(g ? Math.abs(left) : t.k) + '</b><span>' + (!g ? 'kcal' : left >= 0 ? 'kcal restantes' : 'kcal au-dessus') + '</span></p>' +
+      (g ? '<div class="gauge k"><i style="--p:' + Math.min(1, t.k / g.k) + '"></i></div><div class="head"><p class="note num">' + N(t.k) + ' sur ' + N(g.k) + ' kcal</p><button type="button" class="link" data-act="fgoal">Changer l\'objectif</button></div>' :
+        '<button type="button" class="alt tap" data-act="fgoal">Fixer mon objectif du jour</button>') +
+      '<div class="mac num">' + MAC.map(function(m) { var a = g && g[m[0]]; return '<div>' + m[1] + '<b>' + N(t[m[0]]) + (a ? ' <small>/ ' + N(a) + ' g</small>' : ' g') + '</b>' + (a ? '<div class="gauge"><i style="--p:' + Math.min(1, t[m[0]] / a) + '"></i></div>' : '') + '</div>'; }).join('') + '</div>';
+    $('meals').innerHTML = MEALS.map(function(name, m) {
+      var mine = list.filter(function(x) { return x.m === m; });
+      return '<div class="panel meal"><div class="head"><h2>' + name + '</h2><span class="num">' + (mine.length ? N(eaten(mine).k) + ' kcal' : '') + '</span><button type="button" class="round tap" data-meal="' + m + '" aria-label="Ajouter ' + INTO[m] + '">' + icon('plus') + '</button></div>' +
+        (mine.length ? '<ul>' + list.map(function(x, i) { return x.m === m ? '<li><button type="button" class="food" data-item="' + i + '"><span><b>' + esc(x.n) + '</b><small class="num">' + qty(x) + (x.b ? ', ' + esc(x.b) : '') + '</small></span><em class="num">' + N(x.k * x.q / 100) + ' kcal</em></button></li>' : ''; }).join('') + '</ul>' :
+          was.some(function(x) { return x.m === m; }) ? '<button type="button" class="link" data-copy="' + m + '">Reprendre celui de la veille</button>' : '') + '</div>';
+    }).join('');
+    var w = [], i;
+    for (i = 6; i >= 0; i--) { var k = iso(ago(i)); w.push({ d: k, v: eaten(all[k] || []).k }); }
+    week('fb', w, g && g.k, function(v) { return N(v) + ' kcal'; }, false);
+    var on = w.filter(function(x) { return x.v; });
+    if (on.length > 1) $('fbK').textContent = 'Moyenne de ' + N(on.reduce(function(a, x) { return a + x.v; }, 0) / on.length) + ' kcal sur ' + on.length + ' jours notés.' + (g ? ' Pointillés : ton objectif.' : '');
+  }
+
+  /* Ajout : aliments déjà pris, liste intégrée, puis Open Food Facts */
+  function layer(id) { // 'add', 'rec' ou rien : un seul panneau à la fois
+    ['add', 'rec'].forEach(function(x) { $(x).classList.toggle('on', x === id); $(x).inert = x !== id; });
+    $('home').inert = !!id; document.body.classList.toggle('lock', !!id);
+  }
+  function openAdd(m, md) {
+    if (m !== null) meal = m;
+    forR = m === null; mode = md || 0;
+    $('addT').textContent = forR ? 'Ajouter un ingrédient' : MEALS[meal]; $('fq').value = '';
+    net = { q: '', state: '', list: [] };
+    renderFound(); $('addPage').scrollTop = 0; layer('add');
+  }
+  function closeAdd() {
+    clearTimeout(netT); if (netA) netA.abort(); $('fq').blur();
+    if (forR) { forR = false; renderRec(); layer('rec'); } else { layer(null); RENDER[tab](); }
+  }
+  function match(list, q) {
+    var w = norm(q).split(/[^a-z0-9]+/).filter(Boolean);
+    return list.map(function(f) {
+      var s = ' ' + norm(f.n + ' ' + (f.b || '')).replace(/[^a-z0-9]+/g, ' ');
+      return { f: f, ok: w.every(function(x) { return s.indexOf(' ' + x) >= 0; }), r: s.indexOf(' ' + w[0]) * 100 + s.length };
+    }).filter(function(x) { return x.ok; }).sort(function(a, b) { return a.r - b.r; }).map(function(x) { return x.f; });
+  }
+  function renderFound() {
+    var q = $('fq').value.trim(), mine = used(), own = get(K.own, []), rc = recs(), h = '';
+    found = [];
+    segmented($('modes'), 'data-mode', mode);
+    function part(title, list) {
+      if (!list.length) return;
+      h += '<p class="lab">' + title + '</p>' + list.map(function(f) {
+        found.push(f);
+        return '<button type="button" class="food" data-found="' + (found.length - 1) + '"><span><b>' + esc(f.n) + '</b><small class="num">' + (f.b ? esc(f.b) + ', ' : '') + N(f.k) + ' kcal pour 100 ' + (f.u || 'g') + '</small></span>' + icon('plus') + '</button>';
+      }).join('');
+    }
+    if (mode) {
+      var src = mode === 1 ? rc : own, l = q ? match(src, q) : src;
+      part(mode === 1 ? 'Mes recettes' : 'Mes aliments', l);
+      if (!l.length) h += '<p class="wait">' + (q ? 'Rien ne correspond à « ' + esc(q) + ' ».' : mode === 1 ? 'Ajoute tes ingrédients une fois, l\'appli calcule les valeurs de chaque part.' : 'Un produit introuvable ? Recopie son étiquette, il restera ici.') + '</p>';
+      $('fRes').innerHTML = h + (mode === 1 ? '<button type="button" class="alt tap" data-act="rnew">' + (get(K.rdraft, null) ? 'Reprendre la recette en cours' : 'Créer une recette') + '</button>' : '<button type="button" class="alt tap" data-act="fnew">Créer un aliment</button>');
+      return;
+    }
+    if (!q) {
+      part('Favoris', mine.filter(function(f) { return f.fav; }));
+      part('Récents', mine.filter(function(f) { return !f.fav; }).slice(0, 25));
+      if (mine.length < 5) part('Pour commencer', BASE.filter(function(f) { return ['Banane', 'Œuf dur', 'Blanc de poulet grillé', 'Riz blanc cuit', 'Pain, baguette', 'Yaourt nature', 'Pâtes cuites', 'Flocons d\'avoine'].indexOf(f.n) >= 0; }));
+    } else {
+      var a = mine.filter(function(f) { return f.code && f.code === q; }).concat(match(mine, q)), seen = a.map(fkey);
+      var home = rc.concat(own).filter(function(f) { return f.code === q || match([f], q).length; }).filter(function(f) { return seen.indexOf(fkey(f)) < 0; });
+      part('Mes recettes et aliments', home); seen = seen.concat(home.map(fkey));
+      part('Déjà utilisés', a.slice(0, 8));
+      part('Aliments simples', match(BASE, q).filter(function(f) { return seen.indexOf(fkey(f)) < 0; }).slice(0, 12));
+      if (net.q === q) {
+        part('Produits du commerce', net.list.filter(function(f) { return seen.indexOf(fkey(f)) < 0; }));
+        if (net.state === 'wait') h += '<p class="wait" role="status"><i></i>Recherche des produits</p>';
+        if (net.state === 'none') h += '<p class="wait" role="status">' + (/^\d+$/.test(q) ? 'Code-barres inconnu. Crée le produit, tu le retrouveras avec ce code.' : 'Aucun produit du commerce trouvé pour « ' + esc(q) + ' ».') + '</p>';
+        if (net.state === 'fail') h += '<p class="wait" role="status">La recherche de produits ne répond pas. Vérifie ton réseau.</p><button type="button" class="pill tap" data-act="retry">Réessayer</button>';
+      }
+    }
+    $('fRes').innerHTML = h + (forR ? '<button type="button" class="alt tap" data-act="fnew">Créer un aliment</button>' : '<div class="two"><button type="button" class="alt tap" data-act="quick">Ajout rapide</button><button type="button" class="alt tap" data-act="fnew">Créer un aliment</button></div>');
+  }
+  function fromOff(p) {
+    var n = p.nutriments || {}, k = +n['energy-kcal_100g'], b = p.brands, name = String(p.product_name || '').trim();
+    if (!(k >= 0)) k = n['energy-kj_100g'] / 4.184;
+    b = String((Array.isArray(b) ? b[0] : String(b || '').split(',')[0]) || '').replace(/^\w\w:/, '').trim();
+    if (b === b.toLowerCase()) b = b.replace(/-/g, ' ').replace(/(^| )\S/g, function(c) { return c.toUpperCase(); });
+    name = name.replace(/[\u2190-\u2bff\ufe0f\u200d]|[\ud83c-\ud83e][\udc00-\udfff]/g, '').replace(/\s+/g, ' ').trim();
+    if (!(k >= 0) || k > 950 || !/[a-zà-ÿ]{2}/i.test(name)) return null;
+    function m(x) { var v = +n[x + '_100g']; return v >= 0 ? Math.round(v * 10) / 10 : null; }
+    var P = m('proteins'), C = m('carbohydrates'), F = m('fat'), sq = +p.serving_quantity;
+    return { code: String(p.code || ''), n: name.slice(0, 90), b: b === b.toUpperCase() ? b.charAt(0) + b.slice(1).toLowerCase() : b, k: Math.round(k), p: P || 0, c: C || 0, f: F || 0, x: P === null || C === null || F === null ? 1 : 0,
+      s: sq > 0 && sq <= 1500 && sq !== 100 ? ['1 portion', Math.round(sq)] : null, u: /\d\s*(m|c|d)?l\b/i.test(p.quantity || '') ? 'ml' : '' };
+  }
+  function ask() {
+    if (mode) { renderFound(); return; }
+    var q = $('fq').value.trim(), code = /^\d{8,14}$/.test(q), F = 'code,product_name,brands,nutriments,quantity,serving_quantity';
+    clearTimeout(netT); if (netA) netA.abort();
+    net = { q: q, state: '', list: cache[q] || [] };
+    if (q.length < 3 || cache[q] || (/^\d+$/.test(q) && !code)) { renderFound(); return; }
+    net.state = 'wait'; renderFound();
+    netT = setTimeout(function() {
+      var ctl = netA = new AbortController(), slow = setTimeout(function() { ctl.abort(); }, 12000), e = encodeURIComponent(norm(q));
+      function js(u) { return fetch(u, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function(r) { if (r.status === 404 && code) return {}; if (!r.ok) throw 0; return r.json(); }); }
+      (code ? js('https://world.openfoodfacts.org/api/v2/product/' + q + '.json?fields=' + F).then(function(r) { return r.product ? [r.product] : []; }) :
+        js('https://search.openfoodfacts.org/search?langs=fr&page_size=50&sort_by=-unique_scans_n&fields=' + F + '&q=' + e).then(function(r) { if (!r.hits) throw 0; return r.hits; })
+          .catch(function(x) { if (ctl.signal.aborted) throw x; return js('https://world.openfoodfacts.org/cgi/search.pl?json=1&page_size=40&fields=' + F + '&search_terms=' + e).then(function(r) { return r.products || []; }); })
+      ).then(function(raw) {
+        var seen = {}, l = raw.map(fromOff).filter(function(f) { if (!f) return false; var y = norm(f.n) + f.k; if (seen[y]) return false; return (seen[y] = true); });
+        var near = code ? l : match(l, q);
+        if (!code) l = (near.length ? l.filter(function(f) { return near.indexOf(f) >= 0; }) : l).slice(0, 25);
+        cache[q] = l;
+        if (net.q === q) { net.list = l; net.state = l.length ? '' : 'none'; renderFound(); if (code && l[0] && pickCode === q) { pickCode = ''; pickSheet(l[0]); } }
+      }).catch(function() { if (net.q === q && netA === ctl) { net.state = 'fail'; renderFound(); } }).then(function() { clearTimeout(slow); });
+    }, code ? 0 : 450);
+  }
+
+  function pickSheet(f, item, ing) {
+    var old = used().filter(function(x) { return fkey(x) === fkey(f); })[0], c = [], u = f.u || 'g';
+    pick = { f: f, i: item === undefined ? null : item, ing: ing === undefined ? null : ing };
+    var ed = pick.i !== null || pick.ing !== null;
+    draft['@q'] = ed ? f.q : old && old.q || (f.s ? f.s[1] : 100);
+    FREE['@q'].u = u;
+    if (f.s) { c.push([f.s[0], f.s[1]]); if (/^1 /.test(f.s[0]) && f.s[1] <= 60) c.push(['× 2', f.s[1] * 2], ['× 3', f.s[1] * 3]); }
+    [50, 100, 150, 200].forEach(function(v) { if (c.length < 4) c.push([v + ' ' + u, v]); });
+    sheet('<div class="head"><h2>' + esc(f.n) + '</h2><button type="button" class="round tap star' + (old && old.fav ? ' on' : '') + '" data-act="fav" aria-pressed="' + !!(old && old.fav) + '" aria-label="Favori">' + icon('star') + '</button></div><p style="margin-bottom:0">' + (f.b ? esc(f.b) + ', ' : '') + N(f.k) + ' kcal pour 100 ' + u + (f.x ? '. Protéines, glucides ou lipides non renseignés dans la base.' : '') + '</p>' +
+      weightBox('@q') + '<div class="picks">' + c.map(function(x) { return '<button type="button" class="pill tap num" data-q="' + x[1] + '">' + esc(x[0]) + '</button>'; }).join('') + '</div><div class="mac four num" id="qSum"></div>' +
+      '<button type="button" class="main tap" data-act="fadd">' + (ed ? 'Enregistrer' : 'Ajouter ' + (forR ? 'à la recette' : INTO[meal])) + '</button>' + (ed ? '<button type="button" class="alt tap drop" data-act="fdel">' + (pick.i !== null ? 'Supprimer' : 'Enlever de la recette') + '</button>' : !forR && f.rid ? '<button type="button" class="alt tap" data-act="redit">Modifier la recette</button>' : f.oid ? '<button type="button" class="alt tap" data-act="oedit">Modifier l\'aliment</button>' : ''));
+    paintQ();
+  }
+  function paintQ() {
+    if (!$('qSum') || !pick) return;
+    var q = draft['@q'] || 0, f = pick.f;
+    $('qSum').innerHTML = [['k', 'Calories']].concat(MAC).map(function(m) { return '<div>' + m[1] + '<b>' + (m[0] === 'k' ? N(f.k * q / 100) : kg(Math.round(f[m[0]] * q / 10) / 10) + ' g') + '</b></div>'; }).join('');
+  }
+  FREE['@q'] = { step: 10, max: 3000, u: 'g', unit: '', l: 'Quantité', on: paintQ };
+  FREE['@e'] = { step: 50, from: 550, max: 6000, u: 'kcal', unit: 'À la louche, c\'est déjà bien', l: 'Calories estimées' };
+  FREE['@k'] = { step: 50, from: 1950, max: 9999, u: 'kcal', unit: 'Par jour', l: 'Calories par jour' };
+  function clean(f) { return { n: f.n, b: f.b || '', k: f.k, p: f.p, c: f.c, f: f.f, u: f.u || '', s: f.s || null, x: f.x || 0, rid: f.rid, oid: f.oid, code: f.code }; }
+  function remember(f, q, fav) {
+    var k = fkey(f), all = get(K.foods, []), old = all.filter(function(x) { return fkey(x) === k; })[0], x = clean(f);
+    x.q = q || old && old.q || 0; x.fav = fav === undefined ? !!(old && old.fav) : fav;
+    all = all.filter(function(y) { return fkey(y) !== k; });
+    if (x.q || x.fav) all.unshift(x);
+    var n = 0;
+    set(K.foods, all.filter(function(y) { return y.fav || n++ < 80; }));
+  }
+  function addPick() {
+    var q = draft['@q'], d = fdate(), list = (get(K.food, {})[d] || []).slice(), x;
+    if (!q) { $('box').querySelector('input').focus(); return; }
+    x = clean(pick.f); x.q = q;
+    if (forR || pick.ing !== null) {
+      if (pick.ing !== null) R.items[pick.ing] = x; else R.items.push(x);
+      keepR(); haptic(); shut($('box'));
+      if (forR) { remember(x, q); closeAdd(); } else renderRec();
+      return;
+    }
+    x.m = pick.i !== null ? list[pick.i].m : meal;
+    if (pick.i !== null) list[pick.i] = x; else list.push(x);
+    foodSave(d, list); remember(x, q); haptic(); shut($('box'));
+    if (pick.i !== null) { renderFood(); return; }
+    toast('Ajouté, ' + N(x.k * q / 100) + ' kcal', 'check');
+    $('fq').value = ''; net = { q: '', state: '', list: [] }; renderFound(); $('addPage').scrollTop = 0;
+  }
+  function field(id, label, wide, ph, v) { return '<label' + (wide ? ' class="w"' : '') + '><span>' + label + '</span><input id="' + id + '" type="text" autocomplete="off" ' + (/N$/.test(id) || id === 'nB' ? 'maxlength="60"' : 'inputmode="decimal" maxlength="6"') + ' placeholder="' + ph + '" value="' + esc(v === undefined || v === null ? '' : v) + '"></label>'; }
+  var editing = null;
+  function newSheet(o) {
+    var q = $('fq').value.trim(), code = /^\d{8,14}$/.test(q) ? q : '';
+    editing = o || null; o = o || { n: /^\d+$/.test(q) ? '' : q, code: code };
+    sheet('<h2>' + (editing ? 'Modifier l\'aliment' : 'Créer un aliment') + '</h2><p style="margin-bottom:16px">Recopie l\'étiquette, valeurs pour 100 g ou 100 ml.</p><div class="fields">' + field('nN', 'Nom', 1, 'Ex. : gâteau de mamie', o.n) + field('nB', 'Marque', 1, 'Facultatif', o.b) + field('nK', 'Calories (kcal)', 1, '0', o.k === undefined ? '' : kg(o.k)) +
+      MAC.map(function(m) { return field('n' + m[0], m[1], 0, '0 g', o[m[0]] ? kg(o[m[0]]) : ''); }).join('') + field('nS', 'Poids d\'une portion, en grammes', 1, 'Facultatif', o.s ? o.s[1] : '') + field('nE', 'Code-barres', 1, 'Facultatif', o.code) +
+      '</div><button type="button" class="main tap" data-act="fmake">' + (editing ? 'Enregistrer' : 'Continuer') + '</button>' + (editing ? '<button type="button" class="alt tap drop" data-act="odel">Supprimer l\'aliment</button>' : ''));
+  }
+  function makeFood() {
+    var n = $('nN').value.trim(), k = toNum($('nK').value), sv = toNum($('nS').value), l = get(K.own, []), f;
+    if (!n) { $('nN').focus(); return; }
+    if (k === null || k > 950) { $('nK').focus(); $('nK').select(); return; }
+    f = { oid: editing ? editing.oid : Date.now(), n: n, b: $('nB').value.trim(), k: k, u: '', s: sv ? ['1 portion', Math.round(sv)] : null, code: $('nE').value.replace(/\D/g, '') };
+    MAC.forEach(function(m) { f[m[0]] = toNum($('n' + m[0]).value) || 0; });
+    l = l.filter(function(x) { return x.oid !== f.oid; }); l.unshift(f); set(K.own, l);
+    renderFound();
+    if (editing) { shut($('box')); editing = null; } else pickSheet(f);
+  }
+
+  /* Recette : brouillon sauvegardé à chaque geste, rien n'est perdu si l'appli se ferme */
+  function keepR() { R.mod = 1; if (!R.rid) set(K.rdraft, R); }
+  function openRec(x) {
+    R = x ? JSON.parse(JSON.stringify(x)) : get(K.rdraft, null) || { n: '', parts: 2, w: 0, items: [] };
+    renderRec(); $('recPage').scrollTop = 0; layer('rec');
+  }
+  function renderRec() {
+    $('recT').textContent = R.rid ? 'Modifier la recette' : 'Nouvelle recette';
+    $('recIn').innerHTML = '<div class="fields">' + field('rN', 'Nom', 1, 'Ex. : chili maison', R.n) + field('rP', 'Nombre de parts', 0, '1', R.parts || '') + field('rW', 'Poids cuit (g)', 0, 'Facultatif', R.w || '') + '</div>' +
+      '<h2 class="sec">Ingrédients</h2>' + (R.items.length ? R.items.map(function(x, i) { return '<button type="button" class="food" data-ing="' + i + '"><span><b>' + esc(x.n) + '</b><small class="num">' + qty(x) + (x.b ? ', ' + esc(x.b) : '') + '</small></span><em class="num">' + N(x.k * x.q / 100) + ' kcal</em></button>'; }).join('') : '<p class="wait">Choisis « cru » ou « cuit » selon le moment où tu pèses.</p>') +
+      '<button type="button" class="alt tap" data-act="radd">Ajouter un ingrédient</button><h2 class="sec" style="margin-bottom:12px">Pour une part</h2><div class="panel"><div class="mac four num" id="rSum"></div></div>' +
+      '<button type="button" class="main tap" data-act="rsave">Enregistrer la recette</button><button type="button" class="alt tap drop" data-act="rdel">' + (R.rid ? 'Supprimer la recette' : 'Effacer le brouillon') + '</button>';
+    paintRec();
+  }
+  function paintRec() {
+    var t = eaten(R.items), p = R.parts || 1;
+    $('rSum').innerHTML = [['k', 'Calories']].concat(MAC).map(function(m) { return '<div>' + m[1] + '<b>' + N(t[m[0]] / p) + (m[0] === 'k' ? '' : ' g') + '</b></div>'; }).join('');
+  }
+  $('recIn').addEventListener('input', function() {
+    R.n = $('rN').value.slice(0, 60); R.parts = Math.min(50, Math.round(toNum($('rP').value) || 0)); R.w = Math.round(toNum($('rW').value) || 0);
+    keepR(); paintRec();
+  });
+  function closeRec() {
+    if (R.rid && R.mod && R.n.trim() && R.items.length) { saveRec(); return; } // recette existante : quitter garde les changements
+    openAdd(meal, 1);
+  }
+  function saveRec() {
+    if (!R.n.trim()) { $('rN').focus(); return; }
+    if (!R.items.length) { openAdd(null); return; }
+    R.n = R.n.trim(); R.parts = R.parts || 1; delete R.mod;
+    if (!R.rid) { R.rid = Date.now(); del(K.rdraft); }
+    var l = get(K.recipes, []).filter(function(x) { return x.rid !== R.rid; }); l.unshift(R);
+    set(K.recipes, l); haptic(); closeRec(); toast('Recette enregistrée', 'check');
+  }
+  // Resto, repas chez des amis : juste des calories, sans chercher d'aliment
+  function quickSheet(x, i) {
+    pick = { f: x || {}, i: x ? i : null, ing: null };
+    draft['@e'] = x && x.k;
+    sheet('<h2>' + (x ? 'Modifier l\'estimation' : 'Ajout rapide') + '</h2><p style="margin-bottom:0">Pour un resto ou un plat impossible à peser.</p>' + weightBox('@e') + '<div class="fields">' + field('eN', 'Nom', 1, 'Repas au resto', x && x.n) + field('ep', 'Protéines', 0, '0 g', x && x.p ? kg(x.p) : '') + field('ec', 'Glucides', 0, '0 g', x && x.c ? kg(x.c) : '') + field('ef', 'Lipides', 0, '0 g', x && x.f ? kg(x.f) : '') +
+      '</div><button type="button" class="main tap" data-act="quickOk">' + (x ? 'Enregistrer' : 'Ajouter ' + INTO[meal]) + '</button>' + (x ? '<button type="button" class="alt tap drop" data-act="fdel">Supprimer</button>' : ''));
+  }
+  function quickSave() {
+    if (!draft['@e']) { $('box').querySelector('input').focus(); return; }
+    var d = fdate(), l = (get(K.food, {})[d] || []).slice(), x = { z: 1, n: $('eN').value.trim() || 'Repas estimé', b: '', k: Math.round(draft['@e']), u: '', q: 100, m: pick.i !== null ? l[pick.i].m : meal };
+    MAC.forEach(function(m) { x[m[0]] = toNum($('e' + m[0]).value) || 0; });
+    if (pick.i !== null) l[pick.i] = x; else l.push(x);
+    foodSave(d, l); haptic(); shut($('box'));
+    if (pick.i !== null) RENDER[tab](); else { toast('Ajouté, ' + N(x.k) + ' kcal', 'check'); closeAdd(); }
+  }
+  function fgoalSheet() {
+    var g = get(K.fgoal, null) || {};
+    draft['@k'] = g.k;
+    sheet('<h2>Objectif du jour</h2>' + weightBox('@k') + '<p style="margin:0 0 12px">En grammes par jour, si tu veux les suivre aussi :</p><div class="fields">' + MAC.map(function(m) { return field('g' + m[0], m[1], 0, 'Libre', g[m[0]] ? kg(g[m[0]]) : ''); }).join('') + '</div><button type="button" class="main tap" data-act="fgoalSave">Enregistrer</button>' + (g.k ? '<button type="button" class="alt tap drop" data-act="fgoalDel">Enlever l\'objectif</button>' : ''));
+  }
+  function foodAct(act, b) {
+    var n;
+    if (act === 'addX') closeAdd();
+    else if (act === 'recX') closeRec();
+    else if (act === 'quick') quickSheet();
+    else if (act === 'quickOk') quickSave();
+    else if (act === 'scan') { $('fq').blur(); openScan(); }
+    else if (act === 'scanX') closeScan();
+    else if (act === 'scanType') { closeScan(); $('fq').focus(); }
+    else if (act === 'torch') { n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', n); if (cam && cam.st) cam.st.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: n }] }).catch(function() {}); }
+    else if (act === 'food') { fday = 0; goTab(2); }
+    else if (act === 'eat') { fday = 0; openAdd(mealNow()); }
+    else if (act === 'retry') ask();
+    else if (act === 'fnew') newSheet();
+    else if (act === 'fmake') makeFood();
+    else if (act === 'fadd') addPick();
+    else if (act === 'oedit') newSheet(get(K.own, []).filter(function(x) { return x.oid === pick.f.oid; })[0]);
+    else if (act === 'odel') { set(K.own, get(K.own, []).filter(function(x) { return x.oid !== editing.oid; })); shut($('box')); renderFound(); }
+    else if (act === 'rnew') openRec();
+    else if (act === 'redit') { n = get(K.recipes, []).filter(function(x) { return x.rid === pick.f.rid; })[0]; shut($('box')); if (n) openRec(n); }
+    else if (act === 'radd') openAdd(null);
+    else if (act === 'rsave') saveRec();
+    else if (act === 'rdel') {
+      if (!b._sure && (R.rid || R.items.length)) { b._sure = true; b.textContent = 'Toucher encore pour confirmer'; return; }
+      if (R.rid) set(K.recipes, get(K.recipes, []).filter(function(x) { return x.rid !== R.rid; })); else del(K.rdraft);
+      R.mod = 0; closeRec();
+    }
+    else if (act === 'fdel') {
+      if (pick.ing !== null) { R.items.splice(pick.ing, 1); keepR(); shut($('box')); renderRec(); return; }
+      n = (get(K.food, {})[fdate()] || []).slice(); n.splice(pick.i, 1); foodSave(fdate(), n); shut($('box')); RENDER[tab]();
+    }
+    else if (act === 'fav') { n = b.getAttribute('aria-pressed') !== 'true'; remember(pick.f, 0, n); b.classList.toggle('on', n); b.setAttribute('aria-pressed', n); haptic(); if ($('add').classList.contains('on')) renderFound(); }
+    else if (act === 'fgoal') fgoalSheet();
+    else if (act === 'fgoalDel') { del(K.fgoal); shut($('box')); RENDER[tab](); }
+    else if (act === 'fgoalSave') {
+      if (!draft['@k']) { $('box').querySelector('input').focus(); return; }
+      n = { k: Math.round(draft['@k']) };
+      MAC.forEach(function(m) { var v = toNum($('g' + m[0]).value); if (v) n[m[0]] = v; });
+      set(K.fgoal, n); shut($('box')); RENDER[tab]();
+    }
+    else return false;
+    return true;
+  }
+  $('fq').addEventListener('input', ask);
+  $('fq').addEventListener('keydown', function(ev) { if (ev.key === 'Enter') ev.target.blur(); });
+
+  /* ══ SCANNER ══
+     iPhone n'offre pas de lecteur de codes-barres aux pages web : celui-ci lit l'EAN-13, l'EAN-8 et l'UPC-A.
+     1. les bords des barres = là où la lumière change le plus vite  2. largeurs → chiffres  3. clé de contrôle */
+  var EAN = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'].map(function(s) { return s.split('').map(Number); });
+  var PAR = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+  function eanKey(c) { var s = 0, i, n = c.length; for (i = 0; i < n - 1; i++) s += +c[i] * ((n - i) % 2 ? 1 : 3); return (10 - s % 10) % 10 === +c[n - 1]; }
+  function eanLine(a) {
+    var n = a.length, e = [], i, d, hi = 0, g = new Float32Array(n);
+    for (i = 2; i < n - 2; i++) { g[i] = a[i + 1] + a[i + 2] * 0.5 - a[i - 1] - a[i - 2] * 0.5; if (Math.abs(g[i]) > hi) hi = Math.abs(g[i]); }
+    if (hi < 18) return null;
+    for (i = 3; i < n - 3; i++) {
+      d = Math.abs(g[i]);
+      if (d < hi * 0.13 || d < Math.abs(g[i - 1]) || d <= Math.abs(g[i + 1])) continue;
+      var l = Math.abs(g[i - 1]), r = Math.abs(g[i + 1]), q = l - 2 * d + r, p = { x: i + (q ? 0.5 * (l - r) / q : 0), s: g[i] < 0, d: d }, z = e[e.length - 1];
+      if (z && z.s === p.s) { if (p.d > z.d) e[e.length - 1] = p; } else e.push(p);
+    }
+    return eanRuns(e.map(function(p) { return p.x; }), e.map(function(p) { return p.s; })) || eanRuns(e.map(function(p) { return -p.x; }).reverse(), e.map(function(p) { return !p.s; }).reverse());
+  }
+  function eanRuns(x, bar) {
+    for (var i = 0; i < x.length - 43; i++) {
+      if (!bar[i]) continue;
+      var c = eanAt(x, i, 6, 95) || eanAt(x, i, 4, 67);
+      if (c) return c;
+    }
+    return null;
+  }
+  function eanAt(x, o, half, mods) {
+    var runs = half * 8 + 11, k, w = [], m, bl = 0, wh = 0, b, mid = 3 + half * 4;
+    if (o + runs >= x.length) return null;
+    m = (x[o + runs] - x[o]) / mods;
+    if (m < 0.9 || (o && x[o] - x[o - 1] < m * 4) || (o + runs + 1 < x.length && x[o + runs + 1] - x[o + runs] < m * 4)) return null;
+    for (k = 0; k < runs; k++) w.push(x[o + k + 1] - x[o + k]);
+    var G = [0, 1, 2, mid, mid + 1, mid + 2, mid + 3, mid + 4, runs - 3, runs - 2, runs - 1];
+    G.forEach(function(j) { if (j % 2) wh += w[j]; else bl += w[j]; });
+    b = (bl / 6 - wh / 5) / 2; // flou ou encre : barres toutes trop larges ou trop fines
+    if (Math.abs(b) > m * 0.7) return null;
+    w = w.map(function(v, j) { return j % 2 ? v + b : v - b; });
+    for (k = 0; k < G.length; k++) if (Math.abs(w[G[k]] - m) > m * 0.62) return null;
+    var code = '', par = '', err = 0;
+    for (k = 0; k < half * 2; k++) {
+      var s = 3 + k * 4 + (k >= half ? 5 : 0), v = w.slice(s, s + 4), t = v[0] + v[1] + v[2] + v[3], best = 9, dig = 0, set = 'L';
+      if (Math.abs(t - 7 * m) > m * 1.8) return null;
+      for (var y = 0; y < 10; y++) for (var f = 0; f < (half === 6 && k < 6 ? 2 : 1); f++) {
+        var E = 0;
+        for (var j = 0; j < 4; j++) E += Math.abs(v[j] * 7 / t - EAN[y][f ? 3 - j : j]);
+        if (E < best) { best = E; dig = y; set = f ? 'G' : 'L'; }
+      }
+      if (best > 1.7) return null;
+      err += best; code += dig; if (k < half) par += set;
+    }
+    if (err / (half * 2) > 0.95) return null;
+    if (half === 6) { var first = PAR.indexOf(par); if (first < 0) return null; code = first + code; }
+    return eanKey(code) ? code : null;
+  }
+
+  var cam = null, scanT = null, votes = {}, pickCode = '';
+  function openScan() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { scanMsg('L\'appareil photo n\'est pas disponible ici. Tape le numéro sous le code-barres.'); showScan(true); return; }
+    votes = {}; scanMsg('Place le code-barres dans le cadre'); showScan(true);
+    var mine = cam = { off: false };
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function(st) {
+      if (mine.off) { st.getTracks().forEach(function(t) { t.stop(); }); return; }
+      mine.st = st;
+      var v = $('scanV'), tr = st.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
+      v.srcObject = st; v.play().catch(function() {});
+      if (cap.focusMode && cap.focusMode.indexOf('continuous') >= 0) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function() {});
+      $('torch').style.visibility = cap.torch ? '' : 'hidden';
+      scanTick();
+    }).catch(function(e) {
+      if (mine.off) return;
+      scanMsg(e && e.name === 'NotAllowedError' ? 'Accès à l\'appareil photo refusé. Autorise-le dans les réglages de l\'iPhone, ou tape le numéro.' : 'Appareil photo introuvable. Tape le numéro sous le code-barres.');
+    });
+  }
+  function scanMsg(t) { $('scanP').textContent = t; }
+  function showScan(on) {
+    $('scan').classList.toggle('on', on); $('scan').inert = !on; $('add').inert = on;
+    $('scan').classList.remove('hit'); $('torch').style.visibility = 'hidden'; $('torch').setAttribute('aria-pressed', false);
+  }
+  function closeScan() {
+    clearTimeout(scanT);
+    if (cam) { cam.off = true; if (cam.st) cam.st.getTracks().forEach(function(t) { t.stop(); }); cam = null; }
+    $('scanV').srcObject = null; showScan(false);
+  }
+  var cv = null;
+  function scanTick() {
+    if (!cam) return;
+    var v = $('scanV'), W = v.videoWidth, H = v.videoHeight, code = null;
+    if (W && v.readyState >= 2) {
+      // Bande centrale de l'image, celle du cadre
+      var ch = Math.min(H, W * 0.6), w = Math.min(1100, W), h = Math.round(w * ch / W);
+      cv = cv || document.createElement('canvas'); cv.width = w; cv.height = h;
+      var c = cv.getContext('2d', { willReadFrequently: true });
+      c.drawImage(v, 0, (H * (H > W ? 0.47 : 0.5)) - ch / 2, W, ch, 0, 0, w, h);
+      code = scanImage(c.getImageData(0, 0, w, h).data, w, h);
+    }
+    if (code) { gotCode(code); return; }
+    scanT = setTimeout(scanTick, 70);
+  }
+  function scanImage(px, w, h) {
+    function lum(i) { i *= 4; return px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; }
+    function line(len, at) { var a = new Float32Array(len); for (var i = 0; i < len; i++) a[i] = at(i); return eanLine(a); }
+    for (var k = 1; k < 16; k++) {
+      var y = Math.round(h * k / 16), x = Math.round(w * k / 16);
+      // 3 lignes voisines moyennées : moins de grain. Une fois sur deux, le code tenu à la verticale.
+      var c = line(w, function(i) { return (lum((y - 2) * w + i) + lum(y * w + i) + lum((y + 2) * w + i)) / 3; }) || (k % 2 && x < w - 2 ? line(h, function(i) { return (lum(i * w + x - 2) + lum(i * w + x) + lum(i * w + x + 2)) / 3; }) : null);
+      if (c && (votes[c] = (votes[c] || 0) + 1) >= (c.length === 8 ? 4 : 2)) return c;
+    }
+    return null;
+  }
+  function gotCode(code) {
+    clearTimeout(scanT); haptic(); unlockAudio(); beep(1200, 0, 0.09);
+    $('scan').classList.add('hit');
+    setTimeout(function() {
+      if (!cam) return;
+      closeScan(); useCode(code);
+    }, 260);
+  }
+  function useCode(code) {
+    var known = get(K.own, []).concat(used()).filter(function(f) { return f.code === code; })[0];
+    mode = 0; $('fq').value = code; pickCode = known ? '' : code; ask();
+    if (known) pickSheet(known);
+  }
+
+  /* ══ EAU ET POIDS ══ */
+  var barSel = { wb: 6, fb: 6 }, range = 1, RANGES = [30, 90, 365];
+  function L(cl) { return kg(Math.round(cl / 5) * 5 / 100) + ' L'; }
+  function goalCl() { return get(K.goal, 200); }
+  function renderWater(moved, from) {
+    var w = get(K.water, {}), g = goalCl(), v = w[iso(new Date())] || 0, lv = $('lvl');
+    count($('wNow'), from === undefined ? v : from, v, L);
+    $('wGoal').textContent = v >= g ? 'Objectif atteint' : 'sur ' + L(g);
+    lv.style.transform = 'translateY(' + (100 - Math.min(1, v / g) * 100) + '%)';
+    lv.style.opacity = v ? 1 : 0;
+    if (moved) { lv.classList.remove('mv'); void lv.offsetWidth; lv.classList.add('mv'); }
+    $('wLess').disabled = !v;
+    var d = [], i;
+    for (i = 6; i >= 0; i--) { var k = iso(ago(i)); d.push({ d: k, v: w[k] || 0 }); }
+    week('wb', d, g, L, true);
+  }
+  // 7 barres et l'objectif en pointillés. dim : jour sous l'objectif en plus pâle
+  function week(id, d, g, f, dim) {
+    var el = $(id), on = barSel[id], h = 100 / (Math.max.apply(0, d.map(function(x) { return x.v; }).concat(g || 1)) * 1.08); // 100 px utiles, un peu d'air au-dessus
+    if (el.children.length !== 8) el.innerHTML = d.map(function(x, i) { return '<button type="button" data-bar="' + i + '"><i style="animation-delay:' + i * 30 + 'ms"></i><span></span></button>'; }).join('') + '<div class="aim"></div>';
+    d.forEach(function(x, i) {
+      var b = el.children[i];
+      b.className = dim && x.v < g ? 'low' : '';
+      b.firstChild.style.height = x.v * h + 'px';
+      b.lastChild.textContent = nice(x.d, { weekday: 'narrow' });
+      b.setAttribute('aria-pressed', i === on);
+      b.setAttribute('aria-label', nice(x.d, { weekday: 'long' }) + ', ' + f(x.v));
+    });
+    el.lastChild.hidden = !g;
+    if (g) el.lastChild.style.bottom = 26 + g * h + 'px';
+    $(id + 'R').innerHTML = '<b>' + f(d[on].v) + '</b><span>' + (on === 6 ? 'Aujourd\'hui' : nice(d[on].d, { weekday: 'long', day: 'numeric', month: 'long' })) + '</span>';
+    $(id + 'K').textContent = g ? 'Pointillés : objectif de ' + f(g) + '.' : '';
+  }
+  function pour(cl) {
+    var w = get(K.water, {}), k = iso(new Date()), old = w[k] || 0, keep = iso(ago(400));
+    w[k] = Math.max(0, old + cl);
+    if (!w[k]) delete w[k];
+    Object.keys(w).forEach(function(x) { if (x < keep) delete w[x]; });
+    set(K.water, w); barSel.wb = 6;
+    renderWater(true, old);
+  }
+  function renderBw() {
+    var all = get(K.body, []), cut = iso(ago(RANGES[range])), p = all.filter(function(x) { return x.d >= cut; });
+    if (all.length && !p.length) p = all.slice(-1);
+    $('bwEmpty').hidden = !!all.length; $('bwFull').hidden = !all.length;
+    if (!all.length) return;
+    var ranged = all[0].d < iso(ago(30));
+    $('ranges').hidden = !ranged; $('bwKey').hidden = p.length < 2;
+    segmented($('ranges'), 'data-range', range);
+    chart($('bwC'), p, function(v) { return kg(v) + ' kg'; }, true);
+    var d = p[p.length - 1].v - p[0].v;
+    $('bwN').textContent = p.length < 2 ? 'Encore une pesée et la courbe apparaît.' : (Math.abs(d) < 0.05 ? 'Stable' : (d > 0 ? '+' : '−') + kg(Math.abs(d)) + ' kg') + ' depuis le ' + nice(p[0].d, { day: 'numeric', month: 'long' }) + '.';
+  }
+
+  /* ══ FEUILLES ══ */
+  function sheet(html) { $('boxIn').innerHTML = html; if (!$('box').open) $('box').showModal(); $('box').focus(); $('box').scrollTop = 0; }
+  function shut(d) {
+    if (!d.open || d._out) return;
+    if (calm() || !d.animate) { d.close(); return; }
+    d._out = true;
+    d.animate([{ transform: getComputedStyle(d).transform }, { transform: 'translateY(100%)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(function() { d._out = false; d.close(); d.getAnimations().forEach(function(a) { a.cancel(); }); d.style.transform = ''; }, 190);
+  }
+  function bwSheet() {
+    var all = get(K.body, []), l = all[all.length - 1], today = l && l.d === iso(new Date());
+    draft['@bw'] = l && l.v;
+    sheet('<h2>Ton poids aujourd\'hui</h2>' + weightBox('@bw') + '<button type="button" class="main tap" data-act="bwSave">Enregistrer</button>' + (today ? '<button type="button" class="alt tap drop" data-act="bwDel">Effacer la pesée du jour</button>' : ''));
+  }
+  function bwStore(v) {
+    var t = iso(new Date()), all = get(K.body, []).filter(function(x) { return x.d !== t; });
+    if (v) all.push({ d: t, v: v });
+    set(K.body, all); shut($('box')); RENDER[tab]();
+  }
+  function goalSheet() {
+    draft['@goal'] = goalCl() / 100;
+    sheet('<h2>Objectif d\'eau</h2>' + weightBox('@goal') + '<button type="button" class="main tap" data-act="goalSave">Enregistrer</button>');
+  }
+  function logSheet(d) {
+    var h = '';
+    logs().forEach(function(l, i) {
+      if (l.d !== d) return;
+      h += '<h2>' + dayOf(l).title + '</h2><p style="margin-bottom:0">' + nice(d, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, function(c) { return c.toUpperCase(); }) + ', ' + Math.max(1, Math.round(l.total / 60)) + ' min</p><ul class="rows num">' +
+        Object.keys(l.ex).map(function(k) { return EX[k]; }).filter(Boolean).map(function(e) { return '<li><span><b>' + e.name + '</b><small>' + (l.s && l.s[e.id] ? setsText(e, l.s[e.id]) : '') + '</small></span><span class="t">' + fmt(l.ex[e.id]) + '</span></li>'; }).join('') +
+        '</ul><button type="button" class="alt tap" data-act="logDel" data-i="' + i + '" style="margin-bottom:24px">Supprimer cette séance</button>';
+    });
+    sheet(h + '<button type="button" class="alt tap drop" data-act="shut">Fermer</button>');
+  }
+  // Tirer la feuille vers le bas pour la fermer
+  [$('box'), $('quitBox')].forEach(function(d) {
+    var y = null, dy = 0;
+    d.addEventListener('click', function(ev) { if (ev.target === d) shut(d); });
+    d.addEventListener('cancel', function(ev) { ev.preventDefault(); shut(d); });
+    d.addEventListener('touchstart', function(ev) { y = d.scrollTop > 0 || ev.target.closest('.weight') ? null : ev.touches[0].clientY; dy = 0; }, { passive: true });
+    d.addEventListener('touchmove', function(ev) {
+      if (y === null) return;
+      dy = ev.touches[0].clientY - y;
+      if (dy > 0) { d.style.transform = 'translateY(' + dy + 'px)'; if (ev.cancelable) ev.preventDefault(); } else d.style.transform = '';
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function(n) {
+      d.addEventListener(n, function() {
+        if (y === null || dy <= 0) return;
+        y = null;
+        if (dy > 90) { shut(d); return; }
+        d.style.transform = '';
+        d.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.32,0.72,0,1)' });
+      });
+    });
+  });
+  $('box').addEventListener('close', function() { if (END) { fill0(END.e); saveEnd(); renderEnd(); } });
+  // Clavier iPhone : la feuille remonte au-dessus
+  if (window.visualViewport) ['resize', 'scroll'].forEach(function(n) {
+    visualViewport.addEventListener(n, function() { document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); });
+  });
+
+  /* ══ SON + ÉCRAN ALLUMÉ ══ */
+  var ac = null, wake = null;
+  function unlockAudio() {
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch(e) {}
+  }
+  function beep(freq, at, len) {
+    if (!ac) return;
+    try {
+      var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+      o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.start(t); o.stop(t + len + 0.05);
+    } catch(e) {}
+  }
+  function ding() { beep(880, 0, 0.18); beep(1320, 0.2, 0.35); }
+  function keepAwake() {
+    if (!S || wake || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+    navigator.wakeLock.request('screen').then(function(l) {
+      wake = l;
+      l.addEventListener('release', function() { wake = null; });
+      if (!S) l.release();
+    }).catch(function() {});
+  }
+
+  /* ══ RECORD ══ */
+  var toastT = null;
+  function toast(txt, ic) {
+    $('toastTxt').textContent = txt;
+    $('toast').querySelector('use').setAttribute('href', '#i-' + (ic || 'trophy'));
+    $('toast').classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(function() { $('toast').classList.remove('on'); }, ic ? 1600 : 2800);
+    if (!ic) setTimeout(function() { burst($('toast').querySelector('.i')); }, 380);
+  }
+  function burst(el) {
+    if (!el || !el.animate || calm() || document.hidden) return;
+    var r = el.getBoundingClientRect(), i;
+    for (i = 0; i < 18; i++) (function() {
+      var b = document.createElement('i'), a = i / 18 * 6.283 + Math.random() * 0.3, d = 50 + Math.random() * 70;
+      b.className = 'bit';
+      b.style.cssText = 'left:' + (r.left + r.width / 2 - 3) + 'px;top:' + (r.top + r.height / 2 - 6) + 'px;background:' + (i % 3 ? '#47c8ff' : '#f5f7fa');
+      document.body.appendChild(b);
+      b.animate([{ transform: 'rotate(' + (a * 57.3 + 90) + 'deg) scale(0.4)', opacity: 1 }, { transform: 'translate(' + Math.cos(a) * d + 'px,' + (Math.sin(a) * d + 30) + 'px) rotate(' + (a * 57.3 + 90) + 'deg) scale(1)', opacity: 0 }], { duration: 700 + Math.random() * 300, easing: 'cubic-bezier(0.15,0.7,0.3,1)', fill: 'forwards' });
+      setTimeout(function() { b.remove(); }, 1050);
+    })();
+  }
+
+  /* ══ SÉANCE ══
+     S.i / S.set = la série à faire (pendant le repos : celle qui arrive).
+     Tout est calé sur l'heure réelle : écran verrouillé ou appli rechargée,
+     le repos et le chrono restent justes. */
+  function save() { set(K.live, S); }
+  function cur() { return EX[S.queue[S.i]]; }
+  function showLive(on) {
+    $('live').classList.toggle('on', on); $('live').inert = !on; $('home').inert = on;
+    document.body.classList.toggle('lock', on);
+  }
+  function startSession() {
+    unlockAudio();
+    END = null;
+    S = get(K.live, null) || { p: P.id, day: sel, queue: exOf(DAYS[sel]).map(function(e) { return e.id; }), i: 0, set: 1, phase: 'work', end: 0, dur: 0, t0: Date.now(), ex0: Date.now(), times: {}, sets: {}, rec: {} };
+    S.sets = S.sets || {}; S.rec = S.rec || {};
+    if (S.p !== P.id) { useProg(S.p); set(K.prog, S.p); buildDays(); }
+    sel = S.day;
+    save();
+    $('segs').innerHTML = S.queue.map(function() { return '<i></i>'; }).join('');
+    showLive(true);
+    keepAwake();
+    clearInterval(tick);
+    tick = setInterval(onTick, 250);
+    renderExo(true); renderDock();
+  }
+  function endSet() {
+    var e = cur(), last = S.set >= e.sets, back = { i: S.i, set: S.set, ex0: S.ex0, id: e.id }, w = e.step && weights[e.id] || 0;
+    // Gainage arrêté avant la fin : on garde les secondes vraiment tenues
+    var n = S.phase === 'hold' ? Math.min(e.hold, Math.max(1, Math.round(e.hold - (S.end - Date.now()) / 1000))) : aim(e);
+    (S.sets[e.id] = S.sets[e.id] || [])[S.set - 1] = [n, w];
+    var old = w && !S.rec[e.id] && best(e.id, logs());
+    if (old && old[1] && w > old[1]) { S.rec[e.id] = 1; toast('Record battu : ' + kg(w) + ' kg'); }
+    haptic();
+    if (last) {
+      S.times[e.id] = Math.max(1, Math.round((Date.now() - S.ex0) / 1000));
+      if (S.i === S.queue.length - 1) { finish(); return; }
+      S.i++; S.set = 1;
+    } else S.set++;
+    S.back = back;
+    S.phase = 'rest'; S.dur = REST; S.end = Date.now() + REST * 1000;
+    save(); renderExo(last); renderDock();
+  }
+  function endRest(sound) {
+    if (sound) ding();
+    if (S.set === 1) S.ex0 = Date.now();
+    S.phase = 'work'; S.end = 0;
+    save(); renderDock();
+    if (sound && $('main').animate) $('main').animate([{ boxShadow: '0 0 0 0 rgba(71,200,255,0.7)' }, { boxShadow: '0 0 0 18px rgba(71,200,255,0)' }], { duration: 700, iterations: 3, easing: 'ease-out' });
+  }
+  function undoSet() {
+    var b = S.back, moved = b.i !== S.i;
+    delete S.times[b.id]; delete S.rec[b.id];
+    S.sets[b.id].length = b.set - 1;
+    S.i = b.i; S.set = b.set; S.ex0 = b.ex0; S.back = null; S.phase = 'work'; S.end = 0;
+    save(); renderExo(moved); renderDock();
+  }
+  function startHold() {
+    S.phase = 'hold'; S.dur = cur().hold; S.end = Date.now() + S.dur * 1000;
+    haptic(); save(); renderDock();
+  }
+  function later() {
+    S.queue.push(S.queue.splice(S.i, 1)[0]);
+    S.back = null;
+    S.ex0 = Date.now();
+    save(); renderExo(true); renderDock();
+  }
+  function onTick() {
+    if (!S) return;
+    $('clock').textContent = fmt((Date.now() - S.t0) / 1000);
+    if (S.phase === 'work') return;
+    var left = (S.end - Date.now()) / 1000;
+    if (left <= 0) { if (S.phase === 'hold') { ding(); endSet(); } else endRest(true); return; }
+    $('left').textContent = fmt(Math.ceil(left));
+    $('fill').style.transform = 'scaleX(' + Math.min(1, left / S.dur) + ')';
+  }
+
+  function chips() {
+    var e = cur(), got = S.sets[e.id] || [];
+    for (var i = 0; i < e.sets; i++) {
+      var c = $('sets').children[i];
+      c.className = i < S.set - 1 ? 'done' : i === S.set - 1 ? 'now' : '';
+      c.querySelector('b').textContent = val(e, i < S.set - 1 && got[i] ? got[i][0] : aim(e));
+    }
+  }
+  function prevBox(e) {
+    var l = lastSets(e.id), n = next(e);
+    return l ? '<div class="prev num"><span>Dernière fois : ' + setsText(e, l) + '</span>' + (n ? '<button type="button" class="pill tap" data-act="try" data-id="' + e.id + '" data-v="' + n + '">Passe à ' + kg(n) + ' kg</button>' : '') + '</div>' : '';
+  }
+  function renderExo(fresh) {
+    var e = cur(), i;
+    $('pos').textContent = 'Exo ' + (S.i + 1) + ' sur ' + S.queue.length;
+    for (i = 0; i < S.queue.length; i++) $('segs').children[i].style.setProperty('--p', i < S.i ? 1 : i === S.i ? (S.set - 1) / e.sets : 0);
+    if (fresh) {
+      var sets = '';
+      for (i = 1; i <= e.sets; i++) sets += '<li><span>' + (e.steps ? 'Tour ' : 'Série ') + i + '</span><b></b>' + icon('check') + '</li>';
+      $('pageIn').innerHTML = '<h2>' + e.name + '</h2><p class="sub">' + e.mus + '</p><div class="work">' + weightBox(e.id) + prevBox(e) + '<ol class="sets num" id="sets" style="--n:' + e.sets + '">' + sets + '</ol></div>' + howBox(e) + swapBox(e);
+      $('page').scrollTop = 0;
+      slide($('pageIn'), 24, 0);
+    } else if (S.set > 1 && $('later')) $('later').remove();
+    chips(); // même exo : seules les pastilles de série changent, le reste ne bouge pas
+  }
+  function swapBox(e) {
+    var can = S.set === 1 && S.i < S.queue.length - 1;
+    if (!e.alt && !can) return '';
+    return '<div class="swap">' + icon('swap') + '<div><b>' + (e.alt ? 'Machine prise ou absente' : 'Pas maintenant') + '</b><p>' + (e.alt ? e.alt.charAt(0).toUpperCase() + e.alt.slice(1) : 'Passe à l\'exo suivant et reviens-y à la fin') + '</p></div>' +
+      (can ? '<button type="button" class="pill tap" id="later" data-act="later">Plus tard</button>' : '') + '</div>';
+  }
+  function renderDock() {
+    var e = cur(), p = S.phase, b = S.back;
+    $('fill').style.transform = 'none';
+    $('live').setAttribute('data-phase', p);
+    $('main').setAttribute('data-act', p === 'rest' ? 'skip' : p === 'work' && e.hold ? 'hold' : 'set');
+    $('mainTxt').textContent = p === 'rest' ? 'Passer' : p === 'hold' ? 'Arrêter' : e.hold ? 'Lancer les ' + e.hold + ' secondes' : e.steps ? 'Tour terminé' : 'Série terminée';
+    $('main').querySelector('.i').style.display = p === 'work' && e.hold ? 'none' : '';
+    $('status').textContent = p === 'rest' ? (S.set === 1 ? 'Repos avant cet exo' : 'Repos avant ' + (e.steps ? 'le tour ' : 'la série ') + S.set) : p === 'hold' ? 'Tiens la position' : '';
+    $('undo').hidden = p !== 'rest' || !b;
+    if (p === 'rest') $('reps').innerHTML = b ? '<span>' + (EX[b.id].hold ? 'Tenu' : EX[b.id].steps ? 'Exos faits' : 'Reps faites') + '</span>' + mini(b.id, b.set - 1, S.sets[b.id][b.set - 1][0]) : '';
+    changedAt = Date.now();
+    onTick();
+  }
+
+  function stopLive(keep) {
+    S = null; if (!keep) del(K.live);
+    clearInterval(tick); tick = null;
+    if (wake) wake.release();
+  }
+  function closeLive() { END = null; showLive(false); sel = Math.max(0, firstUndone()); RENDER[tab](); window.scrollTo(0, 0); }
+
+  /* ══ FIN DE SÉANCE ══
+     END.before = l'historique sans cette séance : les records se recalculent si on corrige des reps. */
+  // Poids noté seulement après coup : il vaut pour les séries déjà faites
+  function fill0(l) { Object.keys(l.s).forEach(function(id) { if (weights[id] && EX[id].step) l.s[id].forEach(function(s) { if (!s[1]) s[1] = weights[id]; }); }); }
+  function saveEnd() { set(K.log, END.before.concat(END.e).slice(-600)); }
+  function finish() {
+    var before = logs(), prev = lastLog(S.day, S.p);
+    END = { before: before, prev: prev, up: {}, e: { d: iso(new Date()), p: S.p, day: S.day, total: Math.round((Date.now() - S.t0) / 1000), ex: S.times, s: S.sets } };
+    fill0(END.e); saveEnd();
+    stopLive();
+    if ($('quitBox').open) $('quitBox').close();
+    ding();
+    $('live').setAttribute('data-phase', 'end');
+    renderEnd();
+    count($('total'), 0, END.e.total, fmt);
+    $('page').scrollTop = 0;
+    slide($('pageIn'), 0, 24);
+    if ($('trophy')) setTimeout(function() { burst($('trophy')); }, 500);
+    $('main').setAttribute('data-act', 'closeLive');
+    $('mainTxt').textContent = 'Fermer';
+    $('main').querySelector('.i').style.display = 'none';
+    changedAt = Date.now();
+  }
+  function renderEnd() {
+    var l = END.e, prev = END.prev, ex = Object.keys(l.ex).map(function(k) { return EX[k]; });
+    var recs = ex.filter(function(e) { return beats(top(l.s[e.id]), best(e.id, END.before)); });
+    var ups = ex.filter(function(e) { var b = top(l.s[e.id]); return e.step && b && b[1] && full(e, l.s[e.id]) && rung(e, weights[e.id], 1) > weights[e.id] || END.up[e.id]; });
+    $('pageIn').innerHTML = '<h2>Séance terminée</h2><p class="big num" id="total">' + fmt(l.total) + '</p><p class="sub num">' +
+      (prev ? delta(l.total - prev.total, true) : 'Première séance, elle servira de référence') + '</p>' +
+      (recs.length ? '<div class="panel rec">' + icon('trophy').replace('<svg', '<svg id="trophy"') + '<div><b>' + (recs.length > 1 ? recs.length + ' records battus' : 'Record battu') + '</b><small class="num">' + recs.map(function(e) { var b = top(l.s[e.id]); return e.name + ', ' + (e.step ? kg(b[1]) + ' kg × ' + b[0] : val(e, b[0])); }).join('<br>') + '</small></div></div>' : '') +
+      '<p class="tip">' + (ups.length ? 'Le bouton + prépare un poids plus lourd pour la prochaine fois. ' : '') + 'Touche un exo pour corriger ses reps.</p><ul class="group recap">' +
+      ex.map(function(e) {
+        var p = prev && prev.ex[e.id], b = top(l.s[e.id]), t = l.ex[e.id] || 0, up = END.up[e.id];
+        return '<li><div class="line"><button type="button" class="fix" data-act="fix" data-id="' + e.id + '"><b>' + e.name + '</b><small class="num">' + setsText(e, l.s[e.id]) + (e.step && !(b && b[1]) ? ', poids non noté' : '') + icon('pencil') + '</small></button><span class="r num"><b>' + fmt(t) + '</b>' + (p ? '<small>' + delta(t - p) + '</small>' : '') + '</span>' +
+          (ups.indexOf(e) >= 0 ? '<button type="button" class="pill tap num" data-act="plus" data-id="' + e.id + '"' + (up ? ' disabled>' + kg(up) : '>+' + kg(rung(e, weights[e.id], 1) - weights[e.id])) + ' kg</button>' : '') + '</div></li>';
+      }).join('') + '</ul>';
+  }
+  function fixSheet(id) {
+    var e = EX[id], s = END.e.s[id];
+    sheet('<h2>' + e.name + '</h2>' + (e.step && !s[0][1] ? weightBox(id) : '') + '<ul class="rows">' + s.map(function(x, k) { return '<li><b>Série ' + (k + 1) + '</b>' + mini(id, k, x[0]) + '</li>'; }).join('') + '</ul><button type="button" class="main tap" data-act="shut">Terminé</button>');
+  }
+  function delta(d, long) {
+    if (!d) return long ? 'Même temps que la dernière fois' : 'Égal';
+    var t = long ? fmt(Math.abs(d)) + (d < 0 ? ' de moins' : ' de plus') + ' que la dernière fois' : (d < 0 ? '−' : '+') + fmt(Math.abs(d));
+    return d < 0 ? '<span class="up">' + t + '</span>' : t;
+  }
+
+  /* ══ ÉVÉNEMENTS ══ */
+  function id2(b) { return b.hasAttribute('data-i') ? +b.getAttribute('data-i') : null; }
+  document.addEventListener('touchstart', function() {}, { passive: true }); // iOS : active l'état pressé
+  document.addEventListener('click', function(ev) {
+    var b = ev.target.closest('button');
+    if (!b) return;
+    function at(n) { return b.hasAttribute(n) ? +b.getAttribute(n) : null; }
+    var n;
+    if (at('data-w') !== null) { if (ev.detail === 0) bump(b.parentNode.getAttribute('data-id'), at('data-w')); return; } // clavier
+    if (at('data-r') !== null) { setRep(b); return; }
+    if (b.id === 'startBtn') { startSession(); return; }
+    if (b.hasAttribute('data-prog')) { haptic(); setProg(b.getAttribute('data-prog')); progSheet(); return; }
+    if ((n = at('data-anch')) !== null) { noAnchor = n; set(K.anchor, n); segmented($('anch'), 'data-anch', n); haptic(); RENDER[tab](); return; }
+    if ((n = at('data-view')) !== null) { if (n !== view) { var dv = n > view ? 24 : -24; view = n; renderProg(); slide($('vw' + n), dv, 0); } return; }
+    if ((n = at('data-tab')) !== null) { haptic(); goTab(n); return; }
+    if ((n = at('data-day')) !== null) { goDay(n); return; }
+    if ((n = at('data-day2')) !== null) { var d2 = n - sel2; if (d2) { sel2 = n; renderExos(logs()); slide($('exos'), d2 > 0 ? 24 : -24, 0); } return; }
+    if ((n = at('data-range')) !== null) { range = n; renderBw(); return; }
+    if ((n = at('data-bar')) !== null) { barSel[b.parentNode.id] = n; if (b.parentNode.id === 'fb') renderFood(); else renderWater(true); return; }
+    if ((n = at('data-month')) !== null) { month += n; renderCal(logs()); slide($('calG'), n * 24, 0); return; }
+    if ((n = at('data-pour')) !== null) { haptic(); pour(n); return; }
+    if ((n = at('data-fday')) !== null) { fday = Math.min(0, fday + n); renderFood(); slide($('fBody'), n * 24, 0); return; }
+    if ((n = at('data-meal')) !== null) { openAdd(n); return; }
+    if ((n = at('data-found')) !== null) { pickSheet(found[n]); return; }
+    if ((n = at('data-mode')) !== null) { mode = n; renderFound(); if (!n && $('fq').value) ask(); return; }
+    if ((n = at('data-ing')) !== null) { pickSheet(R.items[n], undefined, n); return; }
+    if ((n = at('data-item')) !== null) { var it = (get(K.food, {})[fdate()] || [])[n]; if (it.z) quickSheet(it, n); else pickSheet(it, n); return; }
+    if ((n = at('data-q')) !== null) { setWeight('@q', n); haptic(); return; }
+    if ((n = at('data-copy')) !== null) {
+      var fa = get(K.food, {});
+      foodSave(fdate(), (fa[fdate()] || []).concat((fa[fdate(-1)] || []).filter(function(x) { return x.m === n; })));
+      haptic(); renderFood(); return;
+    }
+    if (b.hasAttribute('data-log')) { logSheet(b.getAttribute('data-log')); return; }
+    if (b.hasAttribute('data-ex')) { toggleEx(b); return; }
+    var act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
+    // Double tap : le 2e ne doit pas valider l'action qui vient d'apparaître au même endroit
+    if (b.id === 'main' && Math.abs(Date.now() - changedAt) < 350) return;
+    if (act === 'closeLive') { closeLive(); return; }
+    if (act === 'shut') { shut($('box')); return; }
+    if (foodAct(act, b) !== false) return;
+    if (act === 'start') { if (id2(b) !== null) sel = id2(b); startSession(); return; }
+    if (act === 'cfg') { cfgSheet(); return; }
+    if (act === 'prog') { progSheet(); return; }
+    if (act === 'backup') { backup(); return; }
+    if (act === 'restore') { restore(); return; }
+    if (act === 'bw') { bwSheet(); return; }
+    if (act === 'bwSave') { if (draft['@bw']) bwStore(draft['@bw']); else $('box').querySelector('input').focus(); return; }
+    if (act === 'bwDel') { bwStore(0); return; }
+    if (act === 'goal') { goalSheet(); return; }
+    if (act === 'goalSave') { if (draft['@goal']) set(K.goal, Math.round(draft['@goal'] * 100)); shut($('box')); renderWater(true); return; }
+    if (act === 'logDel') {
+      if (!b._sure) { b._sure = true; b.textContent = 'Toucher encore pour supprimer'; return; }
+      var all = logs(); all.splice(+b.getAttribute('data-i'), 1); set(K.log, all); shut($('box')); RENDER[tab](); return;
+    }
+    if (act === 'fix') { if (END) fixSheet(id); return; }
+    if (act === 'plus') { bump(id, 1); END.up[id] = weights[id]; b.disabled = true; b.textContent = kg(weights[id]) + ' kg'; haptic(); return; }
+    if (!S) return;
+    if (act === 'set') { unlockAudio(); endSet(); }
+    else if (act === 'hold') { unlockAudio(); startHold(); }
+    else if (act === 'skip') endRest(false);
+    else if (act === 'more') { S.end += 15000; S.dur = Math.max(S.dur, (S.end - Date.now()) / 1000); save(); onTick(); }
+    else if (act === 'try') { setWeight(id, +b.getAttribute('data-v')); b.remove(); haptic(); }
+    else if (act === 'undo') { if (S.back) undoSet(); }
+    else if (act === 'later') { if (S.phase !== 'hold') later(); }
+    else if (act === 'quit') {
+      if (S.i || S.set > 1 || S.phase !== 'work') { $('quitBox').showModal(); $('quitBox').focus(); }
+      else { stopLive(); closeLive(); } // rien de fait : rien à perdre
+    }
+    else if (act === 'stay') shut($('quitBox'));
+    else if (act === 'pause') { shut($('quitBox')); stopLive(true); closeLive(); }
+    else if (act === 'drop') { shut($('quitBox')); stopLive(); closeLive(); }
+  });
+  document.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Enter' && ev.target.matches('.weight input')) { ev.preventDefault(); ev.target.blur(); }
+    if (ev.key === 'Escape' && $('scan').classList.contains('on')) closeScan();
+    else if (ev.key === 'Escape' && $('add').classList.contains('on') && !$('box').open) closeAdd();
+    else if (ev.key === 'Escape' && $('rec').classList.contains('on') && !$('box').open) closeRec();
+    var c = /^Arrow(Left|Right)$/.test(ev.key) && ev.target.closest && ev.target.closest('.chart svg');
+    if (c) { c = c.parentNode; ev.preventDefault(); point(c, Math.min(c._c.pts.length - 1, Math.max(0, c._c.i + (ev.key === 'ArrowLeft' ? -1 : 1))), true); }
+  });
+  // Retour dans l'appli : le jour a pu changer entre-temps
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState !== 'visible') { if (cam) closeScan(); return; }
+    if (S) { keepAwake(); onTick(); } else if (!END && !document.querySelector('dialog[open], #home .open, #add.on, #rec.on, #scan.on')) RENDER[tab]();
+  });
+  var lastW = innerWidth;
+  addEventListener('resize', function() {
+    if (innerWidth === lastW) return;
+    lastW = innerWidth;
+    var c = document.querySelector('#exos .open .chart');
+    if (c) drawEx(c);
+    if (tab === 3 && view) renderBw();
+  });
+
+  /* ══ DÉMARRAGE ══ */
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function() {});
+  // Première ouverture : on reprend les poids et le numéro de semaine des anciennes pages
+  if (!get(K.mig, 0)) {
+    var ow = raw('sw_wmig_bras1') === '1' ? get('sw_weights', {}) : {}, w0 = +(raw('sw_v2_start') || raw('cali_start_week') || 0);
+    Object.keys(EX).forEach(function(k) { var e = EX[k], v = e.kit && ow[e.o]; if (v && snap(e, v) === v) weights[k] = v; });
+    if (w0) {
+      var m0 = monday(new Date()), th = new Date(m0.getFullYear(), m0.getMonth(), m0.getDate() + 3), wk = Math.ceil(((th - new Date(th.getFullYear(), 0, 1)) / DAY + 1) / 7), df = wk - w0;
+      if (df < 0) df += 53; // 2026 compte 53 semaines
+      m0.setDate(m0.getDate() - df * 7); set(K.start, iso(m0));
+    }
+    set(K.w, weights); set(K.anchor, noAnchor); set(K.mig, 1);
+  }
+  Object.keys(EX).forEach(function(k) { if (EX[k].kit && !weights[k]) weights[k] = EX[k].w0; });
+  var live = get(K.live, null);
+  // Séance oubliée depuis plus de 4 h, ou programme modifié entre-temps : on repart propre
+  if (live && (Date.now() - live.t0 > 144e5 || !live.p || live.queue.some(function(q) { return !EX[q]; }))) { del(K.live); live = null; }
+  useProg(live ? live.p : get(K.prog, null) || (!raw('sw_v3') && !raw('sw_weights') && raw('cali_v4') ? 'cali' : 'barre'));
+  sel = live ? live.day : Math.max(0, firstUndone());
+  sel2 = sel;
+  buildDays(); paintTabs(); renderToday();
+
+  // Hors ligne + mises à jour : la nouvelle version s'installe, on ne recharge jamais au milieu d'une action
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    var had = !!navigator.serviceWorker.controller, fresh = false, reg = null;
+    var renew = function() { if (fresh && !S && !END && !document.querySelector('dialog[open], .live.on')) location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', function() { if (had) { fresh = true; renew(); } had = true; });
+    navigator.serviceWorker.register('sw.js').then(function(x) { reg = x; }).catch(function() {});
+    document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') { renew(); if (reg) reg.update().catch(function() {}); } });
+  }
+})();
 </script>
 </body>
 </html>
