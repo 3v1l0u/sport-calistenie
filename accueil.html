@@ -293,7 +293,8 @@
   .recap .fix:active { opacity: 0.6; }
   .recap .fix .i { display: inline-block; width: 13px; height: 13px; margin-left: 7px; vertical-align: -1px; color: var(--ink3); }
 
-  .sheet { bottom: var(--kb, 0px); max-height: calc(100% - var(--st) - 40px); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; }
+  .sheet { bottom: var(--kb, 0px); max-height: calc(100% - var(--st) - 40px); overflow: hidden auto; scroll-padding: 24px; overscroll-behavior: contain; touch-action: pan-y; }
+  .kb .sheet { max-height: calc(100% - var(--kb) - var(--vt, 0px) - var(--st) - 8px); padding-bottom: 16px; } /* clavier ouvert : la fiche tient dans ce qui reste visible */
   .sheet::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 5px; background: var(--s3); }
   .sheet .weight { margin: 24px 0; }
   .rows { margin: 12px 0 20px; }
@@ -347,7 +348,7 @@
   .find:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
   .find input::placeholder { color: var(--ink3); opacity: 1; }
   .find input::-webkit-search-cancel-button { display: none; }
-  #add .page { padding-top: calc(var(--st) + 140px); padding-bottom: calc(var(--sb) + 40px); }
+  #add .page { padding-top: calc(var(--st) + 140px); padding-bottom: calc(var(--sb) + var(--kb, 0px) + 40px); }
   .lab { margin: 20px 0 6px; font-size: 14px; font-weight: 600; color: var(--ink2); }
   .lab:first-child { margin-top: 8px; }
   .lab + .food, .lab + .row { border-top: 0; }
@@ -4959,7 +4960,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function newSheet(o) {
     var q = $('fq').value.trim(), code = /^\d{8,14}$/.test(q) ? q : '';
     editing = o || null; o = o || { n: /^\d+$/.test(q) ? '' : q, code: code };
-    sheet('<h2>' + (editing ? 'Modifier l\'aliment' : 'Créer un aliment') + '</h2><p style="margin-bottom:16px">Recopie l\'étiquette, valeurs pour 100 g ou 100 ml.</p><div class="fields">' + field('nN', 'Nom', 1, 'Ex. : gâteau de mamie', o.n) + field('nB', 'Marque', 1, 'Facultatif', o.b) + field('nK', 'Calories (kcal)', 1, '0', o.k === undefined ? '' : kg(o.k)) +
+    sheet('<h2>' + (editing ? 'Modifier l\'aliment' : 'Créer un aliment') + '</h2><p style="margin-bottom:16px">Recopie l\'étiquette, valeurs pour 100 g ou 100 ml.</p><div class="fields">' + field('nN', 'Aliment', 1, 'Ex. : gâteau de mamie', o.n) + field('nB', 'Marque', 1, 'Facultatif', o.b) + field('nK', 'Calories (kcal)', 1, '0', o.k === undefined ? '' : kg(o.k)) +
       MAC.map(function(m) { return field('n' + m[0], m[1], 0, '0 g', o[m[0]] ? kg(o[m[0]]) : ''); }).join('') + field('nS', 'Poids d\'une portion, en grammes', 1, 'Facultatif', o.s ? o.s[1] : '') + field('nE', 'Code-barres', 1, 'Facultatif', o.code) +
       '</div><button type="button" class="main tap" data-act="fmake">' + (editing ? 'Enregistrer' : 'Continuer') + '</button>' + (editing ? '<button type="button" class="alt tap drop" data-act="odel">Supprimer l\'aliment</button>' : ''));
   }
@@ -4982,7 +4983,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   function renderRec() {
     $('recT').textContent = R.rid ? 'Modifier la recette' : 'Nouvelle recette';
-    $('recIn').innerHTML = '<div class="fields">' + field('rN', 'Nom', 1, 'Ex. : chili maison', R.n) + field('rP', 'Nombre de parts', 0, '1', R.parts || '') + field('rW', 'Poids cuit (g)', 0, 'Facultatif', R.w || '') + '</div>' +
+    $('recIn').innerHTML = '<div class="fields">' + field('rN', 'Recette', 1, 'Ex. : chili maison', R.n) + field('rP', 'Nombre de parts', 0, '1', R.parts || '') + field('rW', 'Poids cuit (g)', 0, 'Facultatif', R.w || '') + '</div>' +
       '<h2 class="sec">Ingrédients</h2>' + (R.items.length ? R.items.map(function(x, i) { return '<button type="button" class="food" data-ing="' + i + '"><span><b>' + esc(x.n) + '</b><small class="num">' + qty(x) + (x.b ? ', ' + esc(x.b) : '') + '</small></span><em class="num">' + N(x.k * x.q / 100) + ' kcal</em></button>'; }).join('') : '<p class="wait">Choisis « cru » ou « cuit » selon le moment où tu pèses.</p>') +
       '<button type="button" class="alt tap" data-act="radd">Ajouter un ingrédient</button><h2 class="sec" style="margin-bottom:12px">Pour une part</h2><div class="panel"><div class="mac four num" id="rSum"></div></div>' +
       '<button type="button" class="main tap" data-act="rsave">Enregistrer la recette</button><button type="button" class="alt tap drop" data-act="rdel">' + (R.rid ? 'Supprimer la recette' : 'Effacer le brouillon') + '</button>';
@@ -5012,7 +5013,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function quickSheet(x, i) {
     pick = { f: x || {}, i: x ? i : null, ing: null };
     draft['@e'] = x && x.k;
-    sheet('<h2>' + (x ? 'Modifier l\'estimation' : 'Ajout rapide') + '</h2><p style="margin-bottom:0">Pour un resto ou un plat impossible à peser.</p>' + weightBox('@e') + '<div class="fields">' + field('eN', 'Nom', 1, 'Repas au resto', x && x.n) + field('ep', 'Protéines', 0, '0 g', x && x.p ? kg(x.p) : '') + field('ec', 'Glucides', 0, '0 g', x && x.c ? kg(x.c) : '') + field('ef', 'Lipides', 0, '0 g', x && x.f ? kg(x.f) : '') +
+    sheet('<h2>' + (x ? 'Modifier l\'estimation' : 'Ajout rapide') + '</h2><p style="margin-bottom:0">Pour un resto ou un plat impossible à peser.</p>' + weightBox('@e') + '<div class="fields">' + field('eN', 'Plat', 1, 'Repas au resto', x && x.n) + field('ep', 'Protéines', 0, '0 g', x && x.p ? kg(x.p) : '') + field('ec', 'Glucides', 0, '0 g', x && x.c ? kg(x.c) : '') + field('ef', 'Lipides', 0, '0 g', x && x.f ? kg(x.f) : '') +
       '</div><button type="button" class="main tap" data-act="quickOk">' + (x ? 'Enregistrer' : 'Ajouter ' + INTO[meal]) + '</button>' + (x ? '<button type="button" class="alt tap drop" data-act="fdel">Supprimer</button>' : ''));
   }
   function quickSave() {
@@ -5290,7 +5291,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     var y = null, dy = 0;
     d.addEventListener('click', function(ev) { if (ev.target === d) shut(d); });
     d.addEventListener('cancel', function(ev) { ev.preventDefault(); shut(d); });
-    d.addEventListener('touchstart', function(ev) { y = d.scrollTop > 0 || ev.target.closest('.weight') ? null : ev.touches[0].clientY; dy = 0; }, { passive: true });
+    d.addEventListener('touchstart', function(ev) { y = d.scrollTop > 0 || ev.target.closest('.weight') || document.documentElement.classList.contains('kb') ? null : ev.touches[0].clientY; dy = 0; }, { passive: true });
     d.addEventListener('touchmove', function(ev) {
       if (y === null) return;
       dy = ev.touches[0].clientY - y;
@@ -5308,8 +5309,21 @@ Sushi aux légumes|117|2.2|25.2|0.2
   });
   $('box').addEventListener('close', function() { if (END) { fill0(END.e); saveEnd(); renderEnd(); } });
   // Clavier iPhone : la feuille remonte au-dessus
+  function reveal() { // le champ en cours de saisie reste visible au-dessus du clavier
+    var a = document.activeElement, d = a && a.matches('input') && a.closest('dialog[open]');
+    if (!d) return;
+    var r = (a.closest('label') || a).getBoundingClientRect(), b = d.getBoundingClientRect();
+    if (r.top < b.top + 24) d.scrollTop += r.top - b.top - 24;
+    else if (r.bottom > b.bottom - 16) d.scrollTop += r.bottom - b.bottom + 16;
+  }
+  document.addEventListener('focusin', function() { setTimeout(reveal, 60); });
   if (window.visualViewport) ['resize', 'scroll'].forEach(function(n) {
-    visualViewport.addEventListener(n, function() { document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px'); });
+    visualViewport.addEventListener(n, function() {
+      var v = visualViewport, el = document.documentElement, kb = Math.max(0, innerHeight - v.height - v.offsetTop);
+      el.style.setProperty('--kb', kb + 'px'); el.style.setProperty('--vt', v.offsetTop + 'px');
+      el.classList.toggle('kb', innerHeight - v.height > 120);
+      if (n === 'resize') reveal();
+    });
   });
 
   /* ══ SON + ÉCRAN ALLUMÉ ══ */

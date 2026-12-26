@@ -135,6 +135,22 @@ test('produits embarqués : code connu sans Internet, code rare en ligne, vitess
   const ms = await p.run(() => ['p', 'po', 'pou', 'poul', 'poulet', 'yaourt', 'chocolat noir'].map(q => { const t = performance.now(); type('#fq', q); return Math.round(performance.now() - t); }));
   await p.S('Emulation.setCPUThrottlingRate', { rate: 1 }); console.log('     par lettre tapée, téléphone lent :', ms.join(', '), 'ms'); assert.ok(Math.max(...ms) < 400, ms.join());
 });
+for (const [h, kb, pan] of [[852, 386, 0], [852, 386, 150], [568, 260, 0]]) test(`clavier ouvert (${h} px, décalage ${pan}) : chaque champ de chaque fiche reste visible`, async p => {
+  const bad = await p.run(async (kb, pan) => {
+    const v = visualViewport, bad = [], H = innerHeight, box = $q('#box'); let k = 0, o = 0;
+    Object.defineProperty(v, 'height', { get: () => H - k }); Object.defineProperty(v, 'offsetTop', { get: () => o });
+    const kbd = on => { k = on ? kb : 0; o = on ? pan : 0; v.dispatchEvent(new Event('resize')); v.dispatchEvent(new Event('scroll')); };
+    const see = async (name, open) => {
+      kbd(false); open(); await pause(30); const l = [...box.querySelectorAll('input:not([type=file])')]; if (!l.length) bad.push(name + ' : aucun champ');
+      for (const e of [...l, ...l.slice().reverse()]) { e.focus(); kbd(true); await pause(80); const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(); if (b.top < pan - 1) bad.push(name + ' : fiche coupée en haut ' + Math.round(b.top)); if (r.top < Math.max(pan, b.top) || r.bottom > H - kb + pan * 0 + 1 - 0 && r.bottom > pan + H - kb) bad.push(name + ' : ' + (e.id || 'valeur') + ' caché ' + Math.round(r.top) + '-' + Math.round(r.bottom)); }
+      box.scrollTop = 1e5; const m = [...box.querySelectorAll('.main')].pop().getBoundingClientRect(); if (m.bottom > pan + H - kb + 1) bad.push(name + ' : bouton caché'); document.activeElement.blur(); kbd(false); box.close();
+    };
+    await see('poids', () => tap('[data-act="bw"]')); await see('objectif kcal', () => tap('[data-act="fgoal"]')); await see('objectif eau', () => tap('[data-act="goal"]'));
+    tap('[data-act="eat"]'); await see('aliment', () => tap('[data-act="fnew"]')); await see('estimation', () => tap('[data-act="quick"]')); await see('quantité', () => tap('#fRes .food'));
+    return [...new Set(bad)];
+  }, kb, pan);
+  assert.deepEqual(bad, []);
+}, { w: h > 600 ? 393 : 320, h, calm: 1 });
 test('eau et poids depuis Aujourd\'hui, courbes dans Progrès', async p => {
   const r = await p.run(async () => { const o = {}; tap('[data-pour="50"]'); tap('[data-pour="25"]'); tap('[data-pour="-25"]'); await pause(900); o.w = txt('#wNow'); tap('[data-act="bw"]'); type('#box .weight input', '80,4'); tap('[data-act="bwSave"]'); await pause(250); o.p = txt('#tW'); tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(100); o.v = [txt('#wbR'), !!$q('#bwC svg')]; tap('[data-view="0"]'); o.c = txt('#regT'); return o; });
   assert.equal(r.w, '0,5 L'); assert.match(r.p, /80,4 kg/); assert.match(r.v[0], /0,5 L/); assert.equal(r.v[1], true); assert.match(r.c, /0 séance sur 4/);
