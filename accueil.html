@@ -382,6 +382,9 @@
   .ckh { display: flex; align-items: center; gap: 14px; } .ckh h2 { flex: 1; min-width: 0; font-size: 24px; overflow-wrap: anywhere; }
   .stick { position: sticky; z-index: 3; top: -22px; margin: 6px -28px 8px; padding: 10px 28px 12px; background: var(--bg); } .stick .mac { margin: 0; } .mac small { display: block; font-size: 13px; white-space: nowrap; } .mac small.up { color: #ffc9cd; }
   #ckMx { margin-bottom: 14px; } #ckMx em { font-weight: 640; font-size: 17px; color: var(--ink); } #ckMx [aria-pressed="true"] em { color: var(--glow); }
+  .meal h2 button { min-height: 44px; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; } .meal h2 .i { width: 14px; height: 14px; margin-left: 6px; vertical-align: -1px; color: var(--ink3); }
+  .part { margin: 0 0 20px; } .part p { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; } .part p span:last-child { color: var(--ink2); } .part b { font-weight: 640; color: var(--ink); }
+  .part i { display: block; height: 4px; border-radius: 2px; background: var(--s3); } .part i u { display: block; height: 100%; border-radius: 2px; background: var(--glow); box-shadow: 0 0 10px rgba(71,200,255,0.55); }
   .pill.on { background: rgba(71,200,255,0.2); color: var(--glow); box-shadow: inset 0 0 0 1.5px #a5e2ff; }
   .tick .i { width: 16px; height: 16px; color: var(--glow); }
   .pickd[aria-pressed="false"] span { opacity: 0.7; }
@@ -5174,7 +5177,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
      own   : produits créés { …aliment, oid, code } · recipes : [{ rid, n, parts, w: poids cuit, items: [aliment + q] }]
      dishes : plats cuisinés à finir [{ did, rid, n, d: date, items, parts, w, y, left: part restante de 0 à 1 }]
      fgoal : { k, p, c, f } par jour, saisi à la main ; r : part de chaque repas, en % */
-  var MEALS = ['Petit-déjeuner', 'Déjeuner', 'Dîner', 'Collations'], INTO = ['au petit-déjeuner', 'au déjeuner', 'au dîner', 'aux collations'], OF = ['du petit-déjeuner', 'du déjeuner', 'du dîner', 'des collations'], SHARE = [25, 35, 30, 10];
+  var MEALS = ['Petit-déjeuner', 'Déjeuner', 'Dîner', 'Collations'], INTO = ['au petit-déjeuner', 'au déjeuner', 'au dîner', 'aux collations'], OF = ['du petit-déjeuner', 'du déjeuner', 'du dîner', 'des collations'], SHARE = [30, 40, 25, 5];
   // Part d'un repas dans la journée, de 0 à 1 ; 0 : pas d'objectif pour ce repas
   function share(g, m) { var r = g.r || SHARE, s = r.reduce(function(a, x) { return a + x; }, 0); return s ? r[m] / s : 0; }
   // Ce qu'il reste pour un repas, sans jamais dépasser ce qu'il reste pour la journée
@@ -5239,7 +5242,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     mainBtn('Ajouter ' + INTO[mealNow()], 'eat', null, false);
     $('meals').innerHTML = MEALS.map(function(name, m) {
       var mine = list.filter(function(x) { return x.m === m; });
-      return '<div class="meal"><div class="head"><h2>' + name + '</h2><span class="num">' + (g && share(g, m) ? N(eaten(mine).k) + ' / ' + N(g.k * share(g, m)) + ' kcal' : mine.length ? N(eaten(mine).k) + ' kcal' : '') + '</span><button type="button" class="round tap" data-meal="' + m + '" aria-label="Ajouter ' + INTO[m] + '">' + icon('plus') + '</button></div>' +
+      return '<div class="meal"><div class="head"><h2><button type="button" data-msee="' + m + '" aria-label="' + name + ', détail">' + name + icon('next') + '</button></h2><span class="num">' + (g && share(g, m) ? N(eaten(mine).k) + ' / ' + N(g.k * share(g, m)) + ' kcal' : mine.length ? N(eaten(mine).k) + ' kcal' : '') + '</span><button type="button" class="round tap" data-meal="' + m + '" aria-label="Ajouter ' + INTO[m] + '">' + icon('plus') + '</button></div>' +
         (mine.length ? '<ul>' + list.map(function(x, i) { return x.m === m ? '<li><button type="button" class="food" data-item="' + i + '"><span><b>' + esc(x.n) + '</b><small class="num">' + qty(x) + (x.b ? ', ' + esc(x.b) : '') + '</small></span><em class="num">' + N(x.k * x.q / 100) + ' kcal</em></button></li>' : ''; }).join('') + '</ul>' :
           was.some(function(x) { return x.m === m; }) ? '<button type="button" class="link" data-copy="' + m + '">Reprendre celui de la veille</button>' : '') + '</div>';
     }).join('');
@@ -5780,6 +5783,15 @@ Sushi aux légumes|117|2.2|25.2|0.2
     foodSave(d, l); haptic(); shut($('box'));
     if (pick.i !== null) RENDER[tab](); else { toast('Ajouté, ' + N(x.k) + ' kcal', 'check'); closeAdd(); }
   }
+  // Détail d'un repas : ce qui est mangé, face à la part de l'objectif du jour
+  function mealSheet(m) {
+    var g = get(K.fgoal, null) || {}, w = share(g, m), t = eaten((get(K.food, {})[fdate()] || []).filter(function(x) { return x.m === m; }));
+    meal = m;
+    sheet('<h2>' + MEALS[m] + '</h2><p style="margin-bottom:22px">' + (!g.k ? 'Fixe ton objectif du jour pour voir celui de chaque repas.' : w ? Math.round(w * 100) + ' % de ta journée' : 'Pas d\'objectif pour ce repas') + '</p>' + [['k', 'Calories']].concat(MAC).map(function(x) {
+      var v = Math.round(t[x[0]]), a = g[x[0]] && w ? Math.round(g[x[0]] * w) : 0, u = x[0] === 'k' ? ' kcal' : ' g';
+      return '<div class="part num"><p><span>' + x[1] + '</span><span><b>' + N(v) + '</b>' + (a ? ' / ' + N(a) : '') + u + (a && v > a ? ', +' + N(v - a) : '') + '</span></p>' + (a ? '<i><u style="width:' + Math.min(100, v / a * 100).toFixed(1) + '%"></u></i>' : '') + '</div>';
+    }).join('') + '<button type="button" class="main tap" data-act="mealAdd" style="margin-top:28px">Ajouter ' + INTO[m] + '</button><button type="button" class="alt tap" data-act="fgoal">' + (g.k ? 'Changer l\'objectif' : 'Fixer mon objectif du jour') + '</button>');
+  }
   function fgoalSheet() {
     var g = get(K.fgoal, null) || {};
     draft['@k'] = g.k;
@@ -5814,6 +5826,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     else if (act === 'oedit') newSheet(get(K.own, []).filter(function(x) { return x.oid === pick.f.oid; })[0]);
     else if (act === 'odel') { set(K.own, get(K.own, []).filter(function(x) { return x.oid !== editing.oid; })); shut($('box')); renderFound(); }
     else if (act === 'rnew') openRec();
+    else if (act === 'mealAdd') { shut($('box')); openAdd(meal); }
     else if (act === 'cookI') { n = pick; shut($('box')); openCook(n.f.rid, n.i); }
     else if (act === 'cookGo') cookGo();
     else if (act === 'cookKeep') cookKeep();
@@ -6359,6 +6372,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (at('data-imp') !== null) { addPickd(b); return; }
     if ((n = at('data-part')) !== null) { combo.items[n].on = !combo.items[n].on; paintCombo(); haptic(); return; }
     if ((n = at('data-found')) !== null) { if (found[n].rid && !forR) openCook(found[n].rid); else pickSheet(found[n]); return; }
+    if ((n = at('data-msee')) !== null) { mealSheet(n); return; }
     if ((n = at('data-dish')) !== null) { openDish(n); return; }
     if ((n = at('data-eat')) !== null) { R.sh = 0; R.q = n; if (document.activeElement === $('cE')) $('cE').blur(); keepR(); paintRec(); haptic(); return; }
     if ((n = at('data-sh')) !== null) { R.sh = n; if (document.activeElement === $('cE')) $('cE').blur(); keepR(); paintRec(); haptic(); return; }

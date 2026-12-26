@@ -249,7 +249,7 @@ test('objectif par repas : réglage, écran Repas et maximum d\'un plat', async 
     o.but = data('food_goal'); o.repas = [...document.querySelectorAll('#meals .head span')].map(e => e.textContent.replace(/\s+/g, ' '));
     tap('[data-meal="1"]'); tap('[data-mode="1"]'); tap('#fRes .food'); o.titre = txt('#recIn .sub'); o.max = txt('#ckMx'); o.reste = txt('#rSum'); return o;
   });
-  assert.doesNotMatch(r.avant, / \/ /); assert.deepEqual(r.defaut.map(x => x.replace(/\s+/g, ' ')), ['Petit-déj., 500 kcal', 'Déjeuner, 700 kcal', 'Dîner, 600 kcal', 'Collations, 200 kcal']);
+  assert.doesNotMatch(r.avant, / \/ /); assert.deepEqual(r.defaut.map(x => x.replace(/\s+/g, ' ')), ['Petit-déj., 600 kcal', 'Déjeuner, 800 kcal', 'Dîner, 500 kcal', 'Collations, 100 kcal']);
   assert.deepEqual(r.regle.map(x => x.replace(/\s+/g, ' ')), ['Petit-déj.', 'Déjeuner, 1 000 kcal']); assert.deepEqual(r.but, { k: 2000, f: 80, r: [0, 50, 40, 10] });
   // Déjeuner : 1 000 kcal prévues, 300 mangées. Le petit-déjeuner n'a pas d'objectif, ses 100 kcal comptent dans la journée.
   assert.deepEqual(r.repas, ['100 kcal', '300 / 1 000 kcal', '0 / 800 kcal', '0 / 200 kcal']); assert.match(r.titre, /Objectif du déjeuner : 1 000 kcal/);
@@ -286,6 +286,12 @@ test('plat cuisiné la veille : toujours là, et la copie du repas ne prend rien
   assert.equal(r.f[day(0)][0].ck.did, undefined); assert.equal(r.f[day(1)][0].ck.did, 5); assert.equal(r.d, 0.6); assert.match(r.l, /Gratin Cuisiné hier, il en reste 60 % 600 g/); assert.match(r.q, /Déjà cuisiné Gratin/); assert.doesNotMatch(r.z, /Déjà cuisiné/);
 }, { seed: { sport_dishes: [{ did: 5, rid: 9, n: 'Gratin', d: day(1), items: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }], parts: 1, w: 0, y: 0, left: 0.6 }],
   sport_food: { [day(1)]: [{ n: 'Gratin', b: 'Recette', k: 200, p: 10, c: 20, f: 8, u: '', s: ['1 part', 1000], x: 0, rid: 9, q: 400, m: 1, ck: { i: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }], w: 0, y: 0, s: 0, p: 1, did: 5, fr: 0.4 } }] } } });
+test('détail d\'un repas : même répartition que Yazio, dépassement, ajout', async p => {
+  const r = await p.run(async () => { const o = []; tap('[data-tab="2"]'); for (const m of [0, 1, 2, 3]) { tap(`[data-msee="${m}"]`); o.push(txt('#boxIn')); o.push([...document.querySelectorAll('.part u')].map(e => e.style.width)); $q('#box').close(); } tap('[data-msee="1"]'); tap('[data-act="mealAdd"]'); await pause(300); return [...o, txt('#addT')]; });
+  assert.match(r[0], /30 % de ta journée Calories 110 \/ 795 kcal Protéines 6 \/ 66 g Glucides 16 \/ 72 g Lipides 3 \/ 25 g/);
+  assert.match(r[2], /Calories 1 200 \/ 1 060 kcal, \+140 Protéines 44 \/ 88 g Glucides 98 \/ 96 g, \+2 Lipides 72 \/ 33 g, \+39/); assert.deepEqual(r[3], ['100%', '50%', '100%', '100%']);
+  assert.match(r[4], /0 \/ 663 kcal .*0 \/ 55 g .*0 \/ 60 g .*0 \/ 21 g/); assert.match(r[6], /0 \/ 133 kcal .*0 \/ 11 g .*0 \/ 12 g .*0 \/ 4 g/); assert.equal(r[8], 'Déjeuner');
+}, { seed: { sport_food_goal: { k: 2650, p: 220, c: 240, f: 83 }, sport_food: { [day(0)]: [{ n: 'Skyr Fraise', b: '', k: 55, p: 3, c: 8, f: 1.5, u: '', q: 200, m: 0 }, { n: 'Kazdal', b: '', k: 1200, p: 44, c: 98, f: 72, z: 1, q: 100, m: 1 }] } } });
 const perso = () => ({ sport_log: [{ d: day(1), p: 'barre', day: 0, total: 1800, ex: { 'b-planche': 100 }, s: { 'b-planche': [[40, 0]] } }], sport_body: [{ d: day(1), v: 80 }], sport_food: { [day(1)]: [{ n: 'Riz', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 1 }] } });
 // Le vrai service, sur un dossier jetable
 async function service(origin) {
@@ -546,7 +552,7 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     await p.run(() => { $q('#box').close(); tap('[data-act="cfg"]'); }); await p.run(choisir, JSON.stringify(lot())); await see('import', '#box'); await p.run(() => { $q('#box').close(); tap('[data-act="cfg"]'); });
     await see('programmes', '#box', () => tap('#box [data-act="prog"]'));
     await see('séance', '#tab1', async () => { tap('#box [data-act="shut"]'); await pause(250); tap('[data-tab="1"]'); tap('#list [data-ex]'); });
-    await see('repas', '#tab2', () => tap('[data-tab="2"]')); await see('ajout', '#add', () => tap('[data-meal="1"]'));
+    await see('repas', '#tab2', () => tap('[data-tab="2"]')); await see('détail repas', '#box', () => tap('[data-msee="1"]')); await p.run(() => $q('#box').close()); await see('ajout', '#add', () => tap('[data-meal="1"]'));
     await see('quantité', '#box', () => tap('#fRes .food')); await see('estimation', '#box', () => tap('[data-act="quick"]'));
     await see('serveur', '#box', () => { tap('[data-act="cfg"]'); tap('#box [data-act="cloud"]'); });
     await see('création', '#box', () => tap('[data-act="fnew"]'));
