@@ -385,6 +385,7 @@
   .meal h2 button { min-height: 44px; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; } .meal h2 .i { width: 14px; height: 14px; margin-left: 6px; vertical-align: -1px; color: var(--ink3); }
   .part { margin: 0 0 20px; } .part p { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; } .part p span:last-child { color: var(--ink2); } .part b { font-weight: 640; color: var(--ink); }
   .part i { display: block; height: 4px; border-radius: 2px; background: var(--s3); } .part i u { display: block; height: 100%; border-radius: 2px; background: var(--glow); box-shadow: 0 0 10px rgba(71,200,255,0.55); }
+  .night { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 16px; } .night p { margin: 0; color: var(--ink2); } .night .pill { flex: none; }
   .pill.on { background: rgba(71,200,255,0.2); color: var(--glow); box-shadow: inset 0 0 0 1.5px #a5e2ff; }
   .tick .i { width: 16px; height: 16px; color: var(--glow); }
   .pickd[aria-pressed="false"] span { opacity: 0.7; }
@@ -464,6 +465,7 @@
   <main class="wrap" id="wrap">
     <section id="tab0">
       <div class="head hi"><h1 id="tDate"></h1><button type="button" class="round bare tap" data-act="cfg" aria-label="Réglages" style="margin-right:-12px"><svg class="i" aria-hidden="true"><use href="#i-cfg"/></svg></button></div>
+      <div id="tNight"></div>
       <div class="it" id="tF"></div>
       <div class="it"><div><span>Eau</span><b class="num" aria-live="polite"><span id="wNow" style="display:inline;font:inherit;color:inherit"></span> <em id="wGoal"></em></b></div>
         <div class="pour"><button type="button" class="round tap" id="wLess" data-pour="-25" aria-label="Enlever 25 centilitres"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" class="pill tap num" data-pour="25">+25 cl</button><button type="button" class="pill tap num" data-pour="50">+50 cl</button></div></div>
@@ -484,6 +486,7 @@
     </section>
     <section id="tab2" hidden>
       <div class="head daynav"><h1>Repas</h1><div><button type="button" class="round bare tap" data-fday="-1" aria-label="Jour précédent"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><b class="num" id="fDay" aria-live="polite"></b><button type="button" class="round bare tap" id="fNext" data-fday="1" aria-label="Jour suivant"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button></div></div>
+      <div id="fNight"></div>
       <div id="fBody">
         <div class="ttl num" id="fSum" aria-live="polite"></div>
         <div class="fan" id="fan" data-cab="fan"></div>
@@ -4034,7 +4037,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function del(k) { try { localStorage.removeItem(k); } catch(e) {} }
   /* log   : [{ d: date, p: programme, day, total: s, ex: { id: s }, s: { id: [[reps ou secondes, kg], …] } }]
      body  : [{ d: date, v: kg }] · water : { date: centilitres } · goal : centilitres par jour */
-  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', cook: 'sport_cook', dishes: 'sport_dishes', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', steps: 'sport_steps', sgoal: 'sport_step_goal', move: 'sport_move', slink: 'sport_step_link', cloud: 'sport_cloud', mig: 'sport_migrated' };
+  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', cook: 'sport_cook', night: 'sport_night', dishes: 'sport_dishes', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', steps: 'sport_steps', sgoal: 'sport_step_goal', move: 'sport_move', slink: 'sport_step_link', cloud: 'sport_cloud', mig: 'sport_migrated' };
   var DAY = 864e5, HELD = 3; // une semaine compte à partir de 3 séances
 
   var P = null, DAYS = null, noAnchor = get(K.anchor, null);
@@ -4078,17 +4081,27 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function date(s) { var p = s.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
-  function ago(n) { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); }
+  // La journée ne finit pas à minuit : jusqu'à 5 h on reste sur la veille, sauf si on choisit de passer au lendemain
+  function late5() { return new Date().getHours() < 5; }
+  function owl() { return late5() && get(K.night, '') !== iso(new Date()); }
+  function today() { var d = new Date(); if (owl()) d.setDate(d.getDate() - 1); return d; }
+  function nightBar() {
+    if (!late5()) return '';
+    var o = owl(), a = new Date(), b = new Date(); b.setDate(b.getDate() - 1);
+    a = nice(iso(a), { weekday: 'long' }); b = nice(iso(b), { weekday: 'long' });
+    return '<div class="night"><p>' + (o ? 'Ta journée de ' + b + ' continue' : 'Journée de ' + a + ' commencée') + '</p><button type="button" class="pill tap" data-act="night">' + (o ? 'Passer à ' + a : 'Revenir à ' + b) + '</button></div>';
+  }
+  function ago(n) { var d = today(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); }
   function nice(s, opt) { return date(s).toLocaleDateString('fr-FR', opt || { day: 'numeric', month: 'short' }); }
   function weekNo() {
-    var c = monday(new Date()), s = get(K.start, null);
+    var c = monday(today()), s = get(K.start, null);
     if (!s) { s = iso(c); set(K.start, s); }
     return Math.max(1, Math.round((c - date(s)) / 6048e5) + 1);
   }
   function logs() { return get(K.log, []); }
   function dayOf(l) { return progById(l.p).days[l.day] || { title: 'Séance' }; }
   function doneDays() {
-    var m = iso(monday(new Date())), out = [];
+    var m = iso(monday(today())), out = [];
     logs().forEach(function(l) { if (l.p === P.id && l.d >= m && out.indexOf(l.day) < 0) out.push(l.day); });
     return out;
   }
@@ -4547,9 +4560,9 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   // Prochain jour prévu après aujourd'hui, et la séance qui tombera ce jour-là
   function dow(d) { return ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'].indexOf(d.day); }
-  function trainDay() { var t = new Date().getDay(); return DAYS.some(function(d) { return dow(d) === t; }); }
+  function trainDay() { var t = today().getDay(); return DAYS.some(function(d) { return dow(d) === t; }); }
   function nextUp() {
-    var nx = firstUndone(), t = (new Date().getDay() + 6) % 7, k, w;
+    var nx = firstUndone(), t = (today().getDay() + 6) % 7, k, w;
     for (k = 1; k < 8; k++) {
       w = DAYS.filter(function(d) { return (dow(d) + 6) % 7 === (t + k) % 7; })[0];
       if (w && (t + k > 6 || nx >= 0)) return (k === 1 ? 'demain' : w.day.toLowerCase()) + ' : ' + DAYS[t + k > 6 ? 0 : nx].title;
@@ -4566,10 +4579,10 @@ Sushi aux légumes|117|2.2|25.2|0.2
     p.days[i].ex.forEach(function(e) { n += e.sets; });
     return '<div class="facts num"><span>' + icon('clock') + estimate(p, i) + '</span><span>' + icon('sets') + (p.days[i].ex[0].steps ? n + ' tours' : n + ' séries') + '</span></div>';
   }
-  function mealNow() { var h = new Date().getHours(); return h < 11 ? 0 : h < 15 ? 1 : h < 18 ? 3 : 2; }
+  function mealNow() { var h = new Date().getHours(); return owl() ? 2 : h < 11 ? 0 : h < 15 ? 1 : h < 18 ? 3 : 2; }
   function renderToday() {
-    var t = iso(new Date()), log = logs(), mine = log.filter(function(l) { return l.d === t; }), lv = get(K.live, null), nx = firstUndone(), h = '', n = doneDays().length;
-    $('tDate').textContent = nice(t, { weekday: 'long', day: 'numeric', month: 'long' });
+    var t = iso(today()), log = logs(), mine = log.filter(function(l) { return l.d === t; }), lv = get(K.live, null), nx = firstUndone(), h = '', n = doneDays().length;
+    $('tDate').textContent = nice(t, { weekday: 'long', day: 'numeric', month: 'long' }); $('tNight').innerHTML = nightBar();
     // Séance
     if (lv) {
       h = '<p class="note">' + (S ? 'Séance en cours' : 'Séance en pause') + '</p><h2>' + progById(lv.p).days[lv.day].title + '</h2>';
@@ -4837,7 +4850,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     return fix || LEVELS[first && first < d ? Math.min(2, Math.floor(Math.round((date(d) - date(first)) / DAY) / 14)) : 0];
   }
   function dayStore(f) {
-    var all = get(K.steps, {}), t = iso(new Date()), keep = iso(ago(400)), x = all[t] || {};
+    var all = get(K.steps, {}), t = iso(today()), keep = iso(ago(400)), x = all[t] || {};
     f(x);
     if (x.l && !x.l.length) delete x.l;
     if (Object.keys(x).length) all[t] = x; else delete all[t];
@@ -4851,7 +4864,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (moved()) moveT = setInterval(function() { if (!moved()) { clearInterval(moveT); return; } document.querySelectorAll('[data-mt]').forEach(function(e) { e.textContent = moveTime(); }); }, 1000);
   }
   function renderSteps() {
-    var all = get(K.steps, {}), t = iso(new Date()), g = stepGoal(t, all), v = steps(t, all), m = moved(), d = [], i;
+    var all = get(K.steps, {}), t = iso(today()), g = stepGoal(t, all), v = steps(t, all), m = moved(), d = [], i;
     $('tC').innerHTML = m ? '<button type="button" data-act="cardio"><span>' + MOVES[m.k][0] + ' en cours</span><b class="num" data-mt>' + moveTime() + '</b></button><button type="button" class="pill tap" data-act="moveEnd">Terminer</button>' :
       '<div><span>Cardio</span><b class="num">' + N(v) + ' <em>' + (v >= g ? 'pas, objectif atteint' : 'sur ' + N(g) + ' pas') + '</em></b></div><button type="button" class="round tap" data-act="cardio" aria-label="Ajouter du cardio">' + icon('plus') + '</button>';
     moveTick();
@@ -4859,7 +4872,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     week('cb', d, g, function(x) { return N(x) + ' pas'; }, true);
   }
   function cardioSheet() {
-    var t = iso(new Date()), all = get(K.steps, {}), x = all[t] || {}, v = steps(t, all), g = stepGoal(t, all), left = g - v, m = moved(), link = get(K.slink, null);
+    var t = iso(today()), all = get(K.steps, {}), x = all[t] || {}, v = steps(t, all), g = stepGoal(t, all), left = g - v, m = moved(), link = get(K.slink, null);
     function mins(k) { return Math.max(1, Math.ceil(left / MOVES[k][1])); }
     function row(act, a, b) { return '<li><button type="button" data-act="' + act + '"><span><b>' + a + '</b><small class="num">' + b + '</small></span>' + icon('next') + '</button></li>'; }
     if (!draft['@min']) draft['@min'] = 30;
@@ -4875,8 +4888,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   function paintMove() { segmented($('moves'), 'data-move', move); $('moveS').textContent = MOVES[move][2]; setWeight('@min', draft['@min']); }
   function pasSheet() {
-    draft['@pas'] = walked(get(K.steps, {})[iso(new Date())]);
-    sheet('<h2>Pas de la journée</h2><p style="margin-bottom:0">Ouvre Santé, touche Pas, et recopie le total du jour.</p>' + weightBox('@pas') + '<button type="button" class="main tap" data-act="pasSave">Enregistrer</button>');
+    draft['@pas'] = walked(get(K.steps, {})[iso(today())]);
+    sheet('<h2>Pas de la journée</h2><p style="margin-bottom:0">Ouvre Santé, touche Pas, et recopie le total ' + (owl() ? 'de ' + nice(iso(today()), { weekday: 'long' }) : 'du jour') + '.</p>' + weightBox('@pas') + '<button type="button" class="main tap" data-act="pasSave">Enregistrer</button>');
   }
   function stepGoalSheet() {
     var on = get(K.sgoal, 0);
@@ -5095,7 +5108,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   /* ══ ONGLET PROGRÈS ══ */
   var sel2 = 0, month = 0, exo = null;
   function streak(log) {
-    var by = {}, n = 0, m = monday(new Date());
+    var by = {}, n = 0, m = monday(today());
     log.forEach(function(l) { var w = iso(monday(date(l.d))); by[w] = (by[w] || 0) + 1; });
     if (by[iso(m)] >= HELD) n++; // semaine en cours : elle compte si elle est tenue, sans casser la série sinon
     for (m.setDate(m.getDate() - 7); by[iso(m)] >= HELD; m.setDate(m.getDate() - 7)) n++;
@@ -5115,7 +5128,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     CAB.go();
   }
   function renderReg(log) {
-    var mo = iso(monday(new Date())), done = log.filter(function(l) { return l.d >= mo; }).length, st = streak(log), by = {}, w = [], m = monday(new Date()), i;
+    var mo = iso(monday(today())), done = log.filter(function(l) { return l.d >= mo; }).length, st = streak(log), by = {}, w = [], m = monday(today()), i;
     title(plural(done, 'séance') + (done > DAYS.length ? '' : ' sur ' + DAYS.length), 'cette semaine');
     log.forEach(function(l) { var k = iso(monday(date(l.d))); by[k] = (by[k] || 0) + 1; });
     for (i = 11; i >= 0; i--) { var x = new Date(m); x.setDate(x.getDate() - i * 7); w.push(Math.min(1, (by[iso(x)] || 0) / DAYS.length)); }
@@ -5124,13 +5137,13 @@ Sushi aux légumes|117|2.2|25.2|0.2
     renderCal(log);
   }
   function renderCal(log) {
-    var now = new Date(), f = new Date(now.getFullYear(), now.getMonth() + month, 1), n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(), has = {}, h = '', i, k, today = iso(now);
+    var now = today(), f = new Date(now.getFullYear(), now.getMonth() + month, 1), n = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(), has = {}, h = '', i, k, td = iso(now);
     log.forEach(function(l) { has[l.d] = 1; });
     'LMMJVSD'.split('').forEach(function(c) { h += '<span class="wd" aria-hidden="true">' + c + '</span>'; });
     for (i = (f.getDay() + 6) % 7; i > 0; i--) h += '<span></span>';
     for (i = 1; i <= n; i++) {
       k = iso(new Date(f.getFullYear(), f.getMonth(), i));
-      h += has[k] ? '<button type="button" class="tap' + (k === today ? ' today' : '') + '" data-log="' + k + '" aria-label="Séance du ' + nice(k, { day: 'numeric', month: 'long' }) + '"><i>' + i + '</i></button>' : '<span' + (k === today ? ' class="today"' : '') + '><i>' + i + '</i></span>';
+      h += has[k] ? '<button type="button" class="tap' + (k === td ? ' today' : '') + '" data-log="' + k + '" aria-label="Séance du ' + nice(k, { day: 'numeric', month: 'long' }) + '"><i>' + i + '</i></button>' : '<span' + (k === td ? ' class="today"' : '') + '><i>' + i + '</i></span>';
     }
     $('calT').textContent = f.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
     $('calG').innerHTML = h;
@@ -5227,7 +5240,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function renderFood() {
     var all = get(K.food, {}), d = fdate(), list = all[d] || [], was = all[fdate(-1)] || [], g = get(K.fgoal, null), t = eaten(list), left = g ? g.k - Math.round(t.k) : 0;
     $('fDay').textContent = fday === 0 ? 'Aujourd\'hui' : fday === -1 ? 'Hier' : nice(d, { weekday: 'short', day: 'numeric', month: 'short' });
-    $('fNext').disabled = fday >= 0;
+    $('fNext').disabled = fday >= 0; $('fNight').innerHTML = nightBar();
     var w0 = get(K.water, {})[d] || 0, gl = goalCl() / 100, L5 = [['k', 'Calories', ' kcal']].concat(MAC.map(function(m) { return [m[0], m[1], ' g']; }), [['w', 'Eau', ' L']]);
     var foc = L5[lane], tx = foc && (foc[0] === 'w' ? kg(w0 / 100) : N(t[foc[0]])), by = foc && foc[0] !== 'w' ? MEALS.map(function(n, m) { var v = eaten(list.filter(function(x) { return x.m === m; }))[foc[0]]; return v >= 0.5 ? n + ' ' + N(v) : ''; }).filter(Boolean).join(', ') : '';
     $('fSum').innerHTML = foc ? '<h2>' + foc[1] + ', ' + tx + foc[2] + '</h2><p class="sub">' + (foc[0] === 'w' ? (w0 / 100 >= gl ? 'Objectif atteint' : 'Encore ' + kg(Math.round((gl - w0 / 100) * 100) / 100) + ' L à boire') : by || 'Rien pour l\'instant') + '</p>' :
@@ -5826,6 +5839,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     else if (act === 'oedit') newSheet(get(K.own, []).filter(function(x) { return x.oid === pick.f.oid; })[0]);
     else if (act === 'odel') { set(K.own, get(K.own, []).filter(function(x) { return x.oid !== editing.oid; })); shut($('box')); renderFound(); }
     else if (act === 'rnew') openRec();
+    else if (act === 'night') { if (owl()) set(K.night, iso(new Date())); else del(K.night); fday = 0; haptic(); RENDER[tab](); }
     else if (act === 'mealAdd') { shut($('box')); openAdd(meal); }
     else if (act === 'cookI') { n = pick; shut($('box')); openCook(n.f.rid, n.i); }
     else if (act === 'cookGo') cookGo();
@@ -5999,7 +6013,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function L(cl) { return kg(Math.round(cl / 5) * 5 / 100) + ' L'; }
   function goalCl() { return get(K.goal, 200); }
   function renderWater(moved, from) {
-    var w = get(K.water, {}), g = goalCl(), v = w[iso(new Date())] || 0;
+    var w = get(K.water, {}), g = goalCl(), v = w[iso(today())] || 0;
     count($('wNow'), from === undefined ? v : from, v, L);
     $('wGoal').textContent = v >= g ? 'Objectif atteint' : 'sur ' + L(g);
     if (moved) CAB.hit(50);
@@ -6026,7 +6040,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $(id + 'K').textContent = g ? 'Pointillés : objectif de ' + f(g) + '.' : '';
   }
   function pour(cl) {
-    var w = get(K.water, {}), k = iso(new Date()), old = w[k] || 0, keep = iso(ago(400));
+    var w = get(K.water, {}), k = iso(today()), old = w[k] || 0, keep = iso(ago(400));
     w[k] = Math.max(0, old + cl);
     if (!w[k]) delete w[k];
     Object.keys(w).forEach(function(x) { if (x < keep) delete w[x]; });
@@ -6056,12 +6070,12 @@ Sushi aux légumes|117|2.2|25.2|0.2
     setTimeout(function() { d._out = false; d.close(); d.getAnimations().forEach(function(a) { a.cancel(); }); d.style.transform = ''; }, 190);
   }
   function bwSheet() {
-    var all = get(K.body, []), l = all[all.length - 1], today = l && l.d === iso(new Date());
+    var all = get(K.body, []), l = all[all.length - 1], mine = l && l.d === iso(today());
     draft['@bw'] = l && l.v;
-    sheet('<h2>Ton poids aujourd\'hui</h2>' + weightBox('@bw') + '<button type="button" class="main tap" data-act="bwSave">Enregistrer</button>' + (today ? '<button type="button" class="alt tap drop" data-act="bwDel">Effacer la pesée du jour</button>' : ''));
+    sheet('<h2>Ton poids aujourd\'hui</h2>' + weightBox('@bw') + '<button type="button" class="main tap" data-act="bwSave">Enregistrer</button>' + (mine ? '<button type="button" class="alt tap drop" data-act="bwDel">Effacer la pesée du jour</button>' : ''));
   }
   function bwStore(v) {
-    var t = iso(new Date()), all = get(K.body, []).filter(function(x) { return x.d !== t; });
+    var t = iso(today()), all = get(K.body, []).filter(function(x) { return x.d !== t; });
     if (v) all.push({ d: t, v: v });
     set(K.body, all); shut($('box')); RENDER[tab]();
   }
@@ -6300,7 +6314,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function saveEnd() { set(K.log, END.before.concat(END.e).slice(-600)); }
   function finish() {
     var before = logs(), prev = lastLog(S.day, S.p);
-    END = { before: before, prev: prev, up: {}, e: { d: iso(new Date()), p: S.p, day: S.day, total: Math.round((Date.now() - S.t0) / 1000), ex: S.times, s: S.sets } };
+    END = { before: before, prev: prev, up: {}, e: { d: iso(today()), p: S.p, day: S.day, total: Math.round((Date.now() - S.t0) / 1000), ex: S.times, s: S.sets } };
     fill0(END.e); saveEnd();
     stopLive();
     if ($('quitBox').open) $('quitBox').close();

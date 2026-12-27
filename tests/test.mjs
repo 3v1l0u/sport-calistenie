@@ -292,6 +292,30 @@ test('détail d\'un repas : même répartition que Yazio, dépassement, ajout', 
   assert.match(r[2], /Calories 1 200 \/ 1 060 kcal, \+140 Protéines 44 \/ 88 g Glucides 98 \/ 96 g, \+2 Lipides 72 \/ 33 g, \+39/); assert.deepEqual(r[3], ['100%', '50%', '100%', '100%']);
   assert.match(r[4], /0 \/ 663 kcal .*0 \/ 55 g .*0 \/ 60 g .*0 \/ 21 g/); assert.match(r[6], /0 \/ 133 kcal .*0 \/ 11 g .*0 \/ 12 g .*0 \/ 4 g/); assert.equal(r[8], 'Déjeuner');
 }, { seed: { sport_food_goal: { k: 2650, p: 220, c: 240, f: 83 }, sport_food: { [day(0)]: [{ n: 'Skyr Fraise', b: '', k: 55, p: 3, c: 8, f: 1.5, u: '', q: 200, m: 0 }, { n: 'Kazdal', b: '', k: 1200, p: 44, c: 98, f: 72, z: 1, q: 100, m: 1 }] } } });
+const NUIT = {"sport_prog":"\"salle\"","sport_water":{"2026-12-26":100},"sport_body":[{"d":"2026-12-26","v":80}],"sport_food":{"2026-12-26":[{"n":"Riz","b":"","k":130,"p":3,"c":28,"f":0,"u":"","q":100,"m":1}]},"sport_steps":{"2026-12-26":{"s":4000}}};
+test('après minuit : la journée continue, un bouton passe au lendemain et on peut revenir', async p => {
+  const cle = k => p.run(k => Object.keys(data(k) || {}).sort(), k);
+  assert.match(await p.run(() => txt('#tab0')), /^Samedi 26 décembre Ta journée de samedi continue Passer à dimanche/i);
+  await p.run(() => { tap('[data-tab="2"]'); tap('[data-act="eat"]'); }); assert.equal(await p.run(() => txt('#addT')), 'Dîner');
+  await p.run(async () => { type('#fq', 'pomme'); await pause(150); tap('#fRes .round'); tap('[data-act="addX"]'); tap('[data-lane="4"]'); tap('[data-pour="25"]'); });
+  assert.deepEqual(await cle('food'), ['2026-12-26']); assert.equal(await p.run(() => data('food')['2026-12-26'].length), 2); assert.deepEqual(await p.run(() => data('water')), { '2026-12-26': 125 });
+  const r = await p.run(() => { const o = [txt('#fNight'), txt('#fDay')]; tap('#fNight [data-act="night"]'); o.push(txt('#fNight'), data('night'), $q('#tab2 .meal').parentNode.innerText); return o; });
+  assert.equal(r[0], 'Ta journée de samedi continue Passer à dimanche'); assert.equal(r[1], "Aujourd'hui"); assert.equal(r[2], 'Journée de dimanche commencée Revenir à samedi'); assert.equal(r[3], '2026-12-27'); assert.doesNotMatch(r[4], /Pomme/);
+  assert.match(await p.run(() => { tap('[data-tab="0"]'); return txt('#tDate'); }), /dimanche 27 décembre/i);
+  assert.match(await p.run(() => { tap('#tNight [data-act="night"]'); return txt('#tDate'); }), /samedi 26 décembre/i);
+  for (const t of [1, 3]) await p.run(t => tap(`[data-tab="${t}"]`), t);
+}, { now: '2026-12-27T00:40:00', seed: NUIT });
+test('après 5 h et avant minuit : rien ne change, le vrai jour', async (p, b) => {
+  assert.match(await p.run(() => txt('#tDate')), /dimanche 27 décembre/i); assert.equal(await p.run(() => $q('#tNight').innerHTML + $q('#fNight').innerHTML), '');
+  for (const [now, jour, barre] of [['2026-12-27T04:59:00', /samedi 26/i, 1], ['2026-12-26T23:59:00', /samedi 26/i, 0], ['2027-01-01T01:00:00', /jeudi 31 décembre/i, 1], ['2026-12-28T00:30:00', /dimanche 27/i, 1]]) {
+    const q = await b.page({ now, seed: { ...NUIT, sport_night: '"2026-12-20"' } }); assert.match(await q.run(() => txt('#tDate')), jour); assert.equal(await q.run(() => !!$q('#tNight .night')), !!barre); assert.deepEqual(q.errors, []); await q.close();
+  }
+}, { now: '2026-12-27T05:00:00', seed: NUIT });
+test('après minuit : la barre tient sur les petits écrans', async (p, b) => {
+  for (const w of [320, 375]) { const q = await b.page({ now: '2026-12-31T00:40:00', w, h: 568, seed: NUIT, calm: 1 }); // mercredi vers jeudi : les noms les plus longs
+    for (const t of [0, 2]) { const o = await q.run(t => { tap(`[data-tab="${t}"]`); const r = $q(`#tab${t} .night`).getBoundingClientRect(), c = $q(`#tab${t} .night .pill`).getBoundingClientRect(); return [r.left, r.right, c.right, c.height, document.documentElement.scrollWidth]; }, t); assert.ok(o[0] >= 0 && o[1] <= w && o[2] <= o[1] + 0.5 && o[3] >= 44 && o[4] <= w, w + ' ' + o); }
+    await q.close(); }
+}, { now: '2026-12-31T00:40:00', seed: NUIT });
 const perso = () => ({ sport_log: [{ d: day(1), p: 'barre', day: 0, total: 1800, ex: { 'b-planche': 100 }, s: { 'b-planche': [[40, 0]] } }], sport_body: [{ d: day(1), v: 80 }], sport_food: { [day(1)]: [{ n: 'Riz', b: '', k: 155, p: 3, c: 33, f: 1, q: 100, m: 1 }] } });
 // Le vrai service, sur un dossier jetable
 async function service(origin) {

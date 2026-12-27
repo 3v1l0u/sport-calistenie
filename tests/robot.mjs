@@ -31,6 +31,7 @@ export async function launch({ camera } = {}) {
   const send = (method, params = {}, sessionId) => new Promise((ok, ko) => { wait.set(++id, [ok, ko]); sock.send(JSON.stringify({ id, method, params, sessionId })); });
 
   async function page({ w = 375, h = 812, seed = {}, off, path = 'accueil.html', now, calm, init = '' } = {}) {
+    if (!now && new Date().getHours() < 5) seed = { sport_night: JSON.stringify(new Date().toLocaleDateString('sv')), ...seed }; // tests lancés la nuit : le jour du calendrier
     const { browserContextId } = await send('Target.createBrowserContext');
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
