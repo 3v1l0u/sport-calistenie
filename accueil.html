@@ -5237,8 +5237,9 @@ Sushi aux légumes|117|2.2|25.2|0.2
   // Part d'un repas dans la journée, de 0 à 1 ; 0 : pas d'objectif pour ce repas
   function share(g, m) { var r = g.r || SHARE, s = r.reduce(function(a, x) { return a + x; }, 0); return s ? r[m] / s : 0; }
   // Ce qu'il reste pour un repas, sans jamais dépasser ce qu'il reste pour la journée
-  function leftFor(m, skip) {
-    var g = get(K.fgoal, null) || {}, l = (get(K.food, {})[fdate()] || []).filter(function(x, i) { return i !== skip; }), t = eaten(l), tm = eaten(l.filter(function(x) { return x.m === m; })), w = share(g, m), o = {};
+  // whole : on ne regarde que la journée
+  function leftFor(m, skip, whole) {
+    var g = get(K.fgoal, null) || {}, l = (get(K.food, {})[fdate()] || []).filter(function(x, i) { return i !== skip; }), t = eaten(l), tm = eaten(l.filter(function(x) { return x.m === m; })), w = whole ? 0 : share(g, m), o = {};
     ['k', 'p', 'c', 'f'].forEach(function(x) { if (g[x]) o[x] = Math.min(g[x] - t[x], w ? g[x] * w - tm[x] : Infinity); });
     return o;
   }
@@ -5730,36 +5731,42 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   function cooked() { return R.w || Math.round(weigh(R.items) * (R.y || 1)); }
   function eats() { return R.sh ? Math.round(avail() * R.sh) : R.q || 0; }
+  // Le plat se compare à la journée ou au repas ; au dîner, la journée d'office : ce qui n'a pas été mangé avant est encore libre
+  function wholeDay() { return !share(get(K.fgoal, null) || {}, meal) || (R.day === undefined ? meal === 2 : R.day); }
   function cookSays() { return recFood({ n: R.n, rid: R.rid, parts: R.parts, w: cooked(), items: R.items }); }
   function renderCook() {
     var gl = get(K.fgoal, null) || {}, b = recOf(R.rid), s = [[1, 'Tout'], [1 / 2, 'Moitié'], [1 / 3, 'Tiers'], [1 / 4, 'Quart']], fav = used().some(function(f) { return f.rid === R.rid && f.fav; });
     if (R.parts > 4) s.push([1 / R.parts, '1 part']);
     $('recT').textContent = MEALS[meal];
     var dish = R.did && R.i === null, ing = '<h2 class="sec">Ingrédients</h2>' + R.items.map(ingRow).join('') + '<button type="button" class="alt tap" data-act="radd">Ajouter un ingrédient</button>';
-    $('recIn').innerHTML = '<div class="ckh"><h2>' + esc(R.n) + '</h2>' + (b ? '<button type="button" class="round tap star' + (fav ? ' on' : '') + '" data-act="cookFav" aria-pressed="' + fav + '" aria-label="Favori">' + icon('star') + '</button>' : '') + '</div>' + (gl.k ? '<p class="sub num">Objectif ' + (share(gl, meal) ? OF[meal] + ' : ' + N(gl.k * share(gl, meal)) : 'du jour : ' + N(gl.k)) + ' kcal</p>' : '') + '<div class="stick"><div class="mac num" id="rSum"></div></div>' +
+    $('recIn').innerHTML = '<div class="ckh"><h2>' + esc(R.n) + '</h2>' + (b ? '<button type="button" class="round tap star' + (fav ? ' on' : '') + '" data-act="cookFav" aria-pressed="' + fav + '" aria-label="Favori">' + icon('star') + '</button>' : '') + '</div>' + (gl.k ? '<p class="sub num" id="ckGo"></p>' : '') + '<div class="stick"><div class="mac num" id="rSum"></div></div>' +
       (dish ? '' : ing) + (b && !dish ? '<div class="two" id="ckCh"><button type="button" class="alt tap" data-act="cookBase">Poids d\'origine</button><button type="button" class="alt tap" data-act="cookKeep">Garder ces poids</button></div>' : '') +
       '<h2 class="sec" style="margin-bottom:12px">Je mange</h2>' + (R.did ? '<p class="sub num" id="ckAv" style="margin:-6px 0 14px"></p>' : '') + '<div class="picks" style="margin:0 0 16px">' + s.map(function(x) { return '<button type="button" class="pill tap" data-sh="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (gl.k && share(gl, meal) ? '<div class="picks num" id="ckDay" style="margin:0 0 16px"><button type="button" class="pill tap" data-ref="0"></button><button type="button" class="pill tap" data-ref="1"></button></div>' : '') +
       '<div id="ckMx"></div><div class="fields" style="grid-template-columns:1fr 1fr;margin-bottom:28px">' + field('cE', 'Ou en grammes', 0, '0', '') + field('cW', 'Plat cuit (g)', 0, 'Facultatif', R.w || '') + '</div>' +
       (R.did ? '' : '<button type="button" class="food pickd" id="ckRe" data-act="cookRest" style="margin-bottom:18px"><span><b>Garder le reste pour plus tard</b><small class="num"></small></span><i class="tick"></i></button>') +
       '<button type="button" class="main tap" data-act="cookGo">' + (R.i === null ? 'Ajouter ' + INTO[meal] : 'Enregistrer') + '</button>' + (R.i !== null ? '<button type="button" class="alt tap drop" data-act="cookDel">Supprimer</button>' : dish ? ing + '<button type="button" class="alt tap drop" data-act="cookToss">Plat terminé ou jeté</button>' : '<button type="button" class="alt tap" data-act="cookLater">Je mange plus tard</button><button type="button" class="alt tap" data-act="cookEdit">Modifier la recette</button>');
     paintRec();
   }
   function paintCook() {
-    var f = cookSays(), q = eats(), b = recOf(R.rid), has = leftFor(meal, R.i);
+    var f = cookSays(), q = eats(), b = recOf(R.rid), day = wholeDay(), has = leftFor(meal, R.i, day), of = day ? 'du jour' : OF[meal];
+    function rest(d) { return N(Math.max(0, leftFor(meal, R.i, d).k)) + ' kcal'; }
+    if ($('ckGo')) $('ckGo').textContent = 'Il reste ' + rest(day) + (day ? ' sur la journée' : ' pour ' + ['le petit-déjeuner', 'le déjeuner', 'le dîner', 'les collations'][meal]);
+    if ($('ckDay')) [].forEach.call($('ckDay').children, function(e, i) { e.textContent = (i ? 'Journée' : MEALS[meal]) + ' : ' + rest(!!i); e.classList.toggle('on', !!i === day); e.setAttribute('aria-pressed', !!i === day); });
     $('rSum').innerHTML = [['k', 'Calories']].concat(MAC).map(function(m) {
       var v = f[m[0]] * q / 100, l = m[0] in has ? Math.round(has[m[0]] - v) : null;
       return '<div>' + m[1] + '<b>' + N(v) + (m[0] === 'k' ? '' : ' g') + '</b>' + (l === null ? '' : '<small' + (l < 0 ? ' class="up">+' + N(-l) : '>reste ' + N(l)) + '</small>') + '</div>';
     }).join('');
     if (document.activeElement !== $('cE')) $('cE').value = q || '';
     [].forEach.call($('recIn').querySelectorAll('[data-sh]'), function(e) { var on = Math.abs(e.getAttribute('data-sh') - R.sh) < 1e-6; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); });
-    $('ckMx').innerHTML = cookMax(f, has);
+    $('ckMx').innerHTML = cookMax(f, has, of);
     if ($('ckAv')) $('ckAv').textContent = 'Il en reste ' + Math.max(1, Math.round(R.av * 100)) + ' %, ' + N(avail()) + ' g';
     if ($('ckRe')) { var re = avail() - q; $('ckRe').hidden = re < 1; $('ckRe').setAttribute('aria-pressed', !!R.keep); $('ckRe').querySelector('small').textContent = N(re) + ' g'; $('ckRe').querySelector('.tick').innerHTML = R.keep ? icon('check') : ''; }
     if ($('ckCh')) $('ckCh').hidden = !b || same(b.items, R.items);
   }
-  // Combien en prendre : jusqu'aux calories du repas, et sans dépasser calories, glucides ni lipides (les protéines ne bloquent pas)
-  function cookMax(f, has) {
-    var W = avail(), du = R.did && R.av < 1 ? 'du reste' : 'du plat', all = R.did && R.av < 1 ? 'out le reste' : 'out le plat', of = share(get(K.fgoal, null) || {}, meal) ? OF[meal] : 'du jour', NM = { k: 'les calories', c: 'les glucides', f: 'les lipides' }, lim = null, cal, out = [];
+  // Combien en prendre : jusqu'aux calories du repas ou de la journée, et sans dépasser calories, glucides ni lipides (les protéines ne bloquent pas)
+  function cookMax(f, has, of) {
+    var W = avail(), du = R.did && R.av < 1 ? 'du reste' : 'du plat', all = R.did && R.av < 1 ? 'out le reste' : 'out le plat', NM = { k: 'les calories', c: 'les glucides', f: 'les lipides' }, lim = null, cal, out = [];
     function p(s) { return '<p class="wait">' + s + '</p>'; }
     function row(n, q, s) { return '<button type="button" class="food" data-eat="' + q + '" aria-pressed="' + (!R.sh && R.q === q) + '"><span><b>' + n + '</b><small class="num">' + Math.round(q / W * 100) + ' % ' + du + s + '</small></span><em class="num">' + N(q) + ' g</em></button>'; }
     if (!('k' in has)) return p('Fixe ton objectif du jour dans Repas pour voir combien en prendre.');
@@ -6519,6 +6526,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if ((n = at('data-msee')) !== null) { mealSheet(n); return; }
     if ((n = at('data-dish')) !== null) { openDish(n); return; }
     if ((n = at('data-eat')) !== null) { R.sh = 0; R.q = n; if (document.activeElement === $('cE')) $('cE').blur(); keepR(); paintRec(); haptic(); return; }
+    if ((n = at('data-ref')) !== null) { R.day = !!+n; paintRec(); haptic(); return; }
     if ((n = at('data-sh')) !== null) { R.sh = n; if (document.activeElement === $('cE')) $('cE').blur(); keepR(); paintRec(); haptic(); return; }
     if ((n = at('data-mode')) !== null) { mode = n; renderFound(); if (!n && $('fq').value) ask(); return; }
     if ((n = at('data-ing')) !== null) { pickSheet(R.items[n], undefined, n); return; }

@@ -234,7 +234,7 @@ test('recette : combien en prendre pour son objectif', async p => {
     tap('[data-tab="2"]'); tap('[data-meal="1"]'); tap('[data-mode="1"]'); tap('#fRes .food'); return txt('#ckMx');
   }, g, mange);
   assert.match(await voir({ k: 2000, p: 140, c: 200, f: 70 }), /Sans rien dépasser 50 % du plat, bloqué par les lipides 500 g .*Jusqu'aux calories 75 % du plat 750 g/);
-  const r = await p.run(() => { tap('#ckMx [data-eat="500"]'); return [txt('#rSum'), $q('#cE').value, !!$q('.pill.on'), $q('#ckMx [aria-pressed="true"]').textContent]; });
+  const r = await p.run(() => { tap('#ckMx [data-eat="500"]'); return [txt('#rSum'), $q('#cE').value, !!$q('[data-sh].on'), $q('#ckMx [aria-pressed="true"]').textContent]; });
   assert.match(r[0], /Calories 1 000 reste 500 .*Lipides 40 g reste 0/); assert.equal(r[1], '500'); assert.equal(r[2], false); assert.match(r[3], /Sans rien/);
   await p.run(() => tap('[data-act="recX"]')); await p.run(() => { delete localStorage.sport_cook; });
   assert.match(await voir({ k: 1500 }), /^Maximum pour ton objectif 50 % du plat 500 g$/);
@@ -252,12 +252,23 @@ test('objectif par repas : réglage, écran Repas et maximum d\'un plat', async 
   assert.doesNotMatch(r.avant, / \/ /); assert.deepEqual(r.defaut.map(x => x.replace(/\s+/g, ' ')), ['Petit-déj., 600 kcal', 'Déjeuner, 800 kcal', 'Dîner, 500 kcal', 'Collations, 100 kcal']);
   assert.deepEqual(r.regle.map(x => x.replace(/\s+/g, ' ')), ['Petit-déj.', 'Déjeuner, 1 000 kcal']); assert.deepEqual(r.but, { k: 2000, f: 80, r: [0, 50, 40, 10] });
   // Déjeuner : 1 000 kcal prévues, 300 mangées. Le petit-déjeuner n'a pas d'objectif, ses 100 kcal comptent dans la journée.
-  assert.deepEqual(r.repas, ['100 kcal', '300 / 1 000 kcal', '0 / 800 kcal', '0 / 200 kcal']); assert.match(r.titre, /Objectif du déjeuner : 1 000 kcal/);
+  assert.deepEqual(r.repas, ['100 kcal', '300 / 1 000 kcal', '0 / 800 kcal', '0 / 200 kcal']); assert.match(r.titre, /Il reste 700 kcal pour le déjeuner/);
   assert.match(r.max, /Sans rien dépasser 25 % du plat, bloqué par les lipides 250 g .*Jusqu'aux calories 35 % du plat 350 g/); assert.match(r.reste, /Calories 2 000 \+1 300/);
   // Journée presque pleine : elle passe avant l'objectif du repas
   const m = await p.run(() => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); const f = data('food'), d = Object.keys(f)[0]; f[d][0].q = 1500; localStorage.sport_food = JSON.stringify(f); tap('[data-meal="1"]'); tap('[data-mode="1"]'); tap('#fRes .food'); return txt('#ckMx'); });
   assert.match(m, /Maximum pour ton objectif 10 % du plat 100 g/);
 }, { seed: { sport_recipes: [{ rid: 9, n: 'Gratin', parts: 1, w: 0, items: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }] }], sport_food: { [day(0)]: [{ n: 'Café', b: '', k: 100, p: 0, c: 0, f: 0, u: '', q: 100, m: 0 }, { n: 'Entrée', b: '', k: 300, p: 9, c: 9, f: 20, u: '', q: 100, m: 1 }] } } });
+test('combien en prendre : le dîner compte ce qui reste de la journée, le choix du repas reste possible', async p => {
+  // Son risotto : 1 127 g, 1 951 kcal, 217 g de glucides, 77 de lipides. Il reste 1 815 kcal, 140 et 68.
+  const r = await p.run(async () => {
+    const voir = () => [txt('#ckGo'), txt('#ckMx'), $q('#ckDay .on').textContent.replace(/\s+/g, ' '), txt('#rSum')], ouvre = m => { tap(`[data-meal="${m}"]`); tap('[data-mode="1"]'); tap('#fRes .food'); }, ferme = () => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); }, o = {};
+    tap('[data-tab="2"]'); ouvre(2); o.soir = voir(); tap('[data-ref="0"]'); o.repas = voir(); o.brouillon = localStorage.sport_cook; tap('[data-ref="1"]'); o.retour = voir(); ferme();
+    ouvre(3); o.colla = voir()[2]; ferme(); await pause(400); ouvre(1); o.midi = voir(); return o;
+  });
+  assert.match(r.soir[0], /^Il reste 1 815 kcal sur la journée$/); assert.match(r.soir[1], /Sans rien dépasser 6[45] % du plat, bloqué par les glucides 72\d g .*Jusqu'aux calories 93 % du plat 1 04\d g/); assert.equal(r.soir[2], 'Journée : 1 815 kcal'); assert.match(r.soir[3], /Calories 1 951 \+136/);
+  assert.match(r.repas[0], /^Il reste 663 kcal pour le dîner$/); assert.match(r.repas[1], /27 % du plat, bloqué par les lipides 30\d g .*34 % du plat 38\d g/); assert.equal(r.brouillon, undefined); assert.deepEqual(r.retour, r.soir);
+  assert.match(r.colla, /^Collations : 133 kcal/); assert.match(r.midi[2], /^Déjeuner : 398 kcal/);
+}, { seed: { sport_food_goal: { k: 2650, p: 220, c: 239, f: 83, r: [30, 40, 25, 5] }, sport_recipes: [{ rid: 9, n: 'Risotto', parts: 1, w: 0, items: [{ n: 'Base', b: '', k: 173.1, p: 7, c: 19.25, f: 6.83, u: '', s: null, x: 0, q: 1127 }] }], sport_food: { [day(0)]: [{ n: 'Hipro', b: '', k: 173, p: 30, c: 14, f: 1, u: '', q: 100, m: 0 }, { n: 'Midi', b: '', k: 662, p: 45, c: 85, f: 14, u: '', q: 100, m: 1 }] } } });
 test('plat cuisiné : gardé pour plus tard, décompté, rendu si on se trompe', async p => {
   const reste = () => p.run(() => (data('dishes') || []).map(x => Math.round(x.left * 1000) / 1000)), page = m => p.run(m => { for (const [l, x] of [['rec', 'recX'], ['add', 'addX']]) if ($q('#' + l).classList.contains('on')) tap(`[data-act="${x}"]`); tap('[data-tab="2"]'); tap(`[data-meal="${m}"]`); }, m);
   // Midi : on cuisine avec d'autres poids, on ne mange rien
@@ -268,7 +279,7 @@ test('plat cuisiné : gardé pour plus tard, décompté, rendu si on se trompe',
   const s = await p.run(() => { tap('[data-dish]'); const o = [txt('#ckAv')]; tap('[data-sh="0.5"]'); o.push(txt('#rSum')); tap('[data-act="cookGo"]'); return o; });
   assert.match(s[0], /Il en reste 100 %, 1 200 g/); assert.match(s[1], /Calories 1 200/); assert.deepEqual(await reste(), [0.5]);
   // Le reste : moitié de ce qui reste ; le maximum aussi parle du reste
-  await page(2); const t = await p.run(() => { const o = [txt('#fRes')]; tap('[data-dish]'); tap('[data-sh="0.5"]'); o.push($q('#cE').value, txt('#ckMx')); return o; });
+  await page(2); const t = await p.run(() => { const o = [txt('#fRes')]; tap('[data-dish]'); tap('[data-sh="0.5"]'); tap('[data-ref="0"]'); o.push($q('#cE').value, txt('#ckMx')); return o; });
   assert.match(t[0], /il en reste 50 % 600 g/); assert.equal(t[1], '300'); assert.match(t[2], /50 % du reste 300 g/);
   await p.run(() => tap('[data-act="cookGo"]')); assert.deepEqual(await reste(), [0.25]);
   // Le + allumé annule et rend la part ; un repas corrigé puis supprimé aussi
