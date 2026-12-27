@@ -293,6 +293,57 @@ test('détail d\'un repas : même répartition que Yazio, dépassement, ajout', 
   assert.match(r[4], /0 \/ 663 kcal .*0 \/ 55 g .*0 \/ 60 g .*0 \/ 21 g/); assert.match(r[6], /0 \/ 133 kcal .*0 \/ 11 g .*0 \/ 12 g .*0 \/ 4 g/); assert.equal(r[8], 'Déjeuner');
 }, { seed: { sport_food_goal: { k: 2650, p: 220, c: 240, f: 83 }, sport_food: { [day(0)]: [{ n: 'Skyr Fraise', b: '', k: 55, p: 3, c: 8, f: 1.5, u: '', q: 200, m: 0 }, { n: 'Kazdal', b: '', k: 1200, p: 44, c: 98, f: 72, z: 1, q: 100, m: 1 }] } } });
 const NUIT = {"sport_prog":"\"salle\"","sport_water":{"2026-12-26":100},"sport_body":[{"d":"2026-12-26","v":80}],"sport_food":{"2026-12-26":[{"n":"Riz","b":"","k":130,"p":3,"c":28,"f":0,"u":"","q":100,"m":1}]},"sport_steps":{"2026-12-26":{"s":4000}}};
+test('exo de remplacement : son poids et ses records à lui, retour possible, jamais deux fois le même', async p => {
+  const r = await p.run(async () => {
+    const o = {}, now = Date.now; let k = 0; const skip = () => { k += 1000; Date.now = () => now() + k; }, main = () => { skip(); tap('#main'); }, set = () => { main(); main(); }, exo = () => { set(); set(); set(); }, h = () => $q('#pageIn h2').textContent;
+    tap('[data-tab="1"]'); tap('#go'); await pause(300); o.avant = txt('.swap'); tap('[data-act="swap"]'); o.apres = [h(), txt('.swap'), $q('#pageIn .weight input').value];
+    tap('[data-act="swap"]'); o.retour = h(); tap('[data-act="swap"]'); type('#pageIn .weight input', '20'); done(); main(); skip(); tap('[data-act="undo"]'); await pause(20);
+    o.annule = !!$q('#pageIn [data-act="swap"]'); tap('[data-act="swap"]'); o.trace = Object.keys(data('live').sets); tap('[data-act="swap"]');
+    set(); o.entame = !!$q('#pageIn .swap'); set(); main(); // repos avant l'exo 2 : on le change depuis la fiche
+    tap('[data-act="prep"]'); tap('#box [data-act="swap"]'); await pause(20); o.prep = [txt('#box h2'), txt('#rT'), $q('#live').getAttribute('data-phase')]; $q('#box').close(); main(); exo();
+    exo(); exo(); tap('#pageIn [data-act="swap"]'); o.nuque = h(); exo(); o.second = txt('.swap'); tap('#pageIn [data-act="swap"]'); o.bras = h(); set(); set(); main(); Date.now = now;
+    o.fin = txt('.recap'); const l = data('log'); o.log = Object.keys(l[l.length - 1].s); o.w = data('weights'); await pause(400); tap('#main'); tap('[data-tab="3"]'); o.prog = txt('#exos'); return o;
+  });
+  assert.match(r.avant, /Machine prise ou absente Développé couché haltères Faire celui-là Plus tard/); assert.equal(r.apres[0], 'Développé couché haltères'); assert.match(r.apres[1], /À la place de l'exo prévu Presse à pectoraux Revenir à celui-là/); assert.equal(r.apres[2], '');
+  assert.equal(r.retour, 'Presse à pectoraux'); assert.equal(r.annule, true); assert.deepEqual(r.trace, []); assert.equal(r.entame, false);
+  assert.deepEqual(r.prep, ['Écarté à la machine', 'Ensuite, écarté à la machine', 'rest']); assert.equal(r.nuque, 'Extension nuque haltère'); assert.match(r.second, /Extension nuque à un bras/); assert.equal(r.bras, 'Extension nuque à un bras');
+  assert.deepEqual(r.log, ['dev-couche-halt', 'pec-deck', 'dev-epaules', 'elev-lat', 'nuque-haltere', 'nuque-un-bras']); assert.equal(r.w['presse-pecs'], 60); assert.equal(r.w['dev-couche-halt'], 20); assert.doesNotMatch(r.fin, /Presse à pectoraux/);
+  assert.match(r.prog, /Presse à pectoraux Record : 60 kg.*Développé couché haltères Record : 20 kg/); assert.doesNotMatch(r.prog, /Extension nuque haltère/);
+}, { now: lundi, seed: { sport_prog: '"salle"', sport_weights: { 'presse-pecs': 60 }, sport_log: [{ d: day(8), p: 'salle', day: 0, total: 1800, ex: { 'presse-pecs': 300 }, s: { 'presse-pecs': [[10, 60], [10, 60], [10, 60]] } }] } });
+test('exo de remplacement : chaque exo de la salle qui en propose un l\'ouvre vraiment, et une séance fermée le garde', async p => {
+  const r = await p.run(async () => {
+    const o = []; for (let d = 0; d < 4; d++) { tap('[data-tab="1"]'); tap(`[data-day="${d}"]`); tap('#go'); const n = $q('#segs').children.length;
+      for (let i = 0; i < n; i++) { const a = $q('#pageIn h2').textContent, b = $q('#pageIn [data-act="swap"]'); if (b) { const v = $q('.swap p').textContent; b.click(); o.push([a, v, $q('#pageIn h2').textContent, document.querySelectorAll('#pageIn .how li').length]); tap('#pageIn [data-act="swap"]'); if ($q('#pageIn h2').textContent !== a) o.push(['pas de retour', a]); } if ($q('#later')) tap('#later'); }
+      tap('[data-act="quit"]'); if ($q('#quitBox').open) tap('[data-act="drop"]'); await pause(400); }
+    tap('[data-day="0"]'); tap('#go'); tap('#pageIn [data-act="swap"]'); return o; });
+  assert.deepEqual(r.filter(x => x.length < 4), []); assert.equal(r.length, 22, JSON.stringify(r.map(x => x[0]))); r.forEach(x => { assert.equal(x[1], x[2]); assert.notEqual(x[0], x[2]); assert.equal(x[3], 3); });
+  await p.go('accueil.html'); assert.match(await p.run(async () => { tap('#go'); await pause(400); return txt('#pageIn'); }), /^Développé couché haltères.*Presse à pectoraux Revenir/);
+}, { now: lundi, seed: { sport_prog: '"salle"' } });
+const suivi = ({ n = 28, k = 2500, pente = -0.05, trou = () => 0, pese = i => i % 3 === 0 || i === n, bruit = () => 0, dec = 0 } = {}) => {
+  const food = {}, body = []; for (let i = 0; i <= n; i++) { const d = day(n - i + dec); if (pese(i)) body.push({ d, v: Math.round((80 + pente * i + bruit(i)) * 100) / 100 }); food[d] = [{ n: 'Tout', b: '', k: trou(i) || k, p: 10, c: 10, f: 10, u: '', q: 100, m: 1 }]; }
+  return { sport_food: food, sport_body: body, sport_food_goal: { k: 2650, p: 220, c: 240, f: 83, r: [30, 40, 25, 5] } }; };
+test('objectif vérifié : dépense calculée, étape proposée, glucides ajustés, puis on attend 2 semaines', async p => {
+  const r = await p.run(async () => { const o = {}; tap('[data-tab="2"]'); o.sans = txt('#fTune'); tap('#fDet [data-act="fgoal"]'); tap('#box [data-act="tune"]'); o.a = txt('#box'); tap('[data-tune="1"]'); await pause(20); o.b = txt('#box'); $q('#box').close(); o.bar = txt('#fTune');
+    tap('#fTune [data-act="tune"]'); tap('[data-act="tuneNo"]'); await pause(250); o.non = [txt('#fTune'), data('food_goal').k]; tap('[data-tab="3"]'); tap('[data-view="1"]'); o.corps = txt('#bwE'); tap('#bwE'); tap('[data-act="tuneGo"]'); await pause(250); o.g = data('food_goal'); tap('#bwE'); o.c = txt('#box'); o.go = !!$q('[data-act="tuneGo"]');
+    tap('[data-tune="1"]'); await pause(20); o.meme = !!$q('[data-act="tuneGo"]'); $q('#box').close(); tap('[data-tab="2"]'); o.fin = txt('#fTune'); return o; });
+  assert.equal(r.sans, ''); assert.match(r.a, /Tu manges 2 500 kcal par jour Ton poids −0,[34] kg par semaine Tu dépenses environ 2 900 kcal par jour.*Choisis ton but/); // 2 500 + 0,05 × 7 700 = 2 885
+  assert.match(r.b, /Passe de 2 650 à 2 850 kcal par jour\. Le but est autour de 3 100.*glucides passent de 240 à 290 g/); assert.match(r.bar, /2 650 kcal, ce n'est pas assez pour prendre du muscle Voir/);
+  assert.deepEqual(r.non, ['', 2650]); assert.equal(r.corps, 'Tu dépenses environ 2 900 kcal par jour'); assert.deepEqual(r.g, { k: 2850, p: 220, c: 290, f: 83, r: [30, 40, 25, 5] });
+  assert.match(r.c, /Objectif changé il y a peu/); assert.equal(r.go, false); assert.equal(r.meme, false); assert.equal(r.fin, '');
+}, { seed: suivi() });
+const lu = (a, s, re) => async (p, b) => { const q = await b.page({ seed: { ...s, sport_tune: { a } } }); try { assert.match(await q.run(() => { tap('[data-tab="3"]'); tap('[data-view="1"]'); tap('#bwE'); return txt('#box'); }), re); assert.deepEqual(q.errors, []); } finally { await q.close(); } };
+test('objectif vérifié : stable et perte de gras', async (p, b) => {
+  await lu(0, suivi({ k: 2650, pente: 0 }), /Ton poids stable.*Tes 2 650 kcal sont bons/)(p, b);
+  await lu(-1, suivi({ k: 2650, pente: 0 }), /Passe de 2 650 à 2 450 kcal.*autour de 2 200.*de 240 à 190 g/)(p, b); // 2 650 − 0,5 % de 80 kg par semaine = 2 210
+});
+test('objectif vérifié : se tait tant qu\'il ne sait pas', async (p, b) => {
+  await lu(1, {}, /Tout démarre à ta première pesée.*Pesées 0 sur 6/)(p, b);
+  await lu(1, suivi({ n: 9 }), /Pesées 4 sur 6 Période couverte 9 sur 18 jours Jours de repas bien notés 9 sur 14/)(p, b);
+  await lu(1, suivi({ trou: i => i % 2 && 900 }), /bien notés 14 sur 19 Une journée sous 1 600 kcal/)(p, b); // un jour sur deux noté à moitié
+  await lu(1, suivi({ trou: i => i % 9 === 1 && 900 }), /Tu manges 2 500 kcal/)(p, b); // quelques jours à moitié : écartés de la moyenne
+  await lu(1, suivi({ bruit: i => i % 2 ? 1.6 : -1.6 }), /varient trop/)(p, b);
+  await lu(1, suivi({ dec: 9, n: 19 }), /dernière pesée date du .* Pèse-toi/)(p, b);
+});
 test('après minuit : la journée continue, un bouton passe au lendemain et on peut revenir', async p => {
   const cle = k => p.run(k => Object.keys(data(k) || {}).sort(), k);
   assert.match(await p.run(() => txt('#tab0')), /^Samedi 26 décembre Ta journée de samedi continue Passer à dimanche/i);
@@ -588,6 +639,7 @@ for (const [w, h] of [[375, 812], [320, 568]]) {
     await see('pas automatiques', '#box', () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="link"]'); }); await see('chrono', '#tab0', () => { $q('#box').close(); tap('#tC [data-act="cardio"]'); tap('#box [data-act="moveGo"]'); }); await see('fiche chrono', '#box', () => tap('#tC [data-act="cardio"]')); await p.run(() => { $q('#box').close(); tap('#tC [data-act="moveEnd"]'); });
     await see('réglages', '#box', () => tap('[data-act="cfg"]'));
     await p.run(() => { $q('#box').close(); tap('[data-act="cfg"]'); }); await p.run(choisir, JSON.stringify(lot())); await see('import', '#box'); await p.run(() => { $q('#box').close(); tap('[data-act="cfg"]'); });
+    await see('mon objectif est-il bon', '#box', () => { $q('#box').close(); tap('[data-act="cfg"]'); tap('#box [data-act="fgoal"]'); tap('#box [data-act="tune"]'); }); await p.run(() => { $q('#box').close(); tap('[data-act="cfg"]'); });
     await see('programmes', '#box', () => tap('#box [data-act="prog"]'));
     await see('séance', '#tab1', async () => { tap('#box [data-act="shut"]'); await pause(250); tap('[data-tab="1"]'); tap('#list [data-ex]'); });
     await see('repas', '#tab2', () => tap('[data-tab="2"]')); await see('détail repas', '#box', () => tap('[data-msee="1"]')); await p.run(() => $q('#box').close()); await see('ajout', '#add', () => tap('[data-meal="1"]'));

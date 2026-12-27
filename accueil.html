@@ -200,10 +200,11 @@
   .prev { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; font-size: 15px; color: var(--ink2); text-align: center; }
   #pageIn > .prev { margin-top: 14px; }
   #pageIn > .how { margin-top: 44px; }
-  .swap { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 0 16px; margin-top: 18px; }
-  .swap .i { color: var(--ink3); align-self: start; margin-top: 1px; }
+  .swap { display: grid; grid-template-columns: 20px 1fr; gap: 0 16px; margin-top: 18px; }
+  .swap .i { color: var(--ink3); margin-top: 1px; }
   .swap b { display: block; font-size: 15px; font-weight: 600; }
   .swap p { color: var(--ink2); }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   #live .page, .restv { transition: opacity 0.2s, visibility 0.2s; }
   .restv { position: absolute; z-index: 2; inset: calc(var(--st) + 80px) 0 calc(var(--dk) + 72px); display: flex; flex-direction: column; opacity: 0; visibility: hidden; text-align: center; }
   .restv > :not(.wave) { width: 100%; max-width: 600px; margin-inline: auto; padding-inline: 28px; }
@@ -491,6 +492,7 @@
         <div class="ttl num" id="fSum" aria-live="polite"></div>
         <div class="fan" id="fan" data-cab="fan"></div>
         <div class="det" id="fDet"></div>
+        <div id="fTune"></div>
         <div id="meals"></div>
       </div>
       <h2 class="sec">7 derniers jours</h2>
@@ -510,6 +512,7 @@
       <div id="vw1" hidden>
         <div class="fig num" id="bwC"></div>
         <div class="days d3" id="ranges" role="group" aria-label="Période"><i class="thumb"></i><button type="button" data-range="0">1 mois</button><button type="button" data-range="1">3 mois</button><button type="button" data-range="2">1 an</button></div>
+        <button type="button" class="link" data-act="tune" id="bwE" style="margin-top:14px"></button>
         <div class="head sec"><h2>Eau, 7 derniers jours</h2><button type="button" class="link" data-act="goal">Objectif</button></div>
         <p class="read num" id="wbR"></p>
         <div class="bars" id="wb"></div>
@@ -3701,63 +3704,96 @@ Sushi aux légumes|117|2.2|25.2|0.2
   var REST = 60;
   var SALLE = [
     { day: 'Lundi', title: 'Pecs, épaules et triceps', warm: '5 min de rameur ou d\'elliptique, puis 1 série légère du premier exo.', ex: [
-      { id: 'presse-pecs', name: 'Presse à pectoraux', mus: 'Pectoraux, épaules, triceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', alt: 'développé couché avec 2 haltères',
+      { id: 'presse-pecs', name: 'Presse à pectoraux', mus: 'Pectoraux, épaules, triceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', sub: ['dev-couche-halt'],
         how: ['Siège réglé pour avoir les poignées à hauteur de poitrine. Dos contre le dossier, pieds à plat.', 'Pousse devant toi en 1 s, reviens en 2 à 3 s.', 'Verrouiller les coudes en fin de poussée, ou décoller les épaules du dossier.'] },
-      { id: 'ecarte-poulies', name: 'Écarté aux poulies', mus: 'Pectoraux', sets: 3, reps: '12', step: 2.5, unit: 'Par poulie', alt: 'machine à écartés (pec deck) si ton club en a une',
+      { id: 'ecarte-poulies', name: 'Écarté aux poulies', mus: 'Pectoraux', sets: 3, reps: '12', step: 2.5, unit: 'Par poulie', sub: ['pec-deck'],
         how: ['Poulies réglées en haut, une poignée dans chaque main, un pied devant, buste un peu penché.', 'Ramène les mains l\'une vers l\'autre devant toi, serre 1 s, puis rouvre lentement.', 'Plier et tendre les coudes : ils restent légèrement pliés du début à la fin.'] },
-      { id: 'dev-epaules', name: 'Développé épaules machine', mus: 'Épaules, triceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', alt: 'développé assis avec 2 haltères',
+      { id: 'dev-epaules', name: 'Développé épaules machine', mus: 'Épaules, triceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', sub: ['dev-epaules-halt'],
         how: ['Siège réglé pour que les poignées partent à hauteur d\'épaules. Dos collé au dossier.', 'Pousse vers le haut, redescends en 2 à 3 s.', 'Cambrer le bas du dos pour finir la série : dans ce cas, baisse le poids.'] },
-      { id: 'elev-lat', name: 'Élévations latérales', mus: 'Côté des épaules', sets: 3, reps: '12', step: 1, unit: 'Par haltère', alt: 'poulie basse, un bras à la fois',
+      { id: 'elev-lat', name: 'Élévations latérales', mus: 'Côté des épaules', sets: 3, reps: '12', step: 1, unit: 'Par haltère', sub: ['elev-lat-poulie'],
         how: ['Debout, un haltère dans chaque main, coudes légèrement pliés.', 'Monte les bras sur les côtés jusqu\'à l\'horizontale, redescends en 2 à 3 s.', 'Prendre de l\'élan avec le buste ou monter les épaules vers les oreilles.'] },
-      { id: 'triceps-poulie', name: 'Triceps à la poulie haute', mus: 'Triceps', sets: 3, reps: '12', step: 2.5, unit: 'À la poulie', alt: 'extension nuque avec un haltère',
+      { id: 'triceps-poulie', name: 'Triceps à la poulie haute', mus: 'Triceps', sets: 3, reps: '12', step: 2.5, unit: 'À la poulie', sub: ['nuque-haltere'],
         how: ['Face à la poulie réglée en haut, coudes collés au corps et pliés à angle droit.', 'Tends les bras vers le bas, serre 1 s, remonte lentement jusqu\'à l\'angle droit.', 'Laisser les coudes partir vers l\'avant : seuls les avant-bras bougent.'] },
-      { id: 'triceps-tete', name: 'Extension triceps au-dessus de la tête', mus: 'Triceps, partie longue', sets: 3, reps: '12', step: 2.5, unit: 'À la poulie', alt: 'extension nuque avec un haltère',
+      { id: 'triceps-tete', name: 'Extension triceps au-dessus de la tête', mus: 'Triceps, partie longue', sets: 3, reps: '12', step: 2.5, unit: 'À la poulie', sub: ['nuque-haltere', 'nuque-un-bras'],
         how: ['Dos à la poulie, corde tenue derrière la nuque, un pied devant.', 'Tends les bras vers l\'avant et le haut, puis reviens lentement derrière la nuque.', 'Écarter les coudes ou creuser le bas du dos.'] }
     ] },
     { day: 'Mardi', title: 'Jambes et abdos', warm: '5 min de vélo, puis 1 série légère de presse.', ex: [
-      { id: 'presse-jambes', name: 'Presse à jambes', mus: 'Cuisses, fessiers', sets: 3, reps: '10', step: 10, unit: 'À la machine', alt: 'squat avec un haltère contre la poitrine',
+      { id: 'presse-jambes', name: 'Presse à jambes', mus: 'Cuisses, fessiers', sets: 3, reps: '10', step: 10, unit: 'À la machine', sub: ['goblet'],
         how: ['Dos et hanches collés au dossier, pieds au milieu du plateau, à largeur de hanches.', 'Descends jusqu\'à avoir les genoux à angle droit, puis pousse avec les talons.', 'Verrouiller les genoux en haut, ou laisser les hanches se décoller en bas.'] },
-      { id: 'leg-curl', name: 'Leg curl allongé', mus: 'Arrière des cuisses', sets: 3, reps: '12', step: 5, unit: 'À la machine', alt: 'leg curl assis',
+      { id: 'leg-curl', name: 'Leg curl allongé', mus: 'Arrière des cuisses', sets: 3, reps: '12', step: 5, unit: 'À la machine', sub: ['leg-curl-assis'],
         how: ['À plat ventre, genoux alignés avec l\'axe de la machine, coussin juste au-dessus des talons.', 'Ramène les talons vers les fesses, redescends en 2 à 3 s.', 'Décoller les hanches du banc pour t\'aider.'] },
-      { id: 'leg-ext', name: 'Extension des jambes', mus: 'Avant des cuisses', sets: 3, reps: '12', step: 5, unit: 'À la machine', alt: 'presse à jambes, pieds plus bas',
+      { id: 'leg-ext', name: 'Extension des jambes', mus: 'Avant des cuisses', sets: 3, reps: '12', step: 5, unit: 'À la machine', sub: ['presse-bas'],
         how: ['Dos contre le dossier, genoux alignés avec l\'axe, coussin sur le bas des tibias.', 'Tends les jambes, serre 1 s, redescends lentement.', 'Lancer le poids d\'un coup sec ou le laisser retomber.'] },
-      { id: 'crunch-machine', name: 'Crunch à la machine', mus: 'Abdos', sets: 3, reps: '12', step: 5, unit: 'À la machine', alt: 'crunch sur le banc à abdos',
+      { id: 'crunch-machine', name: 'Crunch à la machine', mus: 'Abdos', sets: 3, reps: '12', step: 5, unit: 'À la machine', sub: ['crunch-banc'],
         how: ['Dos contre le dossier, mains sur les poignées.', 'Enroule le buste vers les cuisses en soufflant, reviens en 2 à 3 s.', 'Tirer avec les bras : ce sont les abdos qui enroulent.'] },
-      { id: 'releve-jambes', name: 'Relevés de jambes', mus: 'Bas des abdos', sets: 3, reps: '12', alt: 'relevés de genoux à la chaise romaine si ton club en a une',
+      { id: 'releve-jambes', name: 'Relevés de jambes', mus: 'Bas des abdos', sets: 3, reps: '12', sub: ['releve-genoux'],
         how: ['Allongé sur un tapis, bas du dos plaqué au sol, mains le long du corps.', 'Monte les jambes à la verticale, redescends lentement sans toucher le sol.', 'Creuser le dos en descendant. Si ça arrive, descends moins bas ou plie les genoux.'] },
-      { id: 'hollow', name: 'Hollow hold', mus: 'Abdos, gainage', sets: 3, hold: 25, alt: '',
+      { id: 'hollow', name: 'Hollow hold', mus: 'Abdos, gainage', sets: 3, hold: 25,
         how: ['Allongé sur le dos, bras tendus derrière la tête, bas du dos plaqué au sol.', 'Décolle les épaules et les jambes de quelques centimètres, et tiens en respirant.', 'Laisser le bas du dos se décoller. Trop dur ? Plie les genoux.'] }
     ] },
     { day: 'Jeudi', title: 'Dos et biceps', warm: '5 min de rameur, puis 1 série légère de tirage.', ex: [
-      { id: 'tirage-vert', name: 'Tirage vertical', mus: 'Dorsaux, biceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', alt: 'tirage à la poulie haute',
+      { id: 'tirage-vert', name: 'Tirage vertical', mus: 'Dorsaux, biceps', sets: 3, reps: '10', step: 5, unit: 'À la machine', sub: ['tirage-poulie'],
         how: ['Assis, cuisses calées sous les coussins, mains un peu plus larges que les épaules.', 'Tire la barre vers le haut de la poitrine, remonte en 2 à 3 s.', 'Tirer derrière la nuque ou te balancer en arrière.'] },
-      { id: 'tirage-horiz', name: 'Tirage horizontal assis', mus: 'Milieu du dos, biceps', sets: 3, reps: '10', step: 5, unit: 'À la poulie', alt: 'machine de tirage horizontal',
+      { id: 'tirage-horiz', name: 'Tirage horizontal assis', mus: 'Milieu du dos, biceps', sets: 3, reps: '10', step: 5, unit: 'À la poulie', sub: ['tirage-machine'],
         how: ['Assis, pieds calés, genoux souples, dos droit.', 'Tire la poignée vers le nombril, serre les omoplates 1 s, reviens lentement.', 'Arrondir le dos au retour ou tirer avec le buste.'] },
-      { id: 'rowing-appui', name: 'Rowing buste appuyé', mus: 'Haut du dos', sets: 3, reps: '10', step: 5, unit: 'À la machine', alt: 'poitrine sur un banc incliné, 2 haltères',
+      { id: 'rowing-appui', name: 'Rowing buste appuyé', mus: 'Haut du dos', sets: 3, reps: '10', step: 5, unit: 'À la machine', sub: ['rowing-incline'],
         how: ['Poitrine contre l\'appui, bras tendus devant toi sur les poignées.', 'Tire en ouvrant les coudes sur les côtés, reviens en 2 à 3 s.', 'Décoller la poitrine de l\'appui.'] },
-      { id: 'face-pull', name: 'Face pull', mus: 'Arrière d\'épaules', sets: 3, reps: '15', step: 2.5, unit: 'À la poulie', alt: 'oiseau penché avec 2 haltères légers',
+      { id: 'face-pull', name: 'Face pull', mus: 'Arrière d\'épaules', sets: 3, reps: '15', step: 2.5, unit: 'À la poulie', sub: ['oiseau'],
         how: ['Poulie à hauteur du visage, une extrémité de la corde dans chaque main, un pas en arrière.', 'Tire la corde vers ton front en écartant les mains, reviens lentement.', 'Charger trop lourd : si tu te balances, baisse le poids.'] },
-      { id: 'curl-poulie', name: 'Curl à la poulie basse', mus: 'Biceps', sets: 3, reps: '10', step: 2.5, unit: 'À la poulie', alt: 'curl debout avec 2 haltères',
+      { id: 'curl-poulie', name: 'Curl à la poulie basse', mus: 'Biceps', sets: 3, reps: '10', step: 2.5, unit: 'À la poulie', sub: ['curl-halteres'],
         how: ['Poulie réglée en bas, debout, paumes vers le haut, coudes collés au corps.', 'Monte la barre vers les épaules, redescends en 2 à 3 s.', 'Avancer les coudes ou prendre de l\'élan avec le dos.'] },
-      { id: 'curl-marteau', name: 'Curl marteau', mus: 'Biceps, avant-bras', sets: 3, reps: '12', step: 1, unit: 'Par haltère', alt: 'corde à la poulie basse',
+      { id: 'curl-marteau', name: 'Curl marteau', mus: 'Biceps, avant-bras', sets: 3, reps: '12', step: 1, unit: 'Par haltère', sub: ['marteau-corde'],
         how: ['Debout, un haltère dans chaque main, paumes face à face.', 'Monte les deux bras en gardant les pouces vers le haut, redescends en 2 à 3 s.', 'Tourner les poignets ou balancer le buste.'] }
     ] },
     { day: 'Vendredi', title: 'Jambes, bras et gainage', warm: '5 min de cardio au choix, puis 10 squats sans poids.', ex: [
-      { id: 'goblet', name: 'Squat goblet', mus: 'Cuisses, fessiers', sets: 3, reps: '10', step: 2, unit: 'Un seul haltère', alt: 'presse à jambes',
+      { id: 'goblet', name: 'Squat goblet', mus: 'Cuisses, fessiers', sets: 3, reps: '10', step: 2, unit: 'Un seul haltère', sub: ['presse-jambes'],
         how: ['Haltère tenu à la verticale contre la poitrine, pieds un peu plus larges que les hanches.', 'Descends entre les genoux, dos droit, puis remonte en poussant dans tout le pied.', 'Décoller les talons ou laisser les genoux rentrer vers l\'intérieur.'] },
-      { id: 'rdl', name: 'Soulevé de terre roumain', mus: 'Arrière des cuisses, fessiers', sets: 3, reps: '10', step: 2, unit: 'Par haltère', alt: 'leg curl',
+      { id: 'rdl', name: 'Soulevé de terre roumain', mus: 'Arrière des cuisses, fessiers', sets: 3, reps: '10', step: 2, unit: 'Par haltère', sub: ['leg-curl'],
         how: ['Debout, un haltère dans chaque main contre les cuisses, genoux à peine pliés.', 'Recule les fesses en descendant les haltères le long des jambes jusqu\'à sentir l\'étirement, puis remonte.', 'Arrondir le dos ou plier les genoux comme pour un squat.'] },
-      { id: 'curl-incline', name: 'Curl incliné haltères', mus: 'Biceps', sets: 3, reps: '10', step: 1, unit: 'Par haltère', alt: 'curl debout avec 2 haltères',
+      { id: 'curl-incline', name: 'Curl incliné haltères', mus: 'Biceps', sets: 3, reps: '10', step: 1, unit: 'Par haltère', sub: ['curl-halteres'],
         how: ['Assis sur un banc incliné, dos appuyé, bras qui pendent vers le sol.', 'Monte les haltères, paumes vers le haut, redescends en 2 à 3 s.', 'Avancer les coudes. Prends plus léger que debout, c\'est normal.'] },
-      { id: 'nuque-haltere', name: 'Extension nuque haltère', mus: 'Triceps', sets: 3, reps: '12', step: 2, unit: 'Un haltère, à deux mains', alt: 'triceps à la poulie haute',
+      { id: 'nuque-haltere', name: 'Extension nuque haltère', mus: 'Triceps', sets: 3, reps: '12', step: 2, unit: 'Un haltère, à deux mains', sub: ['triceps-poulie'],
         how: ['Assis, un haltère tenu à deux mains au-dessus de la tête.', 'Descends l\'haltère derrière la nuque, puis tends les bras.', 'Écarter les coudes : ils pointent vers le plafond.'] },
-      { id: 'curl-pupitre', name: 'Curl au pupitre machine', mus: 'Biceps', sets: 3, reps: '12', step: 5, unit: 'À la machine', alt: 'curl à la poulie basse',
+      { id: 'curl-pupitre', name: 'Curl au pupitre machine', mus: 'Biceps', sets: 3, reps: '12', step: 5, unit: 'À la machine', sub: ['curl-poulie'],
         how: ['Assis, aisselles contre le haut du pupitre, bras posés à plat dessus.', 'Monte les poignées, serre 1 s, redescends en 2 à 3 s.', 'Laisser les bras claquer en bas ou décoller les coudes.'] },
-      { id: 'climbers', name: 'Mountain climbers croisés', mus: 'Obliques, abdos', sets: 3, reps: '10 / côté', alt: '',
+      { id: 'climbers', name: 'Mountain climbers croisés', mus: 'Obliques, abdos', sets: 3, reps: '10 / côté',
         how: ['Position de pompe, bras tendus, mains sous les épaules.', 'Amène un genou vers le coude opposé, reviens, puis change de côté.', 'Monter les fesses ou aller trop vite.'] },
-      { id: 'planche', name: 'Planche', mus: 'Gainage complet', sets: 3, hold: 40, alt: '',
+      { id: 'planche', name: 'Planche', mus: 'Gainage complet', sets: 3, hold: 40,
         how: ['En appui sur les avant-bras et les pointes de pieds, coudes sous les épaules.', 'Corps droit de la tête aux talons, ventre et fessiers serrés, et tiens en respirant.', 'Creuser le dos ou monter les fesses.'] }
     ] }
+  ];
+  /* Exos de remplacement à la salle (sub) : machine prise ou absente. Chacun garde son propre poids et ses propres records. */
+  var SUBS = [
+    { id: 'dev-couche-halt', name: 'Développé couché haltères', mus: 'Pectoraux, épaules, triceps', sets: 3, reps: '10', step: 2, unit: 'Par haltère',
+      how: ['Allongé sur le banc, un haltère dans chaque main à hauteur de poitrine, pieds à plat.', 'Pousse vers le haut en 1 s, redescends en 2 à 3 s.', 'Ouvrir les coudes à l\'équerre : garde-les un peu rentrés vers le corps.'] },
+    { id: 'pec-deck', name: 'Écarté à la machine', mus: 'Pectoraux', sets: 3, reps: '12', step: 5, unit: 'À la machine',
+      how: ['Siège réglé pour avoir les poignées à hauteur de poitrine, dos contre le dossier.', 'Ramène les poignées devant toi, serre 1 s, puis rouvre lentement.', 'Laisser les bras partir loin en arrière ou décoller les épaules du dossier.'] },
+    { id: 'dev-epaules-halt', name: 'Développé épaules haltères', mus: 'Épaules, triceps', sets: 3, reps: '10', step: 2, unit: 'Par haltère',
+      how: ['Assis, dossier presque droit, un haltère dans chaque main à hauteur d\'épaules.', 'Pousse vers le haut, redescends en 2 à 3 s.', 'Cambrer le bas du dos pour finir la série : dans ce cas, baisse le poids.'] },
+    { id: 'elev-lat-poulie', name: 'Élévation latérale à la poulie', mus: 'Côté des épaules', sets: 3, reps: '12 / bras', step: 2.5, unit: 'À la poulie',
+      how: ['Poulie réglée en bas, de profil, la poignée dans la main la plus éloignée de la machine.', 'Monte le bras sur le côté jusqu\'à l\'horizontale, redescends en 2 à 3 s, puis change de bras.', 'Te pencher ou monter l\'épaule vers l\'oreille.'] },
+    { id: 'nuque-un-bras', name: 'Extension nuque à un bras', mus: 'Triceps, partie longue', sets: 3, reps: '12 / bras', step: 1, unit: 'Un haltère',
+      how: ['Assis, un haltère dans une main, bras tendu au-dessus de la tête.', 'Descends l\'haltère derrière la nuque, tends le bras, puis change de bras.', 'Laisser le coude partir sur le côté : tiens-le avec l\'autre main.'] },
+    { id: 'leg-curl-assis', name: 'Leg curl assis', mus: 'Arrière des cuisses', sets: 3, reps: '12', step: 5, unit: 'À la machine',
+      how: ['Dos contre le dossier, genoux alignés avec l\'axe, coussin du haut bien serré sur les cuisses.', 'Ramène les talons sous le siège, reviens en 2 à 3 s.', 'Laisser le poids te ramener d\'un coup.'] },
+    { id: 'presse-bas', name: 'Presse à jambes, pieds bas', mus: 'Avant des cuisses', sets: 3, reps: '12', step: 10, unit: 'À la machine',
+      how: ['Dos et hanches collés au dossier, pieds dans le bas du plateau, à largeur de hanches.', 'Descends jusqu\'à avoir les genoux à angle droit, puis pousse.', 'Décoller les talons : si ça arrive, remonte un peu les pieds.'] },
+    { id: 'crunch-banc', name: 'Crunch au banc', mus: 'Abdos', sets: 3, reps: '12',
+      how: ['Allongé sur le banc à abdos, pieds calés, mains croisées sur la poitrine.', 'Enroule le haut du dos en soufflant, redescends en 2 à 3 s.', 'Tirer sur la nuque ou remonter tout le buste d\'un bloc.'] },
+    { id: 'releve-genoux', name: 'Relevés de genoux à la chaise', mus: 'Bas des abdos', sets: 3, reps: '12',
+      how: ['Avant-bras posés sur les appuis, dos contre le dossier, jambes dans le vide.', 'Monte les genoux vers la poitrine, redescends lentement.', 'Te balancer pour prendre de l\'élan.'] },
+    { id: 'tirage-poulie', name: 'Tirage à la poulie haute', mus: 'Dorsaux, biceps', sets: 3, reps: '10', step: 2.5, unit: 'À la poulie',
+      how: ['Face à la poulie réglée en haut, à genoux ou assis, bras tendus vers la barre.', 'Tire la barre vers le haut de la poitrine, remonte en 2 à 3 s.', 'Tirer derrière la nuque ou te balancer en arrière.'] },
+    { id: 'tirage-machine', name: 'Tirage horizontal à la machine', mus: 'Milieu du dos, biceps', sets: 3, reps: '10', step: 5, unit: 'À la machine',
+      how: ['Assis, poitrine contre l\'appui s\'il y en a un, bras tendus sur les poignées.', 'Tire les coudes vers l\'arrière, serre les omoplates 1 s, reviens lentement.', 'Monter les épaules vers les oreilles ou tirer avec le buste.'] },
+    { id: 'rowing-incline', name: 'Rowing sur banc incliné', mus: 'Haut du dos', sets: 3, reps: '10', step: 2, unit: 'Par haltère',
+      how: ['Poitrine posée sur un banc incliné, un haltère dans chaque main, bras tendus vers le sol.', 'Tire en ouvrant les coudes sur les côtés, redescends en 2 à 3 s.', 'Décoller la poitrine du banc.'] },
+    { id: 'oiseau', name: 'Oiseau haltères', mus: 'Arrière d\'épaules', sets: 3, reps: '15', step: 1, unit: 'Par haltère',
+      how: ['Penché en avant, dos plat, genoux souples, un haltère léger dans chaque main.', 'Ouvre les bras sur les côtés, coudes un peu pliés, redescends lentement.', 'Charger trop lourd ou relever le buste à chaque rep.'] },
+    { id: 'curl-halteres', name: 'Curl debout haltères', mus: 'Biceps', sets: 3, reps: '10', step: 1, unit: 'Par haltère',
+      how: ['Debout, un haltère dans chaque main, paumes vers l\'avant, coudes collés au corps.', 'Monte les deux haltères, redescends en 2 à 3 s.', 'Avancer les coudes ou balancer le buste.'] },
+    { id: 'marteau-corde', name: 'Curl marteau à la corde', mus: 'Biceps, avant-bras', sets: 3, reps: '12', step: 2.5, unit: 'À la poulie',
+      how: ['Poulie réglée en bas, une extrémité de la corde dans chaque main, paumes face à face.', 'Monte les mains vers les épaules, redescends en 2 à 3 s.', 'Avancer les coudes ou te pencher en arrière.'] }
   ];
   /* ══ PROGRAMMES MAISON ══
      kit   : 'elite' (élastiques de la barre) ou 'sp' (SmartPress, poids par bras) · w0 : poids de départ
@@ -4037,7 +4073,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function del(k) { try { localStorage.removeItem(k); } catch(e) {} }
   /* log   : [{ d: date, p: programme, day, total: s, ex: { id: s }, s: { id: [[reps ou secondes, kg], …] } }]
      body  : [{ d: date, v: kg }] · water : { date: centilitres } · goal : centilitres par jour */
-  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', cook: 'sport_cook', night: 'sport_night', dishes: 'sport_dishes', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', steps: 'sport_steps', sgoal: 'sport_step_goal', move: 'sport_move', slink: 'sport_step_link', cloud: 'sport_cloud', mig: 'sport_migrated' };
+  var K = { start: 'sport_start', w: 'sport_weights', log: 'sport_log', live: 'sport_live', body: 'sport_body', water: 'sport_water', goal: 'sport_goal', food: 'sport_food', own: 'sport_own', recipes: 'sport_recipes', rdraft: 'sport_recipe_draft', cook: 'sport_cook', night: 'sport_night', tune: 'sport_tune', dishes: 'sport_dishes', foods: 'sport_foods', fgoal: 'sport_food_goal', prog: 'sport_prog', anchor: 'sport_anchor', backup: 'sport_backup', steps: 'sport_steps', sgoal: 'sport_step_goal', move: 'sport_move', slink: 'sport_step_link', cloud: 'sport_cloud', mig: 'sport_migrated' };
   var DAY = 864e5, HELD = 3; // une semaine compte à partir de 3 séances
 
   var P = null, DAYS = null, noAnchor = get(K.anchor, null);
@@ -4050,6 +4086,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
 
   var EX = {};
   PROGS.forEach(function(p) { p.days.forEach(function(d) { d.ex.forEach(function(e) { [e, e.na].forEach(function(x) { if (x) { EX[x.id] = x; if (x.kit) x.step = 5; } }); }); }); });
+  SUBS.forEach(function(e) { EX[e.id] = e; e.only = 1; });
 
   /* ══ ÉLASTIQUES ══ Un poids se compose de bandes réelles : on monte de palier en palier */
   function bands(e, v) {
@@ -4645,8 +4682,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
 
   /* ══ SAUVEGARDE ══ Un seul fichier, à ranger où on veut. */
-  var SAVED = ['start', 'w', 'log', 'body', 'water', 'goal', 'food', 'own', 'recipes', 'dishes', 'foods', 'fgoal', 'steps', 'sgoal', 'prog', 'anchor', 'mig'];
-  var LISTS = ['log', 'body', 'own', 'recipes', 'dishes', 'foods'], MAPS = ['w', 'water', 'food', 'fgoal', 'steps'];
+  var SAVED = ['start', 'w', 'log', 'body', 'water', 'goal', 'food', 'own', 'recipes', 'dishes', 'foods', 'fgoal', 'tune', 'steps', 'sgoal', 'prog', 'anchor', 'mig'];
+  var LISTS = ['log', 'body', 'own', 'recipes', 'dishes', 'foods'], MAPS = ['w', 'water', 'food', 'fgoal', 'tune', 'steps'];
   function pack() { var d = {}; SAVED.forEach(function(k) { var v = get(K[k], null); if (v !== null) d[k] = v; }); return d; }
   function backup() {
     var d = pack(), day = iso(new Date());
@@ -5151,9 +5188,14 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('calN').disabled = month >= 0;
     $('calP').disabled = !log.length || iso(f) <= log[0].d.slice(0, 8) + '01';
   }
+  function seen(d, log) {
+    var out = [];
+    exOf(d).forEach(function(e) { out.push(e); (e.sub || []).forEach(function(id) { var x = EX[id]; if (x.only && out.indexOf(x) < 0 && points(x, log).length) out.push(x); }); });
+    return out;
+  }
   function renderExos(log) {
     segmented($('days2'), 'data-day2', sel2); exo = null;
-    $('exos').innerHTML = exOf(DAYS[sel2]).map(function(e) {
+    $('exos').innerHTML = seen(DAYS[sel2], log).map(function(e) {
       var p = points(e, log), b = best(e.id, log), up = p.length > 1 ? p[p.length - 1].v - p[0].v : 0, u = e.hold ? ' s' : e.step ? ' kg' : /\D/.test(e.reps) ? '' : ' reps';
       var inner = '<span><b>' + e.name + '</b><small class="num">' + (!p.length ? 'Pas encore de mesure' : 'Record : ' + (e.step ? kg(b[1]) + ' kg' : val(e, b[0]))) + '</small></span><span class="r num">' + (up ? '<span' + (up > 0 ? ' class="up"' : '') + '>' + (up > 0 ? '+' : '−') + kg(Math.abs(up)) + u + '</span>' : '') + '</span>';
       return p.length ? '<li><button type="button" class="line" data-ex data-id="' + e.id + '" aria-expanded="false">' + inner + '</button><div class="fold"><div><div><ul class="hist num">' +
@@ -5175,7 +5217,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
       });
       return;
     }
-    var all = exOf(DAYS[sel2]).map(function(x) { return points(x, log); }).filter(function(x) { return x.length; }), t0 = '9', t1 = '', hi = 0.05, lo = 0, up = 0;
+    var all = seen(DAYS[sel2], log).map(function(x) { return points(x, log); }).filter(function(x) { return x.length; }), t0 = '9', t1 = '', hi = 0.05, lo = 0, up = 0;
     if (!all.length) { title('Force', 'Tes courbes se dessinent dès ta première séance'); flat(el, 'Pas encore de mesure'); return; }
     all.forEach(function(x) { if (x[0].d < t0) t0 = x[0].d; if (x[x.length - 1].d > t1) t1 = x[x.length - 1].d; x.forEach(function(y) { y.r = y.v / x[0].v - 1; hi = Math.max(hi, y.r); lo = Math.min(lo, y.r); }); if (x[x.length - 1].v > x[0].v) up++; });
     var T = date(t1) - date(t0) || 1;
@@ -5253,6 +5295,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     }).join('');
     $('fDet').innerHTML = foc && foc[0] === 'w' ? (fday ? '' : '<div class="pour"><button type="button" class="round tap" data-pour="-25" aria-label="Enlever 25 centilitres"' + (w0 ? '' : ' disabled') + '>' + icon('minus') + '</button><button type="button" class="pill tap" data-pour="25">+25 cl</button><button type="button" class="pill tap" data-pour="50">+50 cl</button></div>') :
       '<button type="button" class="' + (g ? 'link' : 'pill tap') + '" data-act="fgoal">' + (g ? 'Changer l\'objectif' : 'Fixer mon objectif du jour') + '</button>';
+    $('fTune').innerHTML = fday ? '' : tuneBar();
     mainBtn('Ajouter ' + INTO[mealNow()], 'eat', null, false);
     $('meals').innerHTML = MEALS.map(function(name, m) {
       var mine = list.filter(function(x) { return x.m === m; });
@@ -5809,8 +5852,69 @@ Sushi aux légumes|117|2.2|25.2|0.2
   function fgoalSheet() {
     var g = get(K.fgoal, null) || {};
     draft['@k'] = g.k;
-    sheet('<h2>Objectif du jour</h2>' + weightBox('@k') + '<p style="margin:0 0 12px">En grammes par jour, si tu veux les suivre aussi :</p><div class="fields">' + MAC.map(function(m) { return field('g' + m[0], m[1], 0, 'Libre', g[m[0]] ? kg(g[m[0]]) : ''); }).join('') + '</div><p style="margin:0 0 12px">Part de chaque repas, en %. Mets 0 si tu le sautes.</p><div class="fields" style="grid-template-columns:1fr 1fr">' + MEALS.map(function(n, m) { return field('gr' + m, n, 0, '0', (g.r || SHARE)[m]); }).join('') + '</div><button type="button" class="main tap" data-act="fgoalSave">Enregistrer</button>' + (g.k ? '<button type="button" class="alt tap drop" data-act="fgoalDel">Enlever l\'objectif</button>' : ''));
+    sheet('<h2>Objectif du jour</h2>' + weightBox('@k') + '<p style="margin:0 0 12px">En grammes par jour, si tu veux les suivre aussi :</p><div class="fields">' + MAC.map(function(m) { return field('g' + m[0], m[1], 0, 'Libre', g[m[0]] ? kg(g[m[0]]) : ''); }).join('') + '</div><p style="margin:0 0 12px">Part de chaque repas, en %. Mets 0 si tu le sautes.</p><div class="fields" style="grid-template-columns:1fr 1fr">' + MEALS.map(function(n, m) { return field('gr' + m, n, 0, '0', (g.r || SHARE)[m]); }).join('') + '</div><button type="button" class="main tap" data-act="fgoalSave">Enregistrer</button><button type="button" class="alt tap" data-act="tune">Vérifier avec mon poids</button>' + (g.k ? '<button type="button" class="alt tap drop" data-act="fgoalDel">Enlever l\'objectif</button>' : ''));
     paintShare();
+  }
+  /* ══ OBJECTIF VÉRIFIÉ PAR LE POIDS ══
+     Dépense = ce qui est mangé en moyenne − ce que la tendance du poids représente (7 700 kcal par kilo).
+     Sur 4 semaines au plus, entre la première et la dernière pesée. Rien ne change sans un oui.
+     tune : { a: but (-1, 0, 1), at: dernier changement accepté, no: dernier refus } */
+  var WANT = [[-1, 'Perdre du gras', 'Environ 0,5 % de ton poids par semaine', -0.005], [0, 'Rester stable', 'Ton poids ne bouge pas', 0], [1, 'Prendre du muscle', 'Environ 0,25 % de ton poids par semaine', 0.0025]], NEED = { bw: 6, span: 18, food: 14 }, PACE = 200;
+  function apart(a, b) { return Math.round((date(b) - date(a)) / DAY); }
+  function burn() {
+    var g = get(K.fgoal, null) || {}, food = get(K.food, {}), from = iso(ago(28)), now = iso(today()), i, k, v, all = [];
+    var b = get(K.body, []).filter(function(x) { return x.d >= from && x.d <= now; }).sort(function(x, y) { return x.d < y.d ? -1 : 1; });
+    var o = { bw: b.length, span: b.length ? apart(b[0].d, b[b.length - 1].d) : 0, food: 0, need: NEED.food };
+    for (i = 0; i < o.span; i++) { k = date(b[0].d); k.setDate(k.getDate() + i); v = eaten(food[iso(k)] || []).k; if (v) all.push(v); }
+    // Une journée notée à moitié ferait croire que tu dépenses moins : on l'écarte
+    o.min = Math.round(0.6 * (g.k || all.slice().sort(function(x, y) { return x - y; })[all.length >> 1] || 2000) / 50) * 50;
+    all = all.filter(function(x) { return x >= o.min; });
+    o.food = all.length; o.need = Math.max(NEED.food, Math.ceil(o.span * 2 / 3));
+    if (o.bw < NEED.bw || o.span < NEED.span || o.food < o.need) return o;
+    o.last = b[b.length - 1].d;
+    if (apart(o.last, now) > 7) { o.old = true; return o; }
+    var xs = b.map(function(x) { return apart(b[0].d, x.d); }), n = b.length, mx = xs.reduce(function(a, x) { return a + x; }, 0) / n, my = b.reduce(function(a, x) { return a + x.v; }, 0) / n, sxx = 0, sxy = 0, res = 0;
+    xs.forEach(function(x, j) { sxx += (x - mx) * (x - mx); sxy += (x - mx) * (b[j].v - my); });
+    o.slope = sxy / sxx;
+    xs.forEach(function(x, j) { var d = b[j].v - my - o.slope * (x - mx); res += d * d; });
+    o.err = Math.max(0.4, Math.sqrt(res / (n - 2))) / Math.sqrt(sxx) * 7700;
+    if (o.err > 300) { o.shaky = true; return o; }
+    o.eat = all.reduce(function(a, x) { return a + x; }, 0) / all.length;
+    o.out = o.eat - o.slope * 7700; o.kg = my + o.slope * (xs[n - 1] - mx); o.ok = true;
+    return o;
+  }
+  // La proposition : null tant qu'on ne sait pas, to = l'objectif actuel s'il est bon
+  function tuned(o) {
+    var t = get(K.tune, null) || {}, g = get(K.fgoal, null) || {}, w = WANT.filter(function(x) { return x[0] === t.a; })[0], p, d;
+    if (!o.ok || !w) return null;
+    p = { ideal: Math.max(1500, Math.round((o.out + w[3] * o.kg * 1100) / 50) * 50), w: w };
+    d = p.ideal - (g.k || p.ideal);
+    p.to = !g.k ? p.ideal : Math.abs(d) < Math.max(100, o.err) ? g.k : Math.abs(d) <= PACE ? p.ideal : g.k + (d > 0 ? PACE : -PACE);
+    if (g.c && p.to !== g.k) p.c = Math.max(50, Math.round((g.c + (p.to - g.k) / 4) / 5) * 5);
+    if (t.at && apart(t.at, iso(today())) < 14) p.wait = iso(new Date(date(t.at).getFullYear(), date(t.at).getMonth(), date(t.at).getDate() + 14));
+    p.quiet = !!(t.no && apart(t.no, iso(today())) < 14);
+    return p;
+  }
+  function perWeek(o) { var v = Math.round(o.slope * 70) / 10; return v ? (v > 0 ? '+' : '−') + kg(Math.abs(v)) + ' kg par semaine' : 'stable'; }
+  function gauge(n, v, max, u) { return '<div class="part"><p><b>' + n + '</b><span class="num">' + Math.min(v, max) + ' sur ' + max + u + '</span></p><i><u style="width:' + Math.min(100, v / max * 100) + '%"></u></i></div>'; }
+  function tuneSheet() {
+    var o = burn(), t = get(K.tune, null) || {}, g = get(K.fgoal, null) || {}, p = tuned(o), h = '<h2>Mon objectif est-il bon ?</h2><p>L\'appli compare ce que tu manges à ce que fait ton poids. Dis-lui ce que tu vises :</p><ul class="opts">' +
+      WANT.map(function(w) { return '<li><button type="button" data-tune="' + w[0] + '" aria-pressed="' + (w[0] === t.a) + '"><span><b>' + w[1] + '</b><small>' + w[2] + '</small></span>' + icon('check') + '</button></li>'; }).join('') + '</ul>', end = '<button type="button" class="main tap" data-act="shut">Compris</button>';
+    if (o.ok) {
+      h += '<ul class="sum num"><li><b>Tu manges</b><span>' + N(o.eat) + ' kcal par jour</span></li><li><b>Ton poids</b><span>' + perWeek(o) + '</span></li><li><b>Tu dépenses</b><span>environ ' + N(Math.round(o.out / 50) * 50) + ' kcal par jour</span></li></ul><p class="note" style="margin:0 0 20px">À ' + N(Math.ceil(o.err / 50) * 50) + ' kcal près, sur ' + plural(o.food, 'jour') + ' et ' + plural(o.bw, 'pesée') + '.</p>';
+      if (!p) h += '<p>Choisis ton but au-dessus pour voir l\'objectif qui va avec.</p>';
+      else if (p.to === g.k) h += '<p><b>Tes ' + N(g.k) + ' kcal sont bons.</b> Rien à changer.</p>' + end;
+      else if (p.wait) h += '<p><b>Objectif changé il y a peu.</b> Laisse-lui le temps d\'agir, on refait le point le ' + nice(p.wait, { day: 'numeric', month: 'long' }) + '.</p>' + end;
+      else h += '<p><b>' + (g.k ? 'Passe de ' + N(g.k) + ' à ' : 'Vise ') + N(p.to) + ' kcal par jour.</b>' + (p.to !== p.ideal ? ' Le but est autour de ' + N(p.ideal) + ', on y va par étapes et on refait le point dans 2 semaines.' : '') + (p.c ? ' Les glucides passent de ' + kg(g.c) + ' à ' + p.c + ' g, le reste ne bouge pas.' : '') + '</p><button type="button" class="main tap" data-act="tuneGo" data-v="' + p.to + '">' + (g.k ? 'Passer à ' : 'Fixer ') + N(p.to) + ' kcal</button>' + (g.k ? '<button type="button" class="alt tap drop" data-act="tuneNo">Garder ' + N(g.k) + ' kcal</button>' : '');
+    } else if (o.old) h += '<p>Ta dernière pesée date du ' + nice(o.last, { day: 'numeric', month: 'long' }) + '. Pèse-toi pour refaire le calcul.</p><button type="button" class="main tap" data-act="bw">Noter mon poids</button>';
+    else if (o.shaky) h += '<p>Tes pesées varient trop pour conclure, c\'est normal au début. Continue une semaine, toujours au réveil.</p>' + end;
+    else h += '<p style="margin-bottom:20px">' + (o.bw ? 'Il manque encore un peu de données sur les 4 dernières semaines :' : 'Tout démarre à ta première pesée. Il faudra :') + '</p>' + gauge('Pesées', o.bw, NEED.bw, '') + gauge('Période couverte', o.span, NEED.span, ' jours') + gauge('Jours de repas bien notés', o.food, o.need, '') +
+      '<p class="note" style="margin:0 0 20px">Une journée sous ' + N(o.min) + ' kcal est considérée comme mal notée et ne compte pas.</p>' + (o.bw ? end : '<button type="button" class="main tap" data-act="bw">Noter mon poids</button>');
+    sheet(h);
+  }
+  function tuneBar() {
+    var o = burn(), p = tuned(o), g = get(K.fgoal, null) || {};
+    return p && g.k && p.to !== g.k && !p.wait && !p.quiet ? '<div class="night"><p>' + N(g.k) + ' kcal, ' + (p.to > g.k ? 'ce n\'est pas assez' : 'c\'est trop') + ' pour ' + p.w[1].toLowerCase() + '</p><button type="button" class="pill tap" data-act="tune">Voir</button></div>' : '';
   }
   function shares() { return MEALS.map(function(n, m) { return Math.min(100, Math.round(toNum($('gr' + m).value) || 0)); }); }
   function paintShare() {
@@ -5868,6 +5972,14 @@ Sushi aux légumes|117|2.2|25.2|0.2
     }
     else if (act === 'fav') { n = b.getAttribute('aria-pressed') !== 'true'; remember(pick.f, 0, n); b.classList.toggle('on', n); b.setAttribute('aria-pressed', n); haptic(); if ($('add').classList.contains('on')) renderFound(); }
     else if (act === 'fgoal') fgoalSheet();
+    else if (act === 'tune') tuneSheet();
+    else if (act === 'tuneGo') {
+      n = get(K.fgoal, null) || {}; var pr = tuned(burn()), go = +b.getAttribute('data-v');
+      if (!pr || pr.to !== go) { tuneSheet(); return true; }
+      n.k = go; if (pr.c) n.c = pr.c; set(K.fgoal, n);
+      set(K.tune, { a: pr.w[0], at: iso(today()) }); haptic(); shut($('box')); RENDER[tab](); toast('Objectif : ' + N(go) + ' kcal', 'check');
+    }
+    else if (act === 'tuneNo') { n = get(K.tune, null) || {}; n.no = iso(today()); set(K.tune, n); shut($('box')); RENDER[tab](); }
     else if (act === 'fgoalDel') { del(K.fgoal); shut($('box')); RENDER[tab](); }
     else if (act === 'fgoalSave') {
       if (!draft['@k']) { $('box').querySelector('input').focus(); return; }
@@ -6050,6 +6162,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (tab === 2) renderFood();
   }
   function renderBw() {
+    var bn = burn(); $('bwE').textContent = bn.ok ? 'Tu dépenses environ ' + N(Math.round(bn.out / 50) * 50) + ' kcal par jour' : 'Calculer ce que je dépense vraiment';
     var all = get(K.body, []), cut = iso(ago(RANGES[range])), p = all.filter(function(x) { return x.d >= cut; });
     if (all.length && !p.length) p = all.slice(-1);
     $('ranges').hidden = !all.length || all[0].d >= iso(ago(30));
@@ -6237,7 +6350,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     delete S.times[b.id]; delete S.rec[b.id];
     S.sets[b.id].length = b.set - 1;
     S.i = b.i; S.set = b.set; S.ex0 = b.ex0; S.back = null; S.phase = 'work'; S.end = 0;
-    save(); renderExo(moved); renderDock();
+    save(); renderExo(moved || S.set === 1); renderDock();
   }
   function startHold() {
     S.phase = 'hold'; S.dur = cur().hold; S.end = Date.now() + S.dur * 1000;
@@ -6249,6 +6362,19 @@ Sushi aux légumes|117|2.2|25.2|0.2
     S.ex0 = Date.now();
     if ($('box').open) shut($('box'));
     save(); renderExo(true); renderDock();
+  }
+  // Exo de remplacement, sauf s'il est déjà dans la séance ; S.sub : { remplaçant: exo prévu }
+  function subOf(e) { return (S.sub || {})[e.id] || (e.sub || []).filter(function(x) { return S.queue.indexOf(x) < 0; })[0]; }
+  function swapEx() {
+    var a = S.queue[S.i], to = subOf(EX[a]), prep = $('box').open;
+    if (!to || S.set > 1 || S.phase === 'hold') return;
+    S.sub = S.sub || {};
+    if (S.sub[a]) delete S.sub[a]; else S.sub[to] = a;
+    S.queue[S.i] = to;
+    [S.sets, S.times, S.rec].forEach(function(o) { delete o[a]; }); // une série annulée ne laisse pas de trace
+    S.ex0 = Date.now(); haptic();
+    save(); renderExo(true); renderDock();
+    if (prep) prepSheet();
   }
   function onTick() {
     if (!S) return;
@@ -6274,14 +6400,16 @@ Sushi aux légumes|117|2.2|25.2|0.2
       $('pageIn').innerHTML = '<h2>' + e.name + '</h2><p class="sub num" id="sets"></p>' + weightBox(e.id) + prevBox(e) + howBox(e) + swapBox(e, 1);
       $('page').scrollTop = 0;
       slide($('pageIn'), 24, 0);
-    } else if (S.set > 1 && $('later')) $('later').remove();
+    } else if (S.set > 1 && $('pageIn').querySelector('.swap')) $('pageIn').querySelector('.swap').remove();
     chips(); // même exo : seul le numéro de série change, le reste ne bouge pas
   }
   function swapBox(e, page) {
-    var can = S.set === 1 && S.i < S.queue.length - 1;
-    if (!e.alt && !can) return '';
-    return '<div class="swap">' + icon('swap') + '<div><b>' + (e.alt ? 'Machine prise ou absente' : 'Pas maintenant') + '</b><p>' + (e.alt ? e.alt.charAt(0).toUpperCase() + e.alt.slice(1) : 'Passe à l\'exo suivant et reviens-y à la fin') + '</p></div>' +
-      (can ? '<button type="button" class="pill tap"' + (page ? ' id="later"' : '') + ' data-act="later">Plus tard</button>' : '') + '</div>';
+    if (S.set > 1) return '';
+    var can = S.i < S.queue.length - 1, x = EX[subOf(e)], back = (S.sub || {})[e.id];
+    if (!x && !can) return '';
+    return '<div class="swap">' + icon('swap') + '<div><b>' + (back ? 'À la place de l\'exo prévu' : x ? 'Machine prise ou absente' : 'Pas maintenant') + '</b><p>' + (x ? x.name : 'Passe à l\'exo suivant et reviens-y à la fin') + '</p><div class="acts">' +
+      (x ? '<button type="button" class="pill tap" data-act="swap">' + (back ? 'Revenir à celui-là' : 'Faire celui-là') + '</button>' : '') +
+      (can ? '<button type="button" class="pill tap"' + (page ? ' id="later"' : '') + ' data-act="later">Plus tard</button>' : '') + '</div></div></div>';
   }
   // Pendant le repos : préparer l'exo qui arrive (poids, réglages) sans perdre le chrono de vue longtemps
   function prepSheet() { var e = cur(); sheet('<h2>' + e.name + '</h2><p style="margin-bottom:0">' + e.mus + '</p>' + weightBox(e.id) + prevBox(e) + (e.step ? '' : '<div style="height:24px"></div>') + howBox(e) + swapBox(e) + '<button type="button" class="main tap" data-act="shut">C\'est prêt</button>'); }
@@ -6387,6 +6515,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (at('data-imp') !== null) { addPickd(b); return; }
     if ((n = at('data-part')) !== null) { combo.items[n].on = !combo.items[n].on; paintCombo(); haptic(); return; }
     if ((n = at('data-found')) !== null) { if (found[n].rid && !forR) openCook(found[n].rid); else pickSheet(found[n]); return; }
+    if ((n = at('data-tune')) !== null) { if (n !== (get(K.tune, null) || {}).a) set(K.tune, { a: n }); haptic(); n = $('box').scrollTop; tuneSheet(); $('box').scrollTop = n; RENDER[tab](); return; }
     if ((n = at('data-msee')) !== null) { mealSheet(n); return; }
     if ((n = at('data-dish')) !== null) { openDish(n); return; }
     if ((n = at('data-eat')) !== null) { R.sh = 0; R.q = n; if (document.activeElement === $('cE')) $('cE').blur(); keepR(); paintRec(); haptic(); return; }
@@ -6448,6 +6577,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     else if (act === 'undo') { if (S.back) undoSet(); }
     else if (act === 'prep') prepSheet();
     else if (act === 'later') { if (S.phase !== 'hold') later(); }
+    else if (act === 'swap') swapEx();
     else if (act === 'quit') {
       if (S.i || S.set > 1 || S.phase !== 'work') { $('quitBox').showModal(); $('quitBox').focus(); }
       else { stopLive(); closeLive(); } // rien de fait : rien à perdre
