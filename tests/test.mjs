@@ -478,7 +478,7 @@ test('cardio : minutes converties en pas, chrono qui survit à une fermeture, pa
   const goal = async (d, extra = {}) => { const q = await b.page({ now: '2026-12-26T18:42:00', seed: { sport_steps: { [d]: { s: 900 } }, ...extra } }); const t = nb(await q.run(() => txt('#tC'))); assert.deepEqual(q.errors, []); await q.close(); return t; };
   assert.match(await goal('2026-12-13'), /sur 6 000/); assert.match(await goal('2026-12-12'), /sur 8 000/); assert.match(await goal('2026-11-28'), /sur 10 000/); assert.match(await goal('2026-11-28', { sport_step_goal: 6000 }), /sur 6 000/);
 }, { now: '2026-12-26T18:42:00', seed: { sport_prog: '"salle"' }, calm: 1 });
-test('pas automatiques : code à part, réception, et pas de double compte', async p => {
+test('pas automatiques : code à part, réception, et pas de double compte', async (p, b) => {
   const s = await service(p.base), nb = t => t.replace(/[\u202f\u00a0]/g, ' ');
   try {
     assert.match(await p.run(() => { tap('#tC [data-act="cardio"]'); tap('#box [data-act="link"]'); return txt('#boxIn'); }), /Connecte-le d'abord/); await p.run(() => $q('#box').close());
@@ -489,8 +489,22 @@ test('pas automatiques : code à part, réception, et pas de double compte', asy
     await p.run(async () => { tap('[data-act="linkPull"]'); for (let i = 0; i < 60 && !/Derniers/.test(txt('#lStat')); i++) await pause(50); }); assert.match(await p.run(() => txt('#lStat')), /Derniers pas reçus aujourd'hui/);
     await p.run(async () => { $q('#box').close(); await pause(100); }); assert.equal(nb(await p.run(() => txt('#tC'))), 'Cardio 4 512 sur 6 000 pas', 'reçus pendant qu\'une fiche était ouverte');
     await p.run(async () => { tap('#tC [data-act="cardio"]'); tap('#box [data-act="pas"]'); type('#box .weight input', '4000'); done(); tap('[data-act="pasSave"]'); await pause(200); }); assert.equal(nb(await p.run(() => txt('#tC'))), 'Cardio 4 512 sur 6 000 pas');
+    // Appli réinstallée à côté : on récupère la sauvegarde, les pas reprennent, et le raccourci garde son code
+    await p.run(async () => { tap('[data-tab="0"]'); tap('[data-act="cfg"]'); tap('[data-act="cloud"]'); tap('[data-act="cloudNow"]'); await pause(500); }); await attendre(() => s.all().length >= 1, 'envoi');
+    const envoi = async n => assert.equal((await fetch(c[0], { method: 'POST', headers: { authorization: c[1] }, body: JSON.stringify({ pas: n }) })).status, 200);
+    const vu = async (q, t) => { for (let i = 0; i < 80; i++) { if (nb(await q.run(() => document.querySelector('#tC') ? txt('#tC') : '').catch(() => '')) === t) return; await new Promise(f => setTimeout(f, 100)); } assert.equal(nb(await q.run(() => txt('#tC'))), t); };
+    for (const garder of [false, true]) {
+      const q = await b.page({ calm: 1 }); await q.run(joindre, s.url, s.code);
+      if (garder) await q.run(() => { tap('[data-act="cloudKeep"]'); $q('#box').close(); });
+      else { await q.run(async () => { tap('[data-act="cloudGet"]'); for (let i = 0; i < 60 && !$q('[data-act="restore"]'); i++) await pause(50); setTimeout(() => tap('[data-act="restore"]'), 50); }); await new Promise(f => setTimeout(f, 700)); }
+      await vu(q, garder ? 'Cardio 5 200 sur 6 000 pas' : 'Cardio 4 512 sur 6 000 pas'); await envoi(garder ? 5600 : 5200);
+      assert.match(await q.run(async () => { tap('#tC [data-act="cardio"]'); tap('#box [data-act="link"]'); const v = txt('#boxIn'); tap('[data-act="linkPull"]'); await pause(400); $q('#box').close(); return v; }), /Derniers pas reçus aujourd'hui.*Vérifier maintenant/);
+      await vu(q, garder ? 'Cardio 5 600 sur 6 000 pas' : 'Cardio 5 200 sur 6 000 pas'); assert.deepEqual(q.errors, []); await q.close();
+    }
+    // Déconnecté : plus rien n'est repris
+    await p.run(async () => { tap('[data-act="cloudOff"]'); if ($q('[data-act="cloudOff"]')) tap('[data-act="cloudOff"]'); document.dispatchEvent(new Event('visibilitychange')); await pause(400); }); assert.equal(await p.run(() => localStorage.sport_step_link), undefined);
   } finally { await s.end(); }
-}, { calm: 1 });
+}, { calm: 1, seed: { sport_body: [{ d: day(1), v: 80 }] } });
 test('étiquette : virgule perdue, jamais une valeur fausse annoncée sûre', async () => {
   const { Valeurs } = await import('../lecture/lecteur.mjs');
   const lu = v => { const T = [['Énergie', '352 kcal'], ['Matières grasses', v[0]], ['dont acides gras saturés', '0,3 g'], ['Glucides', v[1]], ['dont sucres', '0,2 g'], ['Protéines', v[2]], ['Sel', '0,01 g']], l = [];

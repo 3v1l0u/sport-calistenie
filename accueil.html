@@ -4817,7 +4817,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   function cloudKeep() {
     if (!cloudNew) return;
-    set(K.cloud, cloudNew); cloudSheet(); toast('Sauvegarde automatique activée', 'check'); syncCloud(true);
+    set(K.cloud, cloudNew); cloudSheet(); toast('Sauvegarde automatique activée', 'check'); syncCloud(true); pullSteps(true).catch(function() {});
   }
   function versionSays(x) { return esc((x.de ? x.de + ', ' : '') + when(x.le)) + ' : ' + plural(+x.seances || 0, 'séance') + ', ' + plural(+x.jours || 0, 'jour') + ' de repas, ' + plural(+x.pesees || 0, 'pesée'); }
   function cloudList() {
@@ -4924,8 +4924,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
     late = false; if (tab === 0) renderToday(); else if (tab === 3 && view === 1) renderSteps();
   }
   function pullSteps(force) {
-    var c = get(K.cloud, null), l = get(K.slink, null);
-    if (!c || !l || (!force && Date.now() - pullAt < 5000)) return Promise.resolve(false);
+    var c = get(K.cloud, null);
+    if (!c || (!force && Date.now() - pullAt < 5000)) return Promise.resolve(false);
     pullAt = Date.now();
     return askCloud(c, 'pas').then(function(j) {
       var all = get(K.steps, {}), n = 0, keep = iso(ago(400));
@@ -4935,7 +4935,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
         (all[d] = all[d] || {}).s = v; n++;
       });
       if (n) set(K.steps, all);
-      if (get(K.slink, null) && j.le && j.le !== l.at) set(K.slink, { at: j.le });
+      var l = get(K.slink, null);
+      if (j.le && !(l && l.at === j.le) && get(K.cloud, null)) set(K.slink, { at: j.le }); // appli réinstallée : le raccourci envoie déjà, on reprend sans nouveau code
       if (n) { late = true; showLate(); }
       if ($('lStat')) $('lStat').textContent = linkSays();
       return true;
@@ -6495,7 +6496,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   // Sauvegarde automatique : à l'ouverture, au retour du réseau, et quand on quitte l'appli
   if (window.fetch && window.AbortController) {
     setTimeout(syncCloud, 3000);
-    addEventListener('online', function() { syncCloud(); pullSteps(); });
+    addEventListener('online', function() { syncCloud(); pullSteps().catch(function() {}); });
     document.addEventListener('visibilitychange', function() { syncCloud(); if (document.visibilityState === 'visible') pullSoon(); });
     pullSoon();
   }
