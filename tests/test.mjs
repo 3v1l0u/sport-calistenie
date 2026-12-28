@@ -137,6 +137,24 @@ test('scanner à 25 cm, image détaillée : zoom et netteté demandés, code lu'
   await p.S('Emulation.setCPUThrottlingRate', { rate: 4 }); const r = await filme(p); assert.equal(r.d.width.ideal, 3840); assert.deepEqual(r.r[0], [{ focusMode: 'continuous' }, { zoom: 2 }]); console.log('     lu en', r.ms, 'ms, téléphone lent');
 }, { w: 393, h: 852, init: paquet(2160, 3840, 23) });
 test('scanner à 22 cm, image ordinaire et sans zoom : code lu quand même', async p => { const r = await filme(p); console.log('     lu en', r.ms, 'ms'); }, { w: 393, h: 852, init: paquet(1080, 1920, 20) });
+test('scanner : code imprimé à la verticale lu sans tourner le téléphone', async p => { const r = await filme(p); console.log('     lu en', r.ms, 'ms'); }, { w: 393, h: 852, init: paquet(2160, 3840, 20).replace('g.rotate(.05)', 'g.rotate(Math.PI / 2 + .05)') });
+test('séance lancée dès l\'ouverture : le câble passe devant l\'écran, bouton puis repos', async p => {
+  const r = await p.run(async () => { const z = e => +getComputedStyle(e).zIndex, o = []; tap('[data-tab="1"]'); tap('#go'); await pause(500); o.push(z($q('#cable')) > z($q('#live'))); tap('#main'); await pause(500); o.push($q('#live').getAttribute('data-phase'), z($q('#cable')) > z($q('#live'))); return o; });
+  assert.deepEqual(r, [true, 'rest', true]);
+}, { seed: { sport_prog: '"salle"' } });
+test('téléphone couché : deux colonnes, onglets et bouton sur une ligne, retour à la verticale intact', async p => {
+  const mesure = () => p.run(async () => { await pause(450); const b = s => { const r = $q(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; }, o = {}; o.large = document.documentElement.scrollWidth - innerWidth;
+    tap('[data-tab="0"]'); await pause(400); o.go = b('#go'); o.nav = b('.tabs'); o.pds = b('#tW'); o.sea = b('#tS'); tap('[data-tab="2"]'); await pause(400); o.fan = b('#fan'); o.meals = b('#meals'); tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(400); o.courbe = b('#bwC'); o.eau = b('#wb'); o.cable = b('#cable'); tap('[data-view="0"]'); return o; });
+  const taille = (width, height) => p.S('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+  const droit = await mesure(); await taille(852, 393); const c = await mesure(); await taille(393, 852); const retour = await mesure();
+  assert.deepEqual(retour, droit); for (const m of [droit, c]) assert.ok(m.large <= 0, JSON.stringify(m));
+  assert.ok(c.nav[2] <= c.go[0] && Math.abs((c.nav[1] + c.nav[3]) - (c.go[1] + c.go[3])) <= 4, JSON.stringify(c)); assert.ok(c.pds[2] <= c.sea[0] && c.pds[3] <= c.nav[1] + 4, JSON.stringify(c));
+  assert.ok(c.fan[2] <= c.meals[0] && c.fan[3] <= c.nav[1], JSON.stringify(c)); assert.ok(c.courbe[2] <= c.eau[0] && c.cable[2] - c.cable[0] === 852, JSON.stringify(c));
+}, { w: 393, h: 852, seed: { sport_prog: '"salle"', sport_food_goal: { k: 2650, p: 220, c: 240, f: 83, r: [30, 40, 25, 5] }, sport_body: [{ d: day(3), v: 81 }, { d: day(0), v: 80 }] } });
+test('scanner téléphone couché : rien ne se chevauche et le code est lu', async p => {
+  const r = await p.run(async () => { const o = {}; navigator.mediaDevices.getUserMedia = () => new Promise(() => {}); tap('[data-act="eat"]'); tap('[data-act="scan"]'); await pause(400); const b = s => $q(s).getBoundingClientRect(), c = b('.aimbox'), a = b('.scanfoot .snap'), t = b('.scanfoot [data-act="scanType"]'), m = b('#scanP'), x = b('[data-act="scanX"]'); o.haut = c.top - x.bottom; o.bas = m.top - c.bottom; o.txt = a.top - m.bottom; o.cote = t.left - a.right; o.fin = innerHeight - Math.max(a.bottom, t.bottom); o.h = c.height; return o; });
+  assert.ok(r.haut >= 4 && r.bas >= 4 && r.txt >= 4 && r.cote >= 4 && r.fin >= 4 && r.h > 120, JSON.stringify(r));
+}, { w: 852, h: 393 });
 test('scanner : une photo du code le lit, même tournée, et une photo sans code le dit', async p => {
   const r = await p.run(async () => { navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); }; const o = {}, donne = async c => { const b = await new Promise(k => c.toBlob(k, 'image/jpeg', .9)), d = new DataTransfer(); d.items.add(new File([b], 'a.jpg', { type: 'image/jpeg' })); $q('#scanF').files = d.files; $q('#scanF').dispatchEvent(new Event('change', { bubbles: true })); };
     tap('[data-act="eat"]'); tap('[data-act="scan"]'); await pause(100); o.refus = txt('#scanP'); const v = document.createElement('canvas'); v.width = 900; v.height = 1200; await donne(v); let t = performance.now(); while (!/Pas de code/.test(o.vide = txt('#scanP')) && performance.now() - t < 6000) await pause(50);
@@ -348,7 +366,7 @@ test('exo de remplacement : son poids et ses records à lui, retour possible, ja
     tap('[data-act="swap"]'); o.retour = h(); tap('[data-act="swap"]'); type('#pageIn .weight input', '20'); done(); main(); skip(); tap('[data-act="undo"]'); await pause(20);
     o.annule = !!$q('#pageIn [data-act="swap"]'); tap('[data-act="swap"]'); o.trace = Object.keys(data('live').sets); tap('[data-act="swap"]');
     set(); o.entame = !!$q('#pageIn .swap'); set(); main(); // repos avant l'exo 2 : on le change depuis la fiche
-    tap('[data-act="prep"]'); tap('#box [data-act="swap"]'); await pause(20); o.prep = [txt('#box h2'), txt('#rT'), $q('#live').getAttribute('data-phase')]; $q('#box').close(); main(); exo();
+    tap('[data-act="prep"]'); tap('#box [data-act="swap"]'); await pause(20); o.prep = [txt('#box h2'), $q('#rT').textContent, $q('#live').getAttribute('data-phase')]; $q('#box').close(); main(); exo();
     exo(); exo(); tap('#pageIn [data-act="swap"]'); o.nuque = h(); exo(); o.second = txt('.swap'); tap('#pageIn [data-act="swap"]'); o.bras = h(); set(); set(); main(); Date.now = now;
     o.fin = txt('.recap'); const l = data('log'); o.log = Object.keys(l[l.length - 1].s); o.w = data('weights'); await pause(400); tap('#main'); tap('[data-tab="3"]'); o.prog = txt('#exos'); return o;
   });
