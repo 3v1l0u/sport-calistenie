@@ -424,6 +424,7 @@
   .aimbox { position: absolute; left: 24px; right: 24px; top: 38%; height: 170px; max-width: 420px; margin: 0 auto; border-radius: 28px; box-shadow: 0 0 0 200vmax rgba(0,0,0,0.5); transition: background-color 0.2s; }
   #scan.hit .aimbox { background: rgba(71,200,255,0.25); }
   .scanfoot { position: absolute; left: 28px; right: 28px; bottom: calc(var(--sb) + 20px); max-width: 544px; margin: 0 auto; text-align: center; }
+  .scanfoot .alt { background: rgba(18,21,26,0.78); } .scanfoot .snap { margin-top: 0; }
   .scanfoot p { margin-bottom: 16px; color: var(--ink); text-wrap: balance; }
   .scanfoot .alt { background: rgba(38,44,52,0.92); }
 
@@ -556,7 +557,7 @@
 <div class="live" id="scan" role="dialog" aria-modal="true" aria-label="Scanner un code-barres" inert>
   <video id="scanV" playsinline muted></video><div class="aimbox"></div>
   <div class="bar"><div><button type="button" class="round tap" data-act="scanX" aria-label="Fermer"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button><b>Scanner</b><button type="button" class="round tap" id="torch" data-act="torch" aria-label="Lampe" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg></button></div></div>
-  <div class="scanfoot"><p id="scanP" role="status"></p><button type="button" class="alt tap" data-act="scanType">Taper le numéro</button></div>
+  <div class="scanfoot"><p id="scanP" role="status"></p><label class="alt tap snap"><svg class="i" aria-hidden="true"><use href="#i-scan"/></svg>Prendre une photo<input type="file" id="scanF" accept="image/*" capture="environment"></label><button type="button" class="alt tap" data-act="scanType">Taper le numéro</button></div>
 </div>
 
 <div class="toast" id="toast" role="status"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg><span id="toastTxt"></span></div>
@@ -4947,7 +4948,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     b.disabled = true;
     askCloud(c, 'sauvegarde/' + b.getAttribute('data-v')).then(function(j) { if ($('boxIn').firstChild === title && $('box').open) offer(j); }, function(e) { b.disabled = false; toast(why(e.s), 'x'); });
   }
-  document.addEventListener('change', function(ev) { if (/^(bk|ad)File$/.test(ev.target.id) && ev.target.files[0]) readBackup(ev.target.files[0], ev.target.id === 'adFile'); if (ev.target.id === 'mP' && ev.target.files[0]) machPhoto(ev.target.files[0], ev.target.getAttribute('data-id')); if (ev.target.id === 'nP' && ev.target.files[0]) { readLabel(ev.target.files[0]); ev.target.value = ''; } });
+  document.addEventListener('change', function(ev) { if (/^(bk|ad)File$/.test(ev.target.id) && ev.target.files[0]) readBackup(ev.target.files[0], ev.target.id === 'adFile'); if (ev.target.id === 'scanF' && ev.target.files[0]) { scanPhoto(ev.target.files[0]); ev.target.value = ''; } if (ev.target.id === 'mP' && ev.target.files[0]) machPhoto(ev.target.files[0], ev.target.getAttribute('data-id')); if (ev.target.id === 'nP' && ev.target.files[0]) { readLabel(ev.target.files[0]); ev.target.value = ''; } });
 
   /* ══ CARDIO ══ Total du jour = pas comptés par Santé + vélo ou marche sans téléphone, convertis en pas.
      Une journée : { s: reçu de Santé, h: recopié à la main, l: [{ k: activité, m: minutes }] } */
@@ -6014,7 +6015,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     else if (act === 'scan') { $('fq').blur(); openScan(); }
     else if (act === 'scanX') closeScan();
     else if (act === 'scanType') { closeScan(); $('fq').focus(); }
-    else if (act === 'torch') { n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', n); if (cam && cam.st) cam.st.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: n }] }).catch(function() {}); }
+    else if (act === 'torch') { n = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', n); if (cam && cam.set) { cam.set.torch = n; camSet(); } }
     else if (act === 'food') { fday = 0; goTab(2); }
     else if (act === 'sess') { sel = Math.max(0, firstUndone()); goTab(1); }
     else if (act === 'eat') { if (tab !== 2) fday = 0; openAdd(mealNow()); }
@@ -6086,7 +6087,15 @@ Sushi aux légumes|117|2.2|25.2|0.2
   var EAN = ['3211', '2221', '2122', '1411', '1132', '1231', '1114', '1312', '1213', '3112'].map(function(s) { return s.split('').map(Number); });
   var PAR = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
   function eanKey(c) { var s = 0, i, n = c.length; for (i = 0; i < n - 1; i++) s += +c[i] * ((n - i) % 2 ? 1 : 3); return (10 - s % 10) % 10 === +c[n - 1]; }
+  // Code petit dans l'image : la ligne est affinée deux fois, sinon les barres fines se confondent
   function eanLine(a) {
+    var c = eanOne(a), n = a.length, b, i;
+    if (c) return c;
+    b = new Float32Array(n * 2);
+    for (i = 0; i < n; i++) { b[i * 2] = a[i]; b[i * 2 + 1] = i && i < n - 2 ? (9 * (a[i] + a[i + 1]) - a[i - 1] - a[i + 2]) / 16 : a[i]; }
+    return eanOne(b);
+  }
+  function eanOne(a) {
     var n = a.length, e = [], i, d, hi = 0, g = new Float32Array(n);
     for (i = 2; i < n - 2; i++) { g[i] = a[i + 1] + a[i + 2] * 0.5 - a[i - 1] - a[i - 2] * 0.5; if (Math.abs(g[i]) > hi) hi = Math.abs(g[i]); }
     if (hi < 18) return null;
@@ -6140,12 +6149,17 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { scanMsg('L\'appareil photo n\'est pas disponible ici. Tape le numéro sous le code-barres.'); showScan(true); return; }
     votes = {}; scanMsg('Place le code-barres dans le cadre'); showScan(true);
     var mine = cam = { off: false };
-    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function(st) {
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } }).then(function(st) {
       if (mine.off) { st.getTracks().forEach(function(t) { t.stop(); }); return; }
       mine.st = st;
       var v = $('scanV'), tr = st.getVideoTracks()[0], cap = tr.getCapabilities ? tr.getCapabilities() : {};
       v.srcObject = st; v.play().catch(function() {});
-      if (cap.focusMode && cap.focusMode.indexOf('continuous') >= 0) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function() {});
+      // Zoom : on tient le paquet à 20 ou 30 cm, là où l'iPhone est net, et le code reste grand
+      mine.set = {};
+      if (cap.focusMode && cap.focusMode.indexOf('continuous') >= 0) mine.set.focusMode = 'continuous';
+      if (cap.zoom && cap.zoom.max >= 2) mine.set.zoom = Math.max(2, cap.zoom.min || 1);
+      camSet();
+      mine.help = setTimeout(function() { if (cam === mine && !$('scan').classList.contains('hit')) scanMsg('Tiens-le à 20 ou 30 cm, bien éclairé. Sinon, prends une photo du code.'); }, 6000);
       $('torch').style.visibility = cap.torch ? '' : 'hidden';
       scanTick();
     }).catch(function(e) {
@@ -6153,6 +6167,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
       scanMsg(e && e.name === 'NotAllowedError' ? 'Accès à l\'appareil photo refusé. Autorise-le dans les réglages de l\'iPhone, ou tape le numéro.' : 'Appareil photo introuvable. Tape le numéro sous le code-barres.');
     });
   }
+  // Tous les réglages à la fois : en changer un seul remettrait les autres à zéro
+  function camSet() { var o = cam && cam.set, k = o ? Object.keys(o) : []; if (k.length && cam.st) cam.st.getVideoTracks()[0].applyConstraints({ advanced: k.map(function(x) { var s = {}; s[x] = o[x]; return s; }) }).catch(function() {}); }
   function scanMsg(t) { $('scanP').textContent = t; }
   function showScan(on) {
     $('scan').classList.toggle('on', on); CAB.go(); $('scan').inert = !on; $('add').inert = on;
@@ -6160,7 +6176,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
   }
   function closeScan() {
     clearTimeout(scanT);
-    if (cam) { cam.off = true; if (cam.st) cam.st.getTracks().forEach(function(t) { t.stop(); }); cam = null; }
+    if (cam) { cam.off = true; clearTimeout(cam.help); if (cam.st) cam.st.getTracks().forEach(function(t) { t.stop(); }); cam = null; }
     $('scanV').srcObject = null; showScan(false);
   }
   var cv = null;
@@ -6168,24 +6184,46 @@ Sushi aux légumes|117|2.2|25.2|0.2
     if (!cam) return;
     var v = $('scanV'), W = v.videoWidth, H = v.videoHeight, code = null;
     if (W && v.readyState >= 2) {
-      // Bande centrale de l'image, celle du cadre
-      var ch = Math.min(H, W * 0.6), w = Math.min(1100, W), h = Math.round(w * ch / W);
+      // Bande centrale de l'image, celle du cadre : ce qui se voit à l'écran, sans perdre de détail
+      var cw = W > H ? W : Math.min(W, H * v.clientWidth / (v.clientHeight || 1) * 1.1 || W), ch = Math.min(H, cw * 0.55), w = Math.round(Math.min(1800, cw)), h = Math.round(w * ch / cw);
       cv = cv || document.createElement('canvas'); cv.width = w; cv.height = h;
       var c = cv.getContext('2d', { willReadFrequently: true });
-      c.drawImage(v, 0, (H * (H > W ? 0.47 : 0.5)) - ch / 2, W, ch, 0, 0, w, h);
+      c.drawImage(v, (W - cw) / 2, (H * (H > W ? 0.47 : 0.5)) - ch / 2, cw, ch, 0, 0, w, h);
       code = scanImage(c.getImageData(0, 0, w, h).data, w, h);
     }
     if (code) { gotCode(code); return; }
     scanT = setTimeout(scanTick, 70);
   }
-  function scanImage(px, w, h) {
+  // Photo du code : lue entière, à plusieurs tailles et dans les deux sens
+  function scanPhoto(file) {
+    var im = new Image(), u = URL.createObjectURL(file);
+    if (cam) { cam.off = true; clearTimeout(cam.help); clearTimeout(scanT); if (cam.st) cam.st.getTracks().forEach(function(t) { t.stop(); }); }
+    cam = { off: false }; $('scanV').srcObject = null; scanMsg('Lecture de la photo');
+    function ko() { URL.revokeObjectURL(u); scanMsg('Pas de code lisible sur cette photo. Reprends-la plus près et bien nette, ou tape le numéro.'); }
+    im.onerror = ko;
+    im.onload = function() {
+      var mine = cam, sizes = [1600, 2600, 900], W = im.naturalWidth, H = im.naturalHeight;
+      (function next() {
+        if (cam !== mine) { URL.revokeObjectURL(u); return; }
+        var s = sizes.shift(), k, w, h, c, g, code;
+        if (!s) { ko(); return; }
+        k = Math.min(1, s / Math.min(W, H)); w = Math.round(W * k); h = Math.round(H * k);
+        c = document.createElement('canvas'); c.width = w; c.height = h; g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h);
+        votes = {}; code = scanImage(g.getImageData(0, 0, w, h).data, w, h, 90); c.width = 0;
+        if (code) { URL.revokeObjectURL(u); gotCode(code); } else setTimeout(next, 30);
+      })();
+    };
+    im.src = u;
+  }
+  function scanImage(px, w, h, n) {
+    n = n || 16;
     function lum(i) { i *= 4; return px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; }
     function line(len, at) { var a = new Float32Array(len); for (var i = 0; i < len; i++) a[i] = at(i); return eanLine(a); }
-    for (var k = 1; k < 16; k++) {
-      var y = Math.round(h * k / 16), x = Math.round(w * k / 16);
+    for (var k = 1; k < n; k++) {
+      var y = Math.round(h * k / n), x = Math.round(w * k / n);
       // 3 lignes voisines moyennées : moins de grain. Une fois sur deux, le code tenu à la verticale.
-      var c = line(w, function(i) { return (lum((y - 2) * w + i) + lum(y * w + i) + lum((y + 2) * w + i)) / 3; }) || (k % 2 && x < w - 2 ? line(h, function(i) { return (lum(i * w + x - 2) + lum(i * w + x) + lum(i * w + x + 2)) / 3; }) : null);
-      if (c && (votes[c] = (votes[c] || 0) + 1) >= (c.length === 8 ? 4 : 2)) return c;
+      var c = line(w, function(i) { return (lum((y - 2) * w + i) + lum(y * w + i) + lum((y + 2) * w + i)) / 3; }) || ((k % 2 || n > 16) && x < w - 2 ? line(h, function(i) { return (lum(i * w + x - 2) + lum(i * w + x) + lum(i * w + x + 2)) / 3; }) : null);
+      if (c && (votes[c] = (votes[c] || 0) + 1) >= (c.length === 8 ? 4 : 3)) return c;
     }
     return null;
   }

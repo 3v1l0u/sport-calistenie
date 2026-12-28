@@ -4,7 +4,7 @@ import { tmpdir, cpus } from 'node:os';
 import { join } from 'node:path';
 import { rmSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch, sleep } from './robot.mjs';
-import { bench } from './scan.mjs';
+import { bench, modules } from './scan.mjs';
 import { cameraFile } from './camera.mjs';
 import { create, newCode } from '../serveur/sauvegarde.mjs';
 
@@ -129,6 +129,20 @@ test('scanner : lit un paquet penché et flou, ouvre la fiche, coupe la caméra'
   });
   assert.equal(r.q, '3017620422003', JSON.stringify(r)); assert.equal(r.box, 'Nutella'); assert.equal(r.cam, 'ended'); assert.equal(r.on, false); console.log('     lu et affiché en', r.ms, 'ms');
 });
+// Un paquet filmé comme sur un iPhone : 9 cm de large, tenu à 25 cm, un peu penché, avec du grain
+const paquet = (W, H, champ) => `window.paquet = () => { const m = ${JSON.stringify(modules('3017620422003'))}, c = document.createElement('canvas'); c.width = ${W}; c.height = ${H}; const g = c.getContext('2d'), k = ${W} / ${champ}, u = 3.135 / 95 * k; g.fillStyle = '#777'; g.fillRect(0, 0, c.width, c.height); g.translate(${W} / 2, ${H} * .47); g.rotate(.05); g.fillStyle = '#ddd'; g.fillRect(-4.5 * k, -4 * k, 9 * k, 8 * k); g.fillStyle = '#222'; m.forEach((b, i) => { if (b) g.fillRect((i - 47.5) * u, -1.1 * k, u + .02, 2.2 * k); }); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = 'blur(' + (${W} / 1080 * .7) + 'px)'; g.drawImage(c, 0, 0); g.filter = 'none'; return c; };
+  window.demande = null; window.regle = []; if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async q => { window.demande = q.video; const c = paquet(), s = c.captureStream(10), g = c.getContext('2d'); setInterval(() => { g.fillStyle = '#777'; g.fillRect(0, 0, 2, 2); }, 60); const v = s.getVideoTracks()[0]; v.getCapabilities = () => ({ zoom: { min: 1, max: 10 }, torch: true, focusMode: ['continuous'] }); v.applyConstraints = async x => { window.regle.push(x.advanced); }; return s; };`;
+const filme = async p => { const r = await p.run(async () => { tap('[data-act="eat"]'); tap('[data-act="scan"]'); const t0 = performance.now(); while (!$q('#box').open && performance.now() - t0 < 12000) await pause(40); return { ms: Math.round(performance.now() - t0), q: $q('#fq').value, d: demande, r: regle }; }); assert.equal(r.q, '3017620422003', JSON.stringify(r)); return r; };
+test('scanner à 25 cm, image détaillée : zoom et netteté demandés, code lu', async p => {
+  await p.S('Emulation.setCPUThrottlingRate', { rate: 4 }); const r = await filme(p); assert.equal(r.d.width.ideal, 3840); assert.deepEqual(r.r[0], [{ focusMode: 'continuous' }, { zoom: 2 }]); console.log('     lu en', r.ms, 'ms, téléphone lent');
+}, { w: 393, h: 852, init: paquet(2160, 3840, 23) });
+test('scanner à 22 cm, image ordinaire et sans zoom : code lu quand même', async p => { const r = await filme(p); console.log('     lu en', r.ms, 'ms'); }, { w: 393, h: 852, init: paquet(1080, 1920, 20) });
+test('scanner : une photo du code le lit, même tournée, et une photo sans code le dit', async p => {
+  const r = await p.run(async () => { navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); }; const o = {}, donne = async c => { const b = await new Promise(k => c.toBlob(k, 'image/jpeg', .9)), d = new DataTransfer(); d.items.add(new File([b], 'a.jpg', { type: 'image/jpeg' })); $q('#scanF').files = d.files; $q('#scanF').dispatchEvent(new Event('change', { bubbles: true })); };
+    tap('[data-act="eat"]'); tap('[data-act="scan"]'); await pause(100); o.refus = txt('#scanP'); const v = document.createElement('canvas'); v.width = 900; v.height = 1200; await donne(v); let t = performance.now(); while (!/Pas de code/.test(o.vide = txt('#scanP')) && performance.now() - t < 6000) await pause(50);
+    const c = paquet(), q = document.createElement('canvas'); q.width = c.height; q.height = c.width; const g = q.getContext('2d'); g.translate(q.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); await donne(q); t = performance.now(); while (!$q('#box').open && performance.now() - t < 9000) await pause(50); o.ms = Math.round(performance.now() - t); o.q = $q('#fq').value; return o; });
+  assert.match(r.refus, /refusé/); assert.match(r.vide, /Pas de code/); assert.equal(r.q, '3017620422003', JSON.stringify(r)); console.log('     photo lue en', r.ms, 'ms');
+}, { w: 393, h: 852, init: paquet(2160, 2880, 16) });
 test('produits embarqués : code connu sans Internet, code rare en ligne, vitesse sur téléphone lent', async p => {
   const n = p.asked.length;
   const r = await p.run(async () => { const o = {}; tap('[data-act="eat"]'); while (!PRODOK()) await pause(30); type('#fq', '3017620422003'); await pause(100); o.un = txt('#fRes .row, #fRes .food'); return o; function PRODOK() { type('#fq', 'nutella'); return /Ferrero/.test($q('#fRes').innerText); } });
