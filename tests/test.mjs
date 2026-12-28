@@ -200,6 +200,15 @@ test('créer un aliment : le code-barres entier est gardé, vérifié et retrouv
   assert.equal(r.code, '3 329770 090422'); assert.equal(r.faux, 0); assert.match(r.msg, /vérifier/);
   assert.deepEqual(r.own, ['3329770090422']); assert.match(r.first, /Skyr test maison/); assert.equal(r.prot, '8,2');
 }, { calm: 1 });
+// Un aliment à soi, scanné : pas de « inconnu » derrière la fiche, avec ou sans réseau ; un vrai inconnu est toujours annoncé
+const AMOI = { calm: 1, seed: { sport_own: [{ n: 'Skyr test maison', b: '', k: 76, p: 8, c: 4, f: 0, u: '', code: '0329770090422', q: 150 }] } }, cherche = async p => p.run(async () => {
+  tap('[data-act="eat"]'); const q = $q('#fq'), o = []; for (const c of ['329770090422', '0329770090422', '4006381333931']) { q.value = c; q.dispatchEvent(new Event('input', { bubbles: true })); await pause(2500); o.push([/Skyr test maison/.test($q('#fRes').textContent), [...document.querySelectorAll('#fRes .wait')].map(e => e.textContent).join(' ')]); } return o; });
+test('code-barres d\'un aliment à soi : jamais dit inconnu', async p => {
+  const r = await cherche(p); assert.deepEqual(r[1], [true, '']); assert.equal(r[2][0], false); assert.match(r[2][1], /^Code-barres inconnu/);
+}, { ...AMOI, off: () => ({ body: { hits: [], products: [], count: 0, status: 0 } }) });
+test('code-barres d\'un aliment à soi, sans réseau : pas de message d\'erreur', async p => {
+  const r = await cherche(p); assert.deepEqual(r[1], [true, '']); assert.match(r[2][1], /ne répond pas/);
+}, { ...AMOI, off: null });
 test('eau et poids depuis Aujourd\'hui, courbes dans Progrès', async p => {
   const r = await p.run(async () => { const o = {}; tap('[data-pour="50"]'); tap('[data-pour="25"]'); tap('[data-pour="-25"]'); await pause(900); o.w = txt('#wNow'); tap('[data-act="bw"]'); type('#box .weight input', '80,4'); tap('[data-act="bwSave"]'); await pause(250); o.p = txt('#tW'); tap('[data-tab="3"]'); tap('[data-view="1"]'); await pause(100); o.v = [txt('#wbR'), /1 point/.test($q('#bwC').getAttribute('aria-label'))]; tap('[data-view="2"]'); o.c = txt('#pT'); return o; });
   assert.equal(r.w, '0,5 L'); assert.match(r.p, /80,4 kg/); assert.match(r.v[0], /0,5 L/); assert.equal(r.v[1], true); assert.match(r.c, /0 séance sur 4/);

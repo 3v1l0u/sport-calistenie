@@ -5690,7 +5690,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
         if (twin[y] || twin[bare(f.code)] || !fresh(f)) return false;
         return (twin[y] = twin[bare(f.code)] = true);
       }), 'net');
-      if (net.q === q) {
+      var known = code && a.concat(home).some(function(f) { return f.code && bare(f.code) === bare(q); }); // déjà à toi : rien à chercher ni à créer
+      if (net.q === q && !known) {
         if (net.state === 'wait') h += '<p class="wait" role="status"><i></i>Recherche des produits</p>';
         if (net.state === 'none' && !here.length) h += '<p class="wait" role="status">' + (/^\d+$/.test(q) ? 'Code-barres inconnu. Crée le produit, tu le retrouveras avec ce code.' : 'Aucun produit du commerce trouvé pour « ' + esc(q) + ' ».') + '</p>';
         if (net.state === 'fail') h += '<p class="wait" role="status">' + (here.length ? 'Pas de réseau : tu vois les produits les plus courants, pas les plus rares.' : 'La recherche de produits ne répond pas. Vérifie ton réseau.') + '</p><button type="button" class="pill tap" data-act="retry">Réessayer</button>';
