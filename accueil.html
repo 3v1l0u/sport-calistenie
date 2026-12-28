@@ -200,6 +200,9 @@
   .prev { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; font-size: 15px; color: var(--ink2); text-align: center; }
   #pageIn > .prev { margin-top: 14px; }
   #pageIn > .how { margin-top: 44px; }
+  .mh { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .mh h2 { min-width: 0; }
+  .mach { flex: none; width: 96px; height: 72px; padding: 0; border-radius: 14px; overflow: hidden; background: var(--s2); } .mach img, .machb { display: block; width: 100%; height: 100%; object-fit: cover; } .mach[hidden] { display: none; }
+  .machb { height: auto; aspect-ratio: 4 / 3; margin: 16px 0 14px; border-radius: 20px; background: var(--s2); }
   .swap { display: grid; grid-template-columns: 20px 1fr; gap: 0 16px; margin-top: 18px; }
   .swap .i { color: var(--ink3); margin-top: 1px; }
   .swap b { display: block; font-size: 15px; font-weight: 600; }
@@ -4088,6 +4091,78 @@ Sushi aux légumes|117|2.2|25.2|0.2
   PROGS.forEach(function(p) { p.days.forEach(function(d) { d.ex.forEach(function(e) { [e, e.na].forEach(function(x) { if (x) { EX[x.id] = x; if (x.kit) x.step = 5; } }); }); }); });
   SUBS.forEach(function(e) { EX[e.id] = e; e.only = 1; });
 
+  /* ══ IMAGES DES MACHINES ══ machines/<nom>.webp, avec les exos qui s'en servent. Une image ajoutée ici s'ajoute aussi dans sw.js. */
+  var PICS = {
+    'presse-pecs': ['Un siège et deux poignées à hauteur de poitrine.', ['presse-pecs']],
+    'dev-epaules': ['Un siège et deux poignées à hauteur d\'épaules.', ['dev-epaules']],
+    'pec-deck': ['Un siège et deux longs bras à ramener devant toi.', ['pec-deck']],
+    'tirage-vert': ['Une grande barre en haut, un siège et deux boudins pour caler les cuisses.', ['tirage-vert']],
+    'rowing-machine': ['Un siège, un appui pour la poitrine et deux poignées à tirer.', ['rowing-appui', 'tirage-machine']],
+    'tirage-horiz': ['Un banc bas, deux cale-pieds et une poignée reliée à une poulie basse.', ['tirage-horiz']],
+    'presse-jambes': ['Un siège face à un grand plateau pour les pieds.', ['presse-jambes', 'presse-bas']],
+    'leg-ext': ['Un siège et un rouleau à pousser avec le bas des jambes.', ['leg-ext']],
+    'leg-curl': ['Un banc où tu t\'allonges sur le ventre, avec un rouleau pour les chevilles.', ['leg-curl']],
+    'leg-curl-assis': ['Un siège, un coussin qui bloque les cuisses et un rouleau sous les chevilles.', ['leg-curl-assis']],
+    'crunch-machine': ['Un siège et deux poignées près de la tête, pour enrouler le buste.', ['crunch-machine']],
+    'poulies': ['Deux colonnes face à face : poulies en haut, une poignée simple de chaque côté.', ['ecarte-poulies']],
+    'corde-haute': ['Une poulie et la corde à deux bouts.', ['triceps-poulie', 'triceps-tete', 'face-pull']],
+    'corde-basse': ['Une poulie réglée en bas et la corde à deux bouts.', ['marteau-corde']],
+    'barre-haute': ['Une poulie réglée en haut et la grande barre.', ['tirage-poulie']],
+    'barre-basse': ['Une poulie réglée en bas et la petite barre droite.', ['curl-poulie']],
+    'poignee-basse': ['Une poulie réglée en bas et une poignée simple.', ['elev-lat-poulie']],
+    'halteres': ['Une paire d\'haltères.', ['elev-lat', 'curl-marteau', 'rdl', 'oiseau', 'curl-halteres']],
+    'haltere': ['Un seul haltère.', ['goblet', 'nuque-haltere', 'nuque-un-bras']],
+    'banc-incline': ['Un banc réglable, incliné, et une paire d\'haltères.', ['curl-incline', 'rowing-incline']],
+    'banc-plat': ['Un banc à plat et une paire d\'haltères.', ['dev-couche-halt']],
+    'banc-droit': ['Un banc réglable, dossier presque droit, et une paire d\'haltères.', ['dev-epaules-halt']],
+    'banc-abdos': ['Un banc en pente avec des boudins pour caler les pieds.', ['crunch-banc']]
+  };
+  Object.keys(PICS).forEach(function(n) { PICS[n][1].forEach(function(id) { EX[id].pic = n; }); });
+  // Ses propres photos : dans ce téléphone seulement, à part du reste, pour ne jamais prendre la place des séances et des repas
+  var MINE = {};
+  function photos(mode, fn) {
+    return new Promise(function(ok, ko) {
+      var r = indexedDB.open('sport-photos', 1);
+      r.onupgradeneeded = function() { r.result.createObjectStore('p'); };
+      r.onerror = function() { ko(r.error); };
+      r.onsuccess = function() {
+        var d = r.result, t = d.transaction('p', mode), q = fn(t.objectStore('p'));
+        t.oncomplete = function() { d.close(); ok(q && q.result); };
+        t.onabort = function() { d.close(); ko(t.error); };
+      };
+    });
+  }
+  function picSrc(n) { return MINE[n] || 'machines/' + n + '.webp'; }
+  function picPaint(n) { [].forEach.call(document.querySelectorAll('[data-pic="' + n + '"]'), function(b) { b.hidden = false; (b.querySelector('img') || b).src = picSrc(n); }); }
+  function picMine(n, blob) { if (MINE[n]) URL.revokeObjectURL(MINE[n]); if (blob) MINE[n] = URL.createObjectURL(blob); else delete MINE[n]; picPaint(n); }
+  function exoHead(e) { return '<div class="mh"><h2>' + e.name + '</h2>' + (e.pic ? '<button type="button" class="mach tap" data-act="mach" data-pic="' + e.pic + '" data-id="' + e.id + '" aria-label="Voir le matériel"><img src="' + picSrc(e.pic) + '" alt=""></button>' : '') + '</div>'; }
+  function machSheet(id) {
+    var e = EX[id], n = e.pic, l = PICS[n][1].length > 1;
+    sheet('<h2>' + e.name + '</h2><img class="machb" data-pic="' + n + '" src="' + picSrc(n) + '" alt=""><p style="margin-bottom:22px">' + (MINE[n] ? 'Ta photo.' : PICS[n][0] + ' Le modèle peut changer d\'un club à l\'autre.') + '</p><button type="button" class="main tap" data-act="shut">Fermer</button>' +
+      '<label class="alt tap snap">' + icon('scan') + (MINE[n] ? 'Changer ma photo' : 'Mettre ma photo') + '<input type="file" id="mP" accept="image/*" data-id="' + id + '"></label>' +
+      (MINE[n] ? '<button type="button" class="alt tap" data-act="machNo" data-id="' + id + '">Remettre l\'image d\'origine</button>' : '') + (l ? '<p class="note" style="margin:14px 0 0;text-align:center">Ta photo servira aussi aux autres exos avec ce matériel.</p>' : ''));
+  }
+  // Photo recadrée au format de l'image, réduite, puis rangée dans le téléphone
+  function machPhoto(file, id) {
+    var n = EX[id].pic, im = new Image(), u = URL.createObjectURL(file);
+    function ko() { URL.revokeObjectURL(u); toast('Photo impossible à enregistrer', 'x'); }
+    im.onerror = ko;
+    im.onload = function() {
+      var c = document.createElement('canvas'), w = Math.min(im.naturalWidth, im.naturalHeight * 4 / 3), h = w * 3 / 4;
+      c.width = 800; c.height = 600;
+      c.getContext('2d').drawImage(im, (im.naturalWidth - w) / 2, (im.naturalHeight - h) / 2, w, h, 0, 0, 800, 600);
+      c.toBlob(function(b) {
+        if (!b) { ko(); return; }
+        photos('readwrite', function(s) { s.put(b, n); }).then(function() { URL.revokeObjectURL(u); picMine(n, b); if ($('box').open && $('mP')) machSheet(id); toast('Photo enregistrée', 'check'); }, ko);
+      }, 'image/jpeg', 0.82);
+    };
+    im.src = u;
+  }
+  function machNo(id) { var n = EX[id].pic; photos('readwrite', function(s) { s.delete(n); }).then(function() { picMine(n); machSheet(id); }, function() { toast('Photo impossible à retirer', 'x'); }); }
+  try { photos('readonly', function(s) { s.openCursor().onsuccess = function(ev) { var c = ev.target.result; if (c) { if (PICS[c.key]) picMine(c.key, c.value); c.continue(); } }; }).catch(function() {}); } catch(e) {}
+  // Image absente (jamais téléchargée, sans réseau) : pas de cadre vide
+  document.addEventListener('error', function(ev) { var b = ev.target.closest && ev.target.closest('.mach'); if (b) b.hidden = true; }, true);
+
   /* ══ ÉLASTIQUES ══ Un poids se compose de bandes réelles : on monte de palier en palier */
   function bands(e, v) {
     var out = [];
@@ -4872,7 +4947,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     b.disabled = true;
     askCloud(c, 'sauvegarde/' + b.getAttribute('data-v')).then(function(j) { if ($('boxIn').firstChild === title && $('box').open) offer(j); }, function(e) { b.disabled = false; toast(why(e.s), 'x'); });
   }
-  document.addEventListener('change', function(ev) { if (/^(bk|ad)File$/.test(ev.target.id) && ev.target.files[0]) readBackup(ev.target.files[0], ev.target.id === 'adFile'); if (ev.target.id === 'nP' && ev.target.files[0]) { readLabel(ev.target.files[0]); ev.target.value = ''; } });
+  document.addEventListener('change', function(ev) { if (/^(bk|ad)File$/.test(ev.target.id) && ev.target.files[0]) readBackup(ev.target.files[0], ev.target.id === 'adFile'); if (ev.target.id === 'mP' && ev.target.files[0]) machPhoto(ev.target.files[0], ev.target.getAttribute('data-id')); if (ev.target.id === 'nP' && ev.target.files[0]) { readLabel(ev.target.files[0]); ev.target.value = ''; } });
 
   /* ══ CARDIO ══ Total du jour = pas comptés par Santé + vélo ou marche sans téléphone, convertis en pas.
      Une journée : { s: reçu de Santé, h: recopié à la main, l: [{ k: activité, m: minutes }] } */
@@ -6404,7 +6479,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
     $('pos').textContent = 'Exo ' + (S.i + 1) + ' sur ' + S.queue.length;
     for (i = 0; i < S.queue.length; i++) $('segs').children[i].style.setProperty('--p', i < S.i ? 1 : i === S.i ? (S.set - 1) / e.sets : 0);
     if (fresh) {
-      $('pageIn').innerHTML = '<h2>' + e.name + '</h2><p class="sub num" id="sets"></p>' + weightBox(e.id) + prevBox(e) + howBox(e) + swapBox(e, 1);
+      $('pageIn').innerHTML = exoHead(e) + '<p class="sub num" id="sets"></p>' + weightBox(e.id) + prevBox(e) + howBox(e) + swapBox(e, 1);
       $('page').scrollTop = 0;
       slide($('pageIn'), 24, 0);
     } else if (S.set > 1 && $('pageIn').querySelector('.swap')) $('pageIn').querySelector('.swap').remove();
@@ -6419,7 +6494,7 @@ Sushi aux légumes|117|2.2|25.2|0.2
       (can ? '<button type="button" class="pill tap"' + (page ? ' id="later"' : '') + ' data-act="later">Plus tard</button>' : '') + '</div></div></div>';
   }
   // Pendant le repos : préparer l'exo qui arrive (poids, réglages) sans perdre le chrono de vue longtemps
-  function prepSheet() { var e = cur(); sheet('<h2>' + e.name + '</h2><p style="margin-bottom:0">' + e.mus + '</p>' + weightBox(e.id) + prevBox(e) + (e.step ? '' : '<div style="height:24px"></div>') + howBox(e) + swapBox(e) + '<button type="button" class="main tap" data-act="shut">C\'est prêt</button>'); }
+  function prepSheet() { var e = cur(); sheet(exoHead(e) + '<p style="margin-bottom:0">' + e.mus + '</p>' + weightBox(e.id) + prevBox(e) + (e.step ? '' : '<div style="height:24px"></div>') + howBox(e) + swapBox(e) + '<button type="button" class="main tap" data-act="shut">C\'est prêt</button>'); }
   function renderDock() {
     var e = cur(), p = S.phase, b = S.back, m = $('main'), w = e.step && weights[e.id];
     $('live').setAttribute('data-phase', p);
@@ -6584,6 +6659,8 @@ Sushi aux légumes|117|2.2|25.2|0.2
     else if (act === 'try') { setWeight(id, +b.getAttribute('data-v')); b.remove(); haptic(); }
     else if (act === 'undo') { if (S.back) undoSet(); }
     else if (act === 'prep') prepSheet();
+    else if (act === 'mach') machSheet(b.getAttribute('data-id'));
+    else if (act === 'machNo') machNo(b.getAttribute('data-id'));
     else if (act === 'later') { if (S.phase !== 'hold') later(); }
     else if (act === 'swap') swapEx();
     else if (act === 'quit') {

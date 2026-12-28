@@ -3,14 +3,16 @@
    Le reste : copie locale tout de suite, rafraîchie en arrière-plan.
    Les autres sites (Open Food Facts) ne passent pas par ici : rien d'eux n'est stocké.
    À chaque mise en ligne : augmenter le numéro de CACHE. */
-var CACHE = 'sport-v61';
+var CACHE = 'sport-v62';
 var LECTURE = 'lecture-1';
 var ASSETS = ['accueil.html', 'index.html', 'barre.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+// Images des machines : les mêmes noms que PICS dans accueil.html
+var MACHINES = ['presse-pecs', 'dev-epaules', 'pec-deck', 'tirage-vert', 'rowing-machine', 'tirage-horiz', 'presse-jambes', 'leg-ext', 'leg-curl', 'leg-curl-assis', 'crunch-machine', 'poulies', 'corde-haute', 'corde-basse', 'barre-haute', 'barre-basse', 'poignee-basse', 'halteres', 'haltere', 'banc-incline', 'banc-plat', 'banc-droit', 'banc-abdos'];
 
 self.addEventListener('install', function(e) {
   e.waitUntil(caches.open(CACHE).then(function(c) {
-    // La grosse liste de produits est un plus : si elle échoue, l'appli s'installe quand même
-    var extra = c.add(new Request('produits.txt', { cache: 'reload' })).catch(function() {});
+    // La grosse liste de produits et les images sont un plus : si elles échouent, l'appli s'installe quand même
+    var extra = Promise.all(['produits.txt'].concat(MACHINES.map(function(n) { return 'machines/' + n + '.webp'; })).map(function(u) { return c.add(new Request(u, { cache: 'reload' })).catch(function() {}); }));
     return c.addAll(ASSETS.map(function(u) { return new Request(u, { cache: 'reload' }); })).then(function() { return extra; });
   }).then(function() { return self.skipWaiting(); }));
 });

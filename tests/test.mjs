@@ -258,6 +258,29 @@ test('objectif par repas : réglage, écran Repas et maximum d\'un plat', async 
   const m = await p.run(() => { tap('[data-act="recX"]'); tap('[data-act="addX"]'); const f = data('food'), d = Object.keys(f)[0]; f[d][0].q = 1500; localStorage.sport_food = JSON.stringify(f); tap('[data-meal="1"]'); tap('[data-mode="1"]'); tap('#fRes .food'); return txt('#ckMx'); });
   assert.match(m, /Maximum pour ton objectif 10 % du plat 100 g/);
 }, { seed: { sport_recipes: [{ rid: 9, n: 'Gratin', parts: 1, w: 0, items: [{ n: 'Base', b: '', k: 200, p: 10, c: 20, f: 8, u: '', s: null, x: 0, q: 1000 }] }], sport_food: { [day(0)]: [{ n: 'Café', b: '', k: 100, p: 0, c: 0, f: 0, u: '', q: 100, m: 0 }, { n: 'Entrée', b: '', k: 300, p: 9, c: 9, f: 20, u: '', q: 100, m: 1 }] } } });
+test('images des machines : chaque exo avec du matériel a la sienne, elle existe et s\'ouvre en grand', async p => {
+  const src = readFileSync(new URL('../accueil.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), bloc = src.slice(src.indexOf('var PICS = {'), src.indexOf('Object.keys(PICS)')), noms = [...bloc.matchAll(/^    '([a-z-]+)':/gm)].map(m => m[1]);
+  const fichiers = readdirSync(new URL('../machines', import.meta.url)).map(x => x.replace('.webp', '')); assert.deepEqual([...noms].sort(), fichiers.sort()); assert.deepEqual([...sw.match(/MACHINES = \[(.*)\]/)[1].matchAll(/'([a-z-]+)'/g)].map(m => m[1]).sort(), [...noms].sort());
+  const r = await p.run(async () => {
+    const o = [], lit = async () => { const i = $q('#pageIn .mach img'); if (i) await i.decode().catch(() => {}); o.push([$q('#pageIn h2').textContent, !!i, i ? i.naturalWidth : 0, !!$q('#pageIn .weight')]); };
+    for (let d = 0; d < 4; d++) { tap('[data-tab="1"]'); tap(`[data-day="${d}"]`); tap('#go'); const n = $q('#segs').children.length;
+      for (let i = 0; i < n; i++) { await lit(); if ($q('#pageIn [data-act="swap"]')) { tap('#pageIn [data-act="swap"]'); await lit(); tap('#pageIn [data-act="swap"]'); } if (i < n - 1) tap('#later'); }
+      tap('[data-act="quit"]'); if ($q('#quitBox').open) tap('[data-act="drop"]'); await pause(450); }
+    tap('[data-tab="1"]'); tap('[data-day="0"]'); tap('#go'); tap('#pageIn .mach'); await $q('#box .machb').decode(); return { o, fiche: txt('#boxIn') };
+  });
+  assert.ok(r.o.length > 40); assert.deepEqual(r.o.filter(x => x[1] && x[2] < 600), []);
+  assert.deepEqual([...new Set(r.o.filter(x => !x[1]).map(x => x[0]))].sort(), ['Curl au pupitre machine', 'Hollow hold', 'Mountain climbers croisés', 'Planche', 'Relevés de genoux à la chaise', 'Relevés de jambes']);
+  assert.match(r.fiche, /^Presse à pectoraux Un siège et deux poignées à hauteur de poitrine\. .* Fermer Mettre ma photo$/);
+}, { now: lundi, seed: { sport_prog: '"salle"' } });
+test('ma photo d\'une machine : recadrée, gardée après fermeture, partagée entre exos, retirable, et une image absente ne laisse pas de cadre', async p => {
+  const ouvre = () => p.run(async () => { tap('[data-tab="1"]'); tap('[data-day="1"]'); tap('#go'); await pause(200); }), vue = () => p.run(async () => { const i = $q('#pageIn .mach img'); await i.decode(); return [i.src.slice(0, 5), i.naturalWidth, i.naturalHeight]; });
+  await ouvre();
+  await p.run(async () => { tap('#pageIn .mach'); const c = document.createElement('canvas'); c.width = 900; c.height = 1600; const g = c.getContext('2d'); g.fillStyle = '#0a0'; g.fillRect(0, 0, 900, 1600); const b = await new Promise(r => c.toBlob(r, 'image/png')), d = new DataTransfer(); d.items.add(new File([b], 'a.png', { type: 'image/png' })); $q('#mP').files = d.files; $q('#mP').dispatchEvent(new Event('change', { bubbles: true })); await pause(500); });
+  assert.match(await p.run(() => txt('#boxIn')), /Ta photo\. Fermer Changer ma photo Remettre l'image d'origine/); assert.deepEqual(await vue(), ['blob:', 800, 600]); assert.equal(await p.run(() => JSON.stringify(localStorage).includes('blob')), false);
+  await p.go('accueil.html'); await sleep(300); assert.deepEqual(await p.run(async () => { tap('[data-tab="1"]'); await pause(300); if (!$q('#pageIn .mach')) tap('#go'); await pause(300); const i = $q('#pageIn .mach img'); await i.decode(); return i.src.slice(0, 5); }), 'blob:');
+  await p.run(async () => { tap('#pageIn .mach'); tap('[data-act="machNo"]'); await pause(300); }); assert.equal((await vue())[0], 'http:'); assert.match(await p.run(() => txt('#boxIn')), /Mettre ma photo/);
+  assert.equal(await p.run(async () => { const m = $q('#pageIn .mach'); m.querySelector('img').src = 'machines/rien.webp'; await pause(300); return getComputedStyle(m).display; }), 'none');
+}, { now: lundi, seed: { sport_prog: '"salle"' } });
 test('combien en prendre : le dîner compte ce qui reste de la journée, le choix du repas reste possible', async p => {
   // Son risotto : 1 127 g, 1 951 kcal, 217 g de glucides, 77 de lipides. Il reste 1 815 kcal, 140 et 68.
   const r = await p.run(async () => {
